@@ -23,8 +23,8 @@ packaged ripgrep. Review and trust the Codex hook in the agent when prompted.
 is a separate step. Run the profile in a terminal so `doas` can prompt for apk.
 
 On amd64, d8 uses the Deckhouse installer and is smoke-tested before replacing
-the binary. Upstream does not publish Linux arm64 for the pinned d8 release,
-and the current source build requires private modules.
+the binary. Version v0.34.9 runs on Alpine amd64. Upstream does not publish a
+Linux arm64 binary for that release, and its source requires private modules.
 
 ## macOS
 
@@ -35,7 +35,7 @@ name and numeric IDs. The image comes with the temporary password
 ```sh
 container system start
 container build --tag dev --build-arg "USERNAME=$(id -un)" --build-arg "UID=$(id -u)" --build-arg "GID=$(id -g)" dev/image
-container machine create -n dev dev
+container machine create -n dev --no-boot --home-mount none dev
 container machine set -n dev home-mount=none
 container machine run -n dev
 ```

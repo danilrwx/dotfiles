@@ -1,16 +1,20 @@
 #!/bin/sh
-# ./install [--desktop] [--host] [--dev [--private]] [--configs]
+# ./install [--desktop] [--host] [--dev [--private]] [--configs] [--macos [--remove-agent]]
 #   --desktop    add the Labwc desktop on Debian and OpenBSD
 #   --host       set up the host SSH agent and access to the development environment
 #   --dev        add the development environment on Alpine
 #   --private    also initialize the private submodule using an SSH key or agent
 #   --configs    apply the selected user configuration only
+#   --macos      configure the thin macOS host
+#   --remove-agent  remove the managed launchd agent on macOS
 
 DESKTOP=0
 HOST=0
 DEV=0
 PRIVATE=0
 CONFIGS=0
+MACOS=0
+REMOVE_AGENT=0
 
 for arg do
   case $arg in
@@ -19,7 +23,9 @@ for arg do
     --dev) DEV=1 ;;
     --private) PRIVATE=1 ;;
     --configs) CONFIGS=1 ;;
-    -h|--help) sed -n '2,7s/^# //p' "$0"; exit 0 ;;
+    --macos) MACOS=1 ;;
+    --remove-agent) REMOVE_AGENT=1 ;;
+    -h|--help) sed -n '/^# \.\/install /,/^$/s/^# //p' "$0"; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$arg" >&2; exit 1 ;;
   esac
 done
@@ -31,6 +37,7 @@ cd "$HOME/dotfiles" || exit 1
 . ./lib/install-fonts.sh
 
 case $(uname -s) in
+  Darwin) platform=macos ;;
   OpenBSD) platform=openbsd ;;
   Linux)
     # shellcheck source=/dev/null
@@ -45,8 +52,21 @@ case $(uname -s) in
       alpine) platform=alpine ;;
       *) platform=configs ;;
     esac ;;
-  *) log 'Supported kernels: Linux and OpenBSD'; exit 1 ;;
+  *) log 'Supported kernels: Darwin, Linux and OpenBSD'; exit 1 ;;
 esac
+
+if [ "$MACOS" = 1 ] && [ "$platform:$DESKTOP:$DEV:$HOST:$CONFIGS" != macos:0:0:0:0 ]; then
+  log '--macos requires Darwin and a full macOS installation.'
+  exit 1
+fi
+if [ "$REMOVE_AGENT" = 1 ] && [ "$MACOS" = 0 ]; then
+  log '--remove-agent requires --macos.'
+  exit 1
+fi
+if [ "$platform:$DESKTOP" = macos:1 ]; then
+  log 'Use --macos to configure the macOS desktop.'
+  exit 1
+fi
 
 if [ "$DEV" = 1 ] && [ "$platform:$DESKTOP:$CONFIGS" != alpine:0:0 ]; then
   log '--dev requires Alpine and a full command-line installation.'
@@ -82,6 +102,13 @@ if [ "$CONFIGS" = 0 ]; then
 fi
 
 migrate_backups || exit 1
+
+if [ "$REMOVE_AGENT" = 1 ]; then
+  . ./lib/install-host-macos.sh
+  macos_remove_agent || exit 1
+  [ -z "$BACKUP_DIR" ] || log "Backups: $BACKUP_DIR"
+  exit 0
+fi
 
 if [ "$CONFIGS" = 0 ]; then
   case $platform in
@@ -119,6 +146,12 @@ if [ "$HOST" = 1 ]; then
     debian) . ./lib/install-host-debian.sh; debian_host || exit 1 ;;
     openbsd) . ./lib/install-host-openbsd.sh; openbsd_host || exit 1 ;;
   esac
+fi
+
+if [ "$MACOS" = 1 ]; then
+  . ./lib/install-host-ssh.sh
+  . ./lib/install-host-macos.sh
+  macos_host || exit 1
 fi
 
 if [ "$CONFIGS" = 1 ]; then reload_configs || exit 1; fi

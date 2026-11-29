@@ -2,6 +2,30 @@
 # ssh's askpass (SSH_ASKPASS: config/environment.d, ssh-agent's drop-in): the key's passphrase, or a yes to use a
 # key (SSH_ASKPASS_PROMPT=confirm), asked by OpenSSH's GTK3 askpass.
 
+askpass_os=$(uname -s)
+if [ "$askpass_os" = Darwin ]; then
+	exec osascript - "${SSH_ASKPASS_PROMPT:-}" "$*" <<'APPLESCRIPT'
+on run argv
+	set promptKind to item 1 of argv
+	set promptText to item 2 of argv
+
+	if promptKind is "confirm" and promptText does not contain "yes/no" then
+		set dialogResult to display dialog promptText with title "SSH" buttons {"Нет", "Да"} default button "Нет" cancel button "Нет" giving up after 15
+		if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128
+		return "yes"
+	end if
+
+	if promptText contains "yes/no" then
+		set dialogResult to display dialog promptText with title "SSH" default answer "" giving up after 15
+	else
+		set dialogResult to display dialog promptText with title "SSH" default answer "" with hidden answer giving up after 15
+	end if
+	if gave up of dialogResult then error number -128
+	return text returned of dialogResult
+end run
+APPLESCRIPT
+fi
+
 if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
 	for wayland_socket in "$XDG_RUNTIME_DIR"/wayland-*; do
 		[ -S "$wayland_socket" ] || continue
@@ -9,7 +33,7 @@ if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; t
 		break
 	done
 fi
-if [ "$(uname -s)" = OpenBSD ]; then
+if [ "$askpass_os" = OpenBSD ]; then
 	case $* in *yes/no*) exec zenity --entry --timeout=15 --text="$*" ;; esac
 	if [ "${SSH_ASKPASS_PROMPT:-}" = confirm ]; then
 		exec zenity --question --default-cancel --ok-label=Да --cancel-label=Нет --timeout=15 --text="$*"

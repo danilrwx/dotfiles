@@ -1,8 +1,7 @@
 # dotfiles
 
-A small Labwc desktop on Debian and OpenBSD, with a shared set of shell and Vim
-configs. Debian 13 (Trixie) is supported on amd64 and arm64. On Alpine the base
-is for command-line use.
+A thin host on macOS, Debian or OpenBSD. Debian 13 (Trixie) and OpenBSD use a
+small Labwc desktop. Development runs in a shared Alpine guest.
 
 ```sh
 git clone https://github.com/danilrwx/dotfiles ~/dotfiles
@@ -10,6 +9,8 @@ cd ~/dotfiles
 ./install                      # base packages and user configs
 ./install --desktop            # base and Labwc on Debian or OpenBSD
 ./install --desktop --host     # add the host SSH agent and development launcher
+./install --macos              # macOS host with built-in zsh and Terminal
+./install --dev                # development tools inside Alpine
 ./install --configs            # user configs only
 ./install --desktop --configs  # also apply Labwc configs and reload the session
 ```
@@ -23,6 +24,14 @@ machines can stay on that revision.
 Development runs in the same [Alpine environment](dev/README.md) on each host.
 The guest has a separate home. SSH keys stay on the host, with confirmations
 handled by its SSH agent.
+
+On macOS, install Apple's `container` separately. `--macos` also enables Touch ID
+for sudo, applies the macOS preferences and writes
+`~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
+from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot
+palette. Open a new terminal after the installer restarts the agent, then
+load existing keys with `ssh-add -c`. Use `./install --macos --remove-agent`
+to stop and archive the managed LaunchAgent.
 
 ## Labwc
 

@@ -79,7 +79,12 @@ link() {
 
   if [ -e "$link_dst.bak" ] || [ -L "$link_dst.bak" ]; then backup "$link_dst.bak" || return; fi
 
-  if [ -L "$link_dst" ] && [ "$(readlink -f "$link_dst")" = "$(readlink -f "$link_src")" ]; then return 0; fi
+  if [ -L "$link_dst" ]; then
+    if [ "$(readlink "$link_dst")" = "$link_src" ]; then return 0; fi
+    link_resolved=$(readlink -f "$link_dst" 2>/dev/null) || link_resolved=
+    if [ -n "$link_resolved" ] &&
+      [ "$link_resolved" = "$(readlink -f "$link_src" 2>/dev/null)" ]; then return 0; fi
+  fi
   mkdir -p "$(dirname "$link_dst")" || return
 
   if [ -e "$link_dst" ] || [ -L "$link_dst" ]; then backup "$link_dst" || return; fi
@@ -132,7 +137,8 @@ migrate_backups() {
 
 admin() {
   if [ "$(id -u)" -eq 0 ]; then "$@"
-  elif [ "${platform:-}" = debian ] && command -v sudo >/dev/null; then sudo "$@"
+  elif [ "${platform:-}" = macos ] ||
+    { [ "${platform:-}" = debian ] && command -v sudo >/dev/null; }; then sudo "$@"
   elif command -v doas >/dev/null; then doas "$@"
   else sudo "$@"
   fi

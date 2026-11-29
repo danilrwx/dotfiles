@@ -4,7 +4,16 @@
 base_configs() {
   log "Linking configs"
 
-  for f in .gitconfig .gitignore_global .profile .tmux.conf .bash_profile .bashrc; do
+  retire_link .vimrc experiments/vim/vimrc || return
+  for f in .gitconfig .gitignore_global .vimrc; do
+    link "$f" "$HOME/$f" || return
+  done
+  if [ "$platform" = macos ]; then
+    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc"
+    return
+  fi
+
+  for f in .profile .tmux.conf .bash_profile .bashrc; do
     link "$f" "$HOME/$f" || return
   done
   retire_link .zprofile .zprofile || return
@@ -13,8 +22,6 @@ base_configs() {
 
   retire_link .config/htop config/htop || return
   retire_link .config/nvim config/nvim || return
-  retire_link .vimrc experiments/vim/vimrc || return
-  link .vimrc "$HOME/.vimrc" || return
   link config/ctags "$HOME/.config/ctags" || return
 
   if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
