@@ -8,4 +8,4 @@ HISTSIZE=10000
 SAVEHIST=10000
 setopt SHARE_HISTORY HIST_IGNORE_DUPS
 bindkey -e
-PROMPT='[%F{11}%*%f] %F{10}%~%f %F{12}❯%f '
+PROMPT='[%F{14}host%f] [%F{11}%*%f] %F{10}%~%f %F{12}❯%f '

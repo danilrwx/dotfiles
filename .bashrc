@@ -8,7 +8,12 @@ HISTCONTROL=ignoredups:erasedups
 shopt -s histappend checkwinsize
 # Share history between terminals without replacing another shell's new entries.
 PROMPT_COMMAND='history -a; history -n'
-PS1='[\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
+if [ -r /etc/alpine-release ]; then
+  PS1='[\[\e[1;35m\]dev\[\e[0m\]] '
+else
+  PS1='[\[\e[1;36m\]host\[\e[0m\]] '
+fi
+PS1+='[\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
 
 [ -r /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
 for f in "$HOME/.local/share/completions/"*.bash; do
