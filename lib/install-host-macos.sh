@@ -1,4 +1,4 @@
-# macOS host integration using the system tools and Command Line Tools Python.
+# macOS host integration using the system tools.
 # shellcheck shell=sh
 
 macos_agent() {
@@ -8,19 +8,8 @@ macos_agent() {
   mac_plist=$mac_agents/$mac_label.plist
   mkdir -p "$mac_agents" || return
   mac_tmp=$(mktemp "$mac_agents/.ssh-agent.XXXXXXXX") || return
-  if ! python3 - "$mac_tmp" <<'PY'
-import os
-import plistlib
-import sys
-
-with open("lib/ssh-agent-macos.plist.in", "rb") as f:
-    plist = plistlib.load(f)
-environment = plist["EnvironmentVariables"]
-environment["SSH_ASKPASS"] = environment["SSH_ASKPASS"].replace("$HOME", os.environ["HOME"])
-with open(sys.argv[1], "wb") as f:
-    plistlib.dump(plist, f)
-PY
-  then
+  if ! cp lib/ssh-agent-macos.plist.in "$mac_tmp" ||
+    ! plutil -replace EnvironmentVariables.SSH_ASKPASS -string "$HOME/dotfiles/bin/x-askpass" "$mac_tmp"; then
     rm -f "$mac_tmp"
     return 1
   fi
@@ -57,49 +46,66 @@ macos_remove_agent() {
   if [ -e "$mac_plist" ] || [ -L "$mac_plist" ]; then backup "$mac_plist" || return; fi
 }
 
-macos_touch_id() {
-  mac_pam=/etc/pam.d/sudo_local
-  mac_pam_input=$mac_pam.template
-  if [ -f "$mac_pam" ]; then
-    mac_pam_input=$mac_pam
-    if grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so([[:space:]]|$)' "$mac_pam"; then
-      return 0
-    fi
-  fi
-  mac_pam_tmp=$(mktemp) || return
-  mac_pam_result=0
-  awk '
-    /^[[:space:]]*#[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so([[:space:]]|$)/ && !enabled {
-      sub(/^[[:space:]]*#[[:space:]]*/, "")
-      enabled = 1
-    }
-    { lines[NR] = $0 }
-    END {
-      if (!enabled) print "auth sufficient pam_tid.so"
-      for (i = 1; i <= NR; i++) print lines[i]
-    }
-  ' "$mac_pam_input" > "$mac_pam_tmp" && put "$mac_pam" 644 "$mac_pam_tmp" || mac_pam_result=$?
-  rm -f "$mac_pam_tmp"
-  return "$mac_pam_result"
-}
-
 macos_defaults() {
-  defaults write com.apple.assistant.support 'Assistant Enabled' -bool false &&
-  defaults write com.apple.Siri StatusMenuVisible -bool false &&
-  defaults write com.apple.HIToolbox AppleDictationAutoEnable -bool false &&
-  defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMMasterDictationEnabled -bool false &&
-  defaults write NSGlobalDomain WebAutomaticSpellingCorrectionEnabled -bool false &&
-  defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false &&
+  defaults delete NSGlobalDomain AppleInterfaceStyle 2>/dev/null || true
+  defaults delete NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically 2>/dev/null || true
+
+  defaults write com.apple.screencapture target-screenshot -string clipboard &&
+  defaults write com.apple.screencapture show-thumbnail -bool false &&
+  defaults write com.apple.screencapture disable-shadow -bool true &&
+  defaults write com.apple.screencapture include-date -bool false &&
+
+  defaults write NSGlobalDomain NSAutomaticWindowAnimationsEnabled -bool false &&
+  defaults write NSGlobalDomain NSWindowResizeTime -float 0.001 &&
+  defaults write com.apple.dock launchanim -bool false &&
+  defaults write com.apple.dock expose-animation-duration -float 0.1 &&
+  defaults write com.apple.dock autohide-delay -float 0 &&
+  defaults write com.apple.dock autohide-time-modifier -float 0 &&
   defaults write com.apple.dock show-recents -bool false &&
+  defaults write com.apple.dock mru-spaces -bool false &&
+  defaults write com.apple.dock mineffect -string scale &&
+
+  defaults write com.apple.finder DisableAllAnimations -bool true &&
+  defaults write com.apple.finder QuitMenuItem -bool true &&
+  defaults write NSGlobalDomain AppleShowAllExtensions -bool true &&
+  defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false &&
+  defaults write com.apple.finder ShowPathbar -bool true &&
+  defaults write com.apple.finder FXDefaultSearchScope -string SCcf &&
+  defaults write com.apple.finder CreateDesktop -bool false &&
+  defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true &&
+  defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true &&
+
+  defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false &&
+  defaults write NSGlobalDomain KeyRepeat -int 2 &&
+  defaults write NSGlobalDomain InitialKeyRepeat -int 15 &&
+  defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false &&
+  defaults write NSGlobalDomain WebAutomaticSpellingCorrectionEnabled -bool false &&
+  defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false &&
+  defaults write NSGlobalDomain NSAutomaticDashSubstitutionEnabled -bool false &&
+
+  defaults write com.apple.assistant.support 'Assistant Enabled' -bool false &&
+  defaults write com.apple.assistant.support 'Dictation Enabled' -bool false &&
+  defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false &&
+  defaults write com.apple.Siri StatusMenuVisible -bool false &&
+  defaults write com.apple.HIToolbox AppleDictationAutoEnable -int 0 &&
+  defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMMasterDictationEnabled -bool false &&
+
   defaults write com.apple.NetworkBrowser DisableAirDrop -bool true &&
   defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool false &&
   defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool false &&
   defaults write com.apple.AdLib allowApplePersonalizedAdvertising -bool false &&
-  defaults write com.apple.screencapture include-date -bool false &&
+  defaults write com.apple.AdLib allowIdentifierForAdvertising -bool false &&
+  defaults write com.apple.AdLib forceLimitAdTracking -bool true &&
+  defaults write com.apple.lookup.shared LookupSuggestionsDisabled -bool true &&
+
+  defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false &&
+  defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode -bool true &&
+  defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true &&
+  defaults write com.apple.Terminal NSRequiresAquaSystemAppearance -bool false &&
   defaults write NSGlobalDomain NSSplitViewItemSidebarDefaultsToFloatingAppearance -bool false || return
 
   if sw_vers -productVersion | awk -F. '$1 > 26 || ($1 == 26 && $2 >= 4) { found = 1 } END { exit !found }'; then
-    defaults write NSGlobalDomain NSConvolutionOverride1 -float 0 || return
+    defaults write NSGlobalDomain NSConvolutionOverride1 -float 1 || return
   fi
 
   mac_diagnostics='/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist'
@@ -107,7 +113,7 @@ macos_defaults() {
   sudo /usr/bin/defaults write "$mac_diagnostics" ThirdPartyDataSubmit -bool false &&
   sudo /usr/bin/mdutil -a -i off || return
 
-  killall Dock SystemUIServer 2>/dev/null || true
+  killall Dock Finder SystemUIServer screencaptureui 2>/dev/null || true
   log 'Sign out and back in to apply the remaining macOS defaults.'
 }
 
@@ -116,7 +122,55 @@ macos_terminal() {
   mac_terminal=$mac_terminal_dir/Pastel.terminal
   mkdir -p "$mac_terminal_dir" || return
   mac_terminal_tmp=$(mktemp "$mac_terminal_dir/.pastel.XXXXXXXX") || return
-  if ! python3 lib/terminal-profile.py config/foot/pastel.ini "$mac_terminal_tmp"; then
+  if ! osascript -l JavaScript - config/foot/pastel.ini "$mac_terminal_tmp" <<'JXA'
+ObjC.import('AppKit');
+
+function run(argv) {
+    const text = ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(
+        argv[0], $.NSUTF8StringEncoding, null
+    ));
+    const colors = {};
+    let section = '';
+    for (const line of text.split('\n')) {
+        if (line.startsWith('[')) section = line.trim();
+        if (section !== '[colors]') continue;
+        const entry = line.match(/^([\w-]+)=(.*)$/);
+        if (entry) colors[entry[1]] = entry[2].trim();
+    }
+
+    const profile = $.NSMutableDictionary.alloc.init;
+    function set(key, value) {
+        profile.setObjectForKey(value, $(key));
+    }
+    function encode(value) {
+        return $.NSKeyedArchiver.archivedDataWithRootObjectRequiringSecureCodingError(value, true, null);
+    }
+    function color(key, hex) {
+        if (!/^[0-9a-f]{6}$/i.test(hex)) throw Error('Invalid color for ' + key);
+        const rgb = hex.match(/../g).map(byte => parseInt(byte, 16) / 255);
+        set(key, encode($.NSColor.colorWithCalibratedRedGreenBlueAlpha(rgb[0], rgb[1], rgb[2], 1)));
+    }
+
+    set('name', $('Pastel'));
+    set('type', $('Window Settings'));
+    set('ProfileCurrentVersion', $.NSNumber.numberWithDouble(2.07));
+    const font = $.NSFont.fontWithNameSize('Iosevka-Regular', 14);
+    if (!font || font.isNil()) throw Error('Iosevka-Regular is unavailable');
+    set('Font', encode(font));
+    color('BackgroundColor', colors.background);
+    color('TextColor', colors.foreground);
+    color('TextBoldColor', colors.foreground);
+    color('CursorColor', colors.cursor.split(/\s+/).pop());
+    color('SelectionColor', colors['selection-background']);
+    const names = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
+    names.forEach((name, index) => {
+        color('ANSI' + name + 'Color', colors['regular' + index]);
+        color('ANSIBright' + name + 'Color', colors['bright' + index]);
+    });
+    if (!profile.writeToFileAtomically(argv[1], true)) throw Error('Could not write the Terminal profile');
+}
+JXA
+  then
     rm -f "$mac_terminal_tmp"
     return 1
   fi
@@ -134,7 +188,6 @@ macos_terminal() {
 macos_host() {
   ssh_confirm_config &&
     macos_agent &&
-    macos_touch_id &&
     macos_defaults &&
     install_iosevka "$HOME/Library/Fonts" &&
     macos_terminal

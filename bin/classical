@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -10,95 +10,99 @@ radio=https://stream.srg-ssr.ch/srgssr/rsc_de/aac/192
 shuffle=no
 loop=no
 
-control() {
-  python3 - "$socket" "$1" "$radio" <<'PY'
-import json
-from pathlib import Path
-import socket
-import sys
-from time import monotonic, sleep
+control() (
+  action=$1
+  timeout=2
+  address=UNIX-CONNECT:$socket
+  case $action in
+    now) timeout=0.3 ;;
+    first) address=$address,retry=60,interval=0.05; timeout=3 ;;
+  esac
 
-path, action, radio = sys.argv[1:]
+  disconnected() {
+    case $action in
+      now) exit 0 ;;
+      next) exit 3 ;;
+      first) echo 'Music player did not start' >&2 ;;
+      pause) echo 'Start Radio or Local to pause playback' >&2 ;;
+    esac
+    exit 1
+  }
 
-def request(channel, *command, optional=False, events=None):
-    channel.write(json.dumps({"command": command, "request_id": 1}).encode() + b"\n")
-    channel.flush()
-    for line in channel:
-        reply = json.loads(line)
-        if reply.get("request_id") == 1:
-            if reply["error"] != "success":
-                if optional and reply["error"] == "property unavailable":
-                    return None
-                sys.exit(f"Music player: {reply['error']}")
-            return reply.get("data")
-        if events is not None and "event" in reply:
-            events.add(reply["event"])
-    sys.exit("Music player disconnected")
+  [ "$action" = first ] || [ -S "$socket" ] || disconnected
+  connected=no
+  coproc PLAYER { exec socat - "$address" 2>/dev/null; }
+  exec {player_in}>&"${PLAYER[1]:-}" {player_out}<&"${PLAYER[0]:-}" || disconnected
 
-def now_playing(channel):
-    source = request(channel, "get_property", "path", optional=True)
-    if not source:
-        return
-    tags = request(channel, "get_property", "metadata", optional=True) or {}
-    tags = {key.lower(): " ".join(value.split()) for key, value in tags.items()}
-    stream_title = tags.get("icy-title")
-    if stream_title and stream_title != "Radio Swiss Classic - www.radioswissclassic.ch":
-        print(stream_title)
-        return
-    fallback = "Radio Swiss Classic" if source == radio else " ".join(Path(source).stem.split())
-    title = tags.get("title") or fallback
-    artist = tags.get("artist")
-    print(f"{title} · {artist}" if artist and artist.casefold() not in title.casefold() else title)
+  read_reply() {
+    IFS= read -r -t "$timeout" reply <&"$player_out" || return
+    connected=yes
+    status=$(jq -r 'if .request_id == 1 then "reply:" + .error else .event // "" end' <<< "$reply") || return
+    if [ "$status" = file-loaded ]; then loaded=yes; fi
+  }
 
-def wait_for_audio(channel, deadline):
-    while not request(channel, "get_property", "audio-params", optional=True):
-        if monotonic() >= deadline:
-            sys.exit("Timed out waiting for the track")
-        sleep(0.05)
+  request() {
+    jq -nc --args '{command: $ARGS.positional, request_id: 1}' -- "$@" >&"$player_in" || disconnected
+    while read_reply; do
+      case $status in
+        reply:success|reply:property\ unavailable)
+          data=$(jq -c '.data' <<< "$reply")
+          return ;;
+        reply:*)
+          printf 'Music player: %s\n' "${status#reply:}" >&2
+          return 1 ;;
+      esac
+    done
+    [ "$connected" = yes ] || disconnected
+    printf 'Music player disconnected\n' >&2
+    return 1
+  }
 
-try:
-    with socket.socket(socket.AF_UNIX) as player:
-        player.settimeout(0.3 if action == "now" else 2)
-        deadline = monotonic() + 3
-        while True:
-            try:
-                player.connect(path)
-                break
-            except (FileNotFoundError, ConnectionRefusedError):
-                if action != "first" or monotonic() >= deadline:
-                    raise
-                sleep(0.05)
-        with player.makefile("rwb") as channel:
-            if action == "now":
-                if not request(channel, "get_property", "pause"):
-                    now_playing(channel)
-            elif action == "pause":
-                request(channel, "cycle", "pause")
-            elif action == "first":
-                wait_for_audio(channel, deadline)
-                now_playing(channel)
-            else:
-                if not request(channel, "get_property", "options/shuffle"):
-                    sys.exit(3)
-                events = set()
-                request(channel, "playlist-next", events=events)
-                if "file-loaded" not in events:
-                    for line in channel:
-                        if json.loads(line).get("event") == "file-loaded":
-                            break
-                    else:
-                        sys.exit("Music player disconnected")
-                now_playing(channel)
-except (FileNotFoundError, ConnectionRefusedError):
-    if action == "now":
-        sys.exit(0)
-    if action == "next":
-        sys.exit(3)
-    sys.exit("Music player did not start" if action == "first" else "Start Radio or Local to pause playback")
-except OSError:
-    sys.exit("Could not connect to the music player")
-PY
-}
+  now_playing() {
+    request get_property path || return
+    source=$(jq -r '. // empty' <<< "$data")
+    [ -n "$source" ] || return 0
+    if [ "$source" = "$radio" ]; then
+      fallback='Radio Swiss Classic'
+    else
+      fallback=${source##*/}
+      fallback=${fallback%.*}
+    fi
+    request get_property metadata || return
+    jq -r --arg fallback "$fallback" '
+      def clean: gsub("[[:space:]]+"; " ") | sub("^ "; "") | sub(" $"; "");
+      (. // {} | with_entries(.key |= ascii_downcase | .value |= clean)) as $tags
+      | ($tags["icy-title"] // "") as $stream
+      | if $stream != "" and $stream != "Radio Swiss Classic - www.radioswissclassic.ch" then $stream
+        else (if ($tags.title // "") == "" then $fallback | clean else $tags.title end) as $title
+        | ($tags.artist // "") as $artist
+        | if ($title | ascii_downcase | contains($artist | ascii_downcase)) then $title
+          else $title + " · " + $artist end
+        end' <<< "$data"
+  }
+
+  case $action in
+    now)
+      request get_property pause || exit 1
+      if [ "$data" = false ]; then now_playing; fi ;;
+    pause) request cycle pause ;;
+    first)
+      for ((attempt=0; attempt<60; attempt++)); do
+        request get_property audio-params || exit 1
+        if [ "$data" != null ]; then now_playing; exit; fi
+        sleep 0.05
+      done
+      echo 'Timed out waiting for the track' >&2
+      exit 1 ;;
+    next)
+      request get_property options/shuffle || exit 1
+      [ "$data" = true ] || exit 3
+      loaded=no
+      request playlist-next || exit 1
+      while [ "$loaded" != yes ]; do read_reply || exit 1; done
+      now_playing ;;
+  esac
+)
 
 notify_track() {
   [ -n "$1" ] || return 0

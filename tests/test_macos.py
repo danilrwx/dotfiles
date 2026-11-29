@@ -30,7 +30,21 @@ class MacOSTest(unittest.TestCase):
         calls = self.root / "mac-calls"
         state = self.root / "launchd-state"
         self.tool("uname", "echo Darwin")
-        self.tool("plutil", 'printf "%s\\n" "plutil $*" >> "$MAC_CALLS"')
+        self.tool("plutil", r'''
+printf '%s\n' "plutil $*" >> "$MAC_CALLS"
+[ "$1" = -replace ] || exit 0
+[ "$2" = EnvironmentVariables.SSH_ASKPASS ] && [ "$3" = -string ] || exit 1
+python3 - "$4" "$5" <<'PY'
+from pathlib import Path
+import plistlib
+import sys
+
+file = Path(sys.argv[2])
+plist = plistlib.loads(file.read_bytes())
+plist["EnvironmentVariables"]["SSH_ASKPASS"] = sys.argv[1]
+file.write_bytes(plistlib.dumps(plist))
+PY
+''')
         self.tool("launchctl", r'''
 printf '%s\n' "launchctl $*" >> "$MAC_CALLS"
 case $1 in
@@ -72,30 +86,30 @@ esac
         self.assertNotIn("NSConvolutionOverride1", trace)
         self.assertIn("defaults -currentHost write com.apple.coreservices.useractivityd ", trace)
         self.assertIn("defaults write com.apple.dock show-recents -bool false", trace)
-        self.assertIn("killall Dock SystemUIServer", trace)
+        self.assertIn("defaults delete NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically", trace)
+        self.assertIn("defaults write com.apple.screencapture target-screenshot -string clipboard", trace)
+        self.assertIn("defaults write com.apple.finder ShowPathbar -bool true", trace)
+        self.assertIn("killall Dock Finder SystemUIServer screencaptureui", trace)
         privileged = [line for line in trace.splitlines() if line.startswith("sudo ")]
         self.assertEqual(len(privileged), 3)
         self.assertTrue(all(line.startswith("sudo /usr/bin/defaults write /Library/") for line in privileged[:2]))
         self.assertEqual(privileged[2], "sudo /usr/bin/mdutil -a -i off")
-        self.shell(command, MAC_CALLS=str(calls), MAC_VERSION="26.4")
-        self.assertIn("defaults write NSGlobalDomain NSConvolutionOverride1 -float 0", calls.read_text())
+        for version in ("26.4", "27.0"):
+            calls.write_text("")
+            self.shell(command, MAC_CALLS=str(calls), MAC_VERSION=version)
+            self.assertIn("defaults write NSGlobalDomain NSConvolutionOverride1 -float 1", calls.read_text())
 
-    def test_touch_id_preserves_existing_pam_lines(self):
-        template = self.root / "sudo_local.template"
-        template.write_text("# local sudo policy\n# auth sufficient pam_tid.so\nauth optional pam_permit.so\n")
-        helper = self.root / "macos.sh"
-        helper.write_text((test_host.REPO / "lib/install-host-macos.sh").read_text().replace(
-            "mac_pam=/etc/pam.d/sudo_local", 'mac_pam="$MAC_PAM"'))
-        command = r'''
-. "$MAC_HELPER"
-put() { cp "$3" "$1"; echo changed; }
-macos_touch_id
+    def test_macos_host_only_runs_the_configured_steps(self):
+        command = '''
+. ./lib/install-host-macos.sh
+ssh_confirm_config() { echo ssh; }
+macos_agent() { echo agent; }
+macos_defaults() { echo defaults; }
+install_iosevka() { echo font; }
+macos_terminal() { echo terminal; }
+macos_host
 '''
-        config = self.root / "sudo_local"
-        env = dict(MAC_PAM=str(config), MAC_HELPER=str(helper))
-        self.assertEqual(self.shell(command, **env).stdout, "changed\n")
-        self.assertEqual(config.read_text(), "# local sudo policy\nauth sufficient pam_tid.so\nauth optional pam_permit.so\n")
-        self.assertEqual(self.shell(command, **env).stdout, "")
+        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "font", "terminal"])
 
     def test_askpass_passes_prompt_to_osascript_and_preserves_denial(self):
         self.tool("uname", "echo Darwin")
@@ -110,14 +124,19 @@ macos_touch_id
         self.assertIn("with hidden answer", script.read_text())
 
     def test_terminal_profile_uses_foot_palette(self):
-        self.shell(". ./lib/install.sh; . ./lib/install-host-macos.sh; macos_terminal")
+        script = self.root / "terminal.js"
+        self.tool("osascript", r'''
+[ "$1" = -l ] && [ "$2" = JavaScript ] && [ "$3" = - ] || exit 1
+[ "$4" = config/foot/pastel.ini ] && [ -r "$4" ] || exit 1
+cat > "$MAC_SCRIPT"
+printf 'Generated profile' > "$5"
+''')
+        command = ". ./lib/install.sh; . ./lib/install-host-macos.sh; macos_terminal"
+        self.shell(command, MAC_SCRIPT=str(script))
         terminal = self.home / "Library/Application Support/dotfiles/Pastel.terminal"
-        profile = plistlib.loads(terminal.read_bytes())
-        self.assertEqual(profile["name"], "Pastel")
-        self.assertEqual(len([key for key in profile if key.startswith("ANSI")]), 16)
-        black = plistlib.loads(profile["BackgroundColor"])["$objects"][1]
-        self.assertEqual(black["NSRGB"], b"0.000000000 0.000000000 0.000000000\x00")
-        self.assertEqual(plistlib.loads(profile["Font"])["$objects"][2], "Iosevka-Regular")
+        self.assertEqual(terminal.read_text(), "Generated profile")
+        self.assertIn("$.NSFont.fontWithNameSize('Iosevka-Regular', 14)", script.read_text())
+        self.assertIn("NSKeyedArchiver.archivedDataWithRootObject", script.read_text())
         original_mtime = terminal.stat().st_mtime_ns
-        self.shell(". ./lib/install.sh; . ./lib/install-host-macos.sh; macos_terminal")
+        self.shell(command, MAC_SCRIPT=str(script))
         self.assertEqual(terminal.stat().st_mtime_ns, original_mtime)

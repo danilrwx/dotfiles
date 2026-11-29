@@ -70,27 +70,34 @@ calendar() {
   # shellcheck source=/dev/null
   [ ! -r "$HOME/.config/dotfiles/theme/menu.sh" ] || . "$HOME/.config/dotfiles/theme/menu.sh"
   read -r year month day < <(date +'%Y %m %d')
-  python3 - "$year" "$month" "$day" "$bg" "$fg" <<'PY'
-import calendar
-import sys
-
-year, month, day = map(int, sys.argv[1:4])
-bg, fg = sys.argv[4:6]
-
-def cell(text, today=False, muted=False):
-    # Equal-width cells preserve columns when Dunst centers partial weeks.
-    text = f' {text:>2} '.replace(' ', '\u00a0')
-    if today:
-        return f'<span foreground="{bg}" background="{fg}" weight="bold">{text}</span>'
-    return f'<span alpha="65%">{text}</span>' if muted else text
-
-lines = [''.join(cell(d, muted=True) for d in ('Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'))]
-for week in calendar.monthcalendar(year, month):
-    lines.append(''.join(cell(str(d) if d else '', today=d == day, muted=i >= 5)
-                         for i, d in enumerate(week)))
-print(f'<b>{calendar.month_name[month]} {year}</b>\n\n'
-      '<span line_height="1.35">' + '\n'.join(lines) + '</span>')
-PY
+  awk -v year="$year" -v month="$month" -v today="$day" -v bg="$bg" -v fg="$fg" '
+    function cell(text, style, padded) {
+      padded = sprintf(" %2s ", text)
+      gsub(/ /, " ", padded)
+      if (style == "today")
+        return "<span foreground=\"" bg "\" background=\"" fg "\" weight=\"bold\">" padded "</span>"
+      return style == "muted" ? "<span alpha=\"65%\">" padded "</span>" : padded
+    }
+    BEGIN {
+      split("January February March April May June July August September October November December", names)
+      split("Mo Tu We Th Fr Sa Su", weekdays)
+      split("31 28 31 30 31 30 31 31 30 31 30 31", days)
+      split("0 3 2 5 0 3 5 1 4 6 2 4", offsets)
+      month += 0
+      if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) days[2]++
+      # Gregorian weekday of the first day, with Monday at column zero.
+      y = year - (month < 3)
+      start = (y + int(y / 4) - int(y / 100) + int(y / 400) + offsets[month]) % 7
+      printf "<b>%s %s</b>\n\n<span line_height=\"1.35\">", names[month], year
+      for (i = 1; i <= 7; i++) printf "%s", cell(weekdays[i], "muted")
+      for (i = 0; i < start + days[month] || i % 7; i++) {
+        if (i % 7 == 0) printf "\n"
+        date = i - start + 1
+        printf "%s", cell(date > 0 && date <= days[month] ? date : "",
+          date == today ? "today" : (i % 7 >= 5 ? "muted" : ""))
+      }
+      print "</span>"
+    }'
 }
 
 status() {

@@ -194,7 +194,8 @@ esac
         calls.unlink()
         self.run_install("--desktop", expected=1)
         desktop = calls.read_text().splitlines()[-1].split()
-        self.assertTrue({"cage", "firefox", "foot", "greetd", "labwc", "python%3", "seatd"}.issubset(desktop))
+        self.assertTrue({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}.issubset(desktop))
+        self.assertNotIn("python%3", desktop)
 
     def test_conflicts_and_old_bak_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")

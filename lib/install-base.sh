@@ -2,7 +2,7 @@
 # shellcheck shell=sh
 
 alpine_base() {
-  admin apk add bash git tmux vim curl jq fzf fd ugrep python3 openssh-client "$@"
+  admin apk add bash git tmux vim curl jq fzf fd ugrep openssh-client "$@"
 }
 
 debian_base() {
@@ -12,7 +12,7 @@ debian_base() {
   esac
   admin apt-get update &&
     admin apt-get install -y --no-install-recommends git libcap2-bin openssl wget zip unzip curl file \
-      procps bash bash-completion tmux gnupg2 ugrep fzf jq fd-find openssh-client pass vim age python3
+      procps bash bash-completion tmux gnupg2 ugrep fzf jq fd-find openssh-client pass vim age
 }
 
 openbsd_base() {

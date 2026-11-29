@@ -2,7 +2,7 @@
 # shellcheck shell=sh
 
 openbsd_desktop() {
-  admin pkg_add dbus greetd cage regreet python%3 \
+  admin pkg_add dbus greetd cage regreet \
     labwc foot firefox wmenu dunst libnotify swaybg swayidle swaylock wl-clipboard \
     grim slurp wlr-randr wlopm seatd xwayland iosevka mpv || return
   desktop_user=$(id -un)

@@ -7,7 +7,7 @@ debian_desktop() {
     wl-clipboard grim slurp xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-utils xdg-user-dirs \
     dunst libnotify-bin libgtk-3-bin brightnessctl desktop-file-utils dbus-user-session \
     pipewire-audio pipewire-alsa pipewire-pulse wireplumber libspa-0.2-bluetooth bluez rfkill alsa-utils \
-    alsa-ucm-conf upower opendoas fonts-noto-color-emoji fonts-noto-cjk mpv || return
+    alsa-ucm-conf upower opendoas fonts-noto-color-emoji fonts-noto-cjk mpv socat || return
 
   install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" || return
   put /etc/greetd/config.toml 644 etc/greetd/debian.toml || return

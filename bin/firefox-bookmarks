@@ -15,29 +15,36 @@ done
 
 # bookmarks.html is Netscape's: <DT><H3>folder</H3> then the <DL><p> it names, a </DL><p> closing a level, and a
 # <DT><A HREF="url">title</A> per bookmark inside one. The folder is the stack of open levels, the root one nameless
-list=$(python3 - "$src" <<'PY'
-import html, re, sys
-levels, pending, rows = [], None, []
-for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
-    s = line.strip()
-    if s.startswith('<DT><H3'):
-        m = re.match(r'<DT><H3\b[^>]*>(.*)</H3>', s)
-        pending = html.unescape(m.group(1)) if m else None
-    elif s.startswith('<DL'):
-        levels.append(pending)
-        pending = None
-    elif s.startswith('</DL'):
-        if levels:
-            levels.pop()
-    elif s.startswith('<DT><A HREF="'):
-        m = re.match(r'<DT><A HREF="([^"]*)"[^>]*>(.*)</A>', s)
-        if m:
-            title = html.unescape(m.group(2)).replace('\t', ' ')
-            folder = ' / '.join(n for n in levels if n)
-            rows.append('\t'.join([html.unescape(m.group(1)), title, folder]))
-sys.stdout.write('\n'.join(rows) + ('\n' if rows else ''))
-PY
-)
+list=$(awk '
+  function decode(text) {
+    gsub(/&quot;/, "\"", text)
+    gsub(/&(apos|#39|#x27);/, sprintf("%c", 39), text)
+    gsub(/&lt;/, "<", text)
+    gsub(/&gt;/, ">", text)
+    gsub(/&nbsp;/, " ", text)
+    gsub(/&amp;/, "\\&", text)
+    return text
+  }
+  { sub(/^[[:space:]]+/, "") }
+  /^<DT><H3[^>]*>.*<\/H3>/ {
+    sub(/^<DT><H3[^>]*>/, "")
+    sub(/<\/H3>.*/, "")
+    pending = decode($0)
+  }
+  /^<DL/ { levels[++depth] = pending; pending = "" }
+  /^<\/DL/ { if (depth) depth-- }
+  /^<DT><A HREF="[^"]*"[^>]*>.*<\/A>/ {
+    sub(/^<DT><A HREF="/, "")
+    url = decode(substr($0, 1, index($0, "\"") - 1))
+    sub(/^[^"]*"[^>]*>/, "")
+    sub(/<\/A>.*/, "")
+    title = decode($0)
+    gsub(/\t/, " ", title)
+    folder = ""
+    for (i = 1; i <= depth; i++)
+      if (levels[i] != "") folder = folder (folder == "" ? "" : " / ") levels[i]
+    print url "\t" title "\t" folder
+  }' "$src")
 [ -n "$list" ] || { notify-send -a firefox "Bookmarks" "no bookmarks yet"; exit 0; }
 # title, or "folder / title", over the URL
 menu=$(printf '%s\n' "$list" |

@@ -25,8 +25,8 @@ Development runs in the same [Alpine environment](dev/README.md) on each host.
 The guest has a separate home. SSH keys stay on the host, with confirmations
 handled by its SSH agent.
 
-On macOS, install Apple's `container` separately. `--macos` also enables Touch ID
-for sudo, applies the macOS preferences and writes
+On macOS, install Apple's `container` separately. `--macos` applies the macOS
+preferences and writes
 `~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
 from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot
 palette. Open a new terminal after the installer restarts the agent, then
@@ -75,6 +75,8 @@ Move the installed symlink aside before restoring a user file. Restore system
 files with `sudo cp -p` or `doas cp -p` from the archive.
 
 ## Checks
+
+The tests use Python. The installer and scripts in `bin/` run without it.
 
 ```sh
 python3 -m unittest discover -s tests -v
