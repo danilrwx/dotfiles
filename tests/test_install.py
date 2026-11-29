@@ -116,6 +116,29 @@ class InstallerTest(unittest.TestCase):
         self.run_install("--desktop", "--configs")
         self.assertEqual(snapshot(self.home), before)
 
+    def test_retired_environment_links_and_askpass_export(self):
+        definitions = self.home / ".config/environment.d"
+        definitions.mkdir(parents=True)
+        sources = self.home / "dotfiles/config/environment.d"
+        for name in ("hidpi.conf", "no-at-bridge.conf", "ssh-askpass.conf"):
+            (definitions / name).symlink_to(sources / name)
+
+        self.run_install("--desktop", "--configs")
+        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
+        for name in ("hidpi.conf", "no-at-bridge.conf"):
+            link = definitions / name
+            self.assertFalse(link.is_symlink())
+            self.assertEqual((archive / str(link).lstrip("/")).readlink(), sources / name)
+
+        script = r'''
+. "$HOME/.profile"
+exec sh -c '[ "$SSH_ASKPASS_REQUIRE" = prefer ] &&
+  [ "$SSH_ASKPASS" = "$HOME/dotfiles/bin/x-askpass" ]'
+'''
+        env = dict(self.env, SSH_ASKPASS="", SSH_ASKPASS_REQUIRE="")
+        result = subprocess.run(["sh", "-c", script], env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_openbsd_console_install_skips_graphical_packages_and_services(self):
         scripts = {
             "uname": "echo OpenBSD",

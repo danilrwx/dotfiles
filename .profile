@@ -34,25 +34,17 @@ export FZF_DEFAULT_OPTS
 export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then ls -1 {}; else dd bs=16384 count=1 2>/dev/null < {} | head -n 100; fi'"
 export FZF_ALT_C_OPTS="--preview 'ls -1 {}'"
 
-# None of the sessions gets the systemd --user environment, so they take it here: the socket of
-# ssh-agent.socket and the ~/.config/environment.d files install links from config/environment.d
-# (SSH_ASKPASS, NO_AT_BRIDGE), plain KEY=VALUE lines; only those, not what packages drop there for
-# systemd alone.
+# Login shells may start outside the systemd user environment.
 if [ -z "${SSH_CONNECTION:-}" ] && [ -S "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" ]; then
   export SSH_AUTH_SOCK="$HOME/.local/state/dotfiles/ssh-agent/agent.sock"
 elif [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent" ]; then
   export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent"
 fi
-for _dotfiles_env_file in "$HOME"/dotfiles/config/environment.d/*.conf; do
-  [ -e "$HOME/.config/environment.d/${_dotfiles_env_file##*/}" ] || continue
+if [ -e "$HOME/.config/environment.d/ssh-askpass.conf" ]; then
   # shellcheck source=/dev/null
-  . "$_dotfiles_env_file"
-  while IFS='=' read -r _dotfiles_env_key _dotfiles_env_value || [ -n "$_dotfiles_env_key" ]; do
-    case $_dotfiles_env_key in ''|[0-9]*|*[!a-zA-Z0-9_]*) continue ;; esac
-    export "${_dotfiles_env_key?}"
-  done < "$_dotfiles_env_file"
-done
-unset _dotfiles_env_file _dotfiles_env_key _dotfiles_env_value
+  . "$HOME/dotfiles/config/environment.d/ssh-askpass.conf"
+  export SSH_ASKPASS SSH_ASKPASS_REQUIRE
+fi
 
 # The private submodule's own: the keys and tokens the CLI tools read, flint through trdl. Shared with all login shells,
 # so greetd's /bin/sh gets them too and the whole session inherits them.

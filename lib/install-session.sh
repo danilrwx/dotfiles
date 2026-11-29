@@ -67,11 +67,11 @@ desktop_configs() {
   done
   link config/fontconfig/fonts.conf "$HOME/.config/fontconfig/fonts.conf" || return
 
+  retire_link .config/environment.d/hidpi.conf config/environment.d/hidpi.conf || return
+  retire_link .config/environment.d/no-at-bridge.conf config/environment.d/no-at-bridge.conf || return
   [ "$platform" = debian ] || return 0
   link config/xdg-desktop-portal/labwc-portals.conf "$HOME/.config/xdg-desktop-portal/labwc-portals.conf" || return
-  for e in config/environment.d/*.conf; do
-    link "$e" "$HOME/.config/environment.d/${e##*/}" || return
-  done
+  link config/environment.d/ssh-askpass.conf "$HOME/.config/environment.d/ssh-askpass.conf" || return
 
   for unit in x-battery.service x-battery.timer; do
     link "config/systemd/$unit" "$HOME/.config/systemd/user/$unit" || return
