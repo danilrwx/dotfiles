@@ -97,6 +97,28 @@ class InstallerTest(unittest.TestCase):
         self.run_install("--desktop", "--configs")
         self.assertEqual(before, snapshot(self.home))
 
+    def test_generated_foot_config_migrates_old_font_include(self):
+        foot = self.stubs / "foot"
+        foot.write_text("#!/bin/sh\nexit 0\n")
+        foot.chmod(0o755)
+        config_dir = self.home / ".config/foot"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "foot.ini"
+        old = "include=~/.config/foot/terminus.ini\n"
+        config.write_text(old)
+        font = config_dir / "terminus.ini"
+        target = self.home / "dotfiles/config/foot/terminus.ini"
+        font.symlink_to(target)
+
+        self.run_install("--desktop", "--configs")
+
+        self.assertIn("font=Iosevka:pixelsize=16,Noto Color Emoji:pixelsize=18\n", config.read_text())
+        self.assertNotIn("terminus.ini", config.read_text())
+        self.assertFalse(font.is_symlink())
+        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
+        self.assertEqual((archive / str(config).lstrip("/")).read_text(), old)
+        self.assertEqual((archive / str(font).lstrip("/")).readlink(), target)
+
     def test_retired_menu_override_preserves_user_files(self):
         apps = self.home / ".local/share/applications"
         apps.mkdir(parents=True)
