@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # the launcher (Super+D in Labwc), in bin/x-menu: the apps by their names (the
-# .desktop entries, not PATH's binaries; those hidden by NoDisplay, config/applications's among them, left out).
+# .desktop entries, excluding hidden entries).
 # Typed commands run through the shell; other input is ignored.
 
 # the entries by id, the user's over the system's

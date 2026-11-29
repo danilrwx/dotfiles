@@ -97,6 +97,25 @@ class InstallerTest(unittest.TestCase):
         self.run_install("--desktop", "--configs")
         self.assertEqual(before, snapshot(self.home))
 
+    def test_retired_menu_override_preserves_user_files(self):
+        apps = self.home / ".local/share/applications"
+        apps.mkdir(parents=True)
+        managed = apps / "info.desktop"
+        target = self.home / "dotfiles/config/applications/info.desktop"
+        managed.symlink_to(target)
+        custom = apps / "yad-icon-browser.desktop"
+        custom.write_text("[Desktop Entry]\nName=My Icon Browser\n")
+
+        self.run_install("--desktop", "--configs")
+
+        self.assertFalse(managed.is_symlink())
+        self.assertEqual(custom.read_text(), "[Desktop Entry]\nName=My Icon Browser\n")
+        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
+        self.assertEqual((archive / str(managed).lstrip("/")).readlink(), target)
+        before = snapshot(self.home)
+        self.run_install("--desktop", "--configs")
+        self.assertEqual(snapshot(self.home), before)
+
     def test_openbsd_console_install_skips_graphical_packages_and_services(self):
         scripts = {
             "uname": "echo OpenBSD",

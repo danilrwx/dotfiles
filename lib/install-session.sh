@@ -55,6 +55,8 @@ desktop_configs() {
   done
 
   retire_link .config/dunst config/dunst || return
+  retire_link .local/share/applications/info.desktop config/applications/info.desktop || return
+  retire_link .local/share/applications/yad-icon-browser.desktop config/applications/yad-icon-browser.desktop || return
   link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return
   link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf" || return
   link "$HOME/.config/dotfiles/theme/labwc-themerc" "$HOME/.local/share/themes/Dotfiles/openbox-3/themerc" || return
@@ -73,10 +75,6 @@ desktop_configs() {
 
   for unit in x-battery.service x-battery.timer; do
     link "config/systemd/$unit" "$HOME/.config/systemd/user/$unit" || return
-  done
-
-  for a in config/applications/*.desktop; do
-    link "$a" "$HOME/.local/share/applications/${a##*/}" || return
   done
 }
 
