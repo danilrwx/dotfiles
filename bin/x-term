@@ -1,3 +1,0 @@
-#!/bin/sh
-# The packaged native Wayland terminal.
-exec foot "$@"

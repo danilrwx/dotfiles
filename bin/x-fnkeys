@@ -25,10 +25,7 @@ mic-down)    vol $SOURCE 2%- ;;
 mic)         mute $SOURCE "Microphone" ;;
 bright-up)   light 2%+ ;;
 bright-down) light 2%- ;;
-profile)
-	sleep 0.3
-	profile=$("$HOME/dotfiles/bin/x-power" get) && osd "Power profile" "$profile" ;;
 *)
-	echo "usage: x-fnkeys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down|profile" >&2
+	echo "usage: x-fnkeys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down" >&2
 	exit 1 ;;
 esac

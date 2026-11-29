@@ -31,7 +31,7 @@
       <action name="Execute" command="x-theme toggle" />
     </keybind>
     <keybind key="W-Return">
-      <action name="Execute" command="x-term" />
+      <action name="Execute" command="foot" />
     </keybind>
     <keybind key="W-d">
       <action name="Execute" command="x-run" />
@@ -176,9 +176,6 @@
     </keybind>
     <keybind key="W-S-m">
       <action name="Execute" command="x-fnkeys mic" />
-    </keybind>
-    <keybind key="XF86Launch1">
-      <action name="Execute" command="x-fnkeys profile" />
     </keybind>
   </keyboard>
   <mouse>

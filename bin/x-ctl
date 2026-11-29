@@ -129,7 +129,7 @@ power)
 	cur=$("$power" get) || exit 1
 	profile=$({ printf '%s\n' "$cur"; "$power" list | grep -Fxv -- "$cur"; } | pick power) || exit 0
 	[ -n "$profile" ] && [ "$profile" != "$cur" ] || exit 0
-	exec "$HOME/dotfiles/bin/x-term" -- sh -c '
+	exec foot -- sh -c '
 		if "$1" set "$2"; then
 			notify-send -a fnkeys -r 9912 -t 1500 "Power profile" "$2"
 		else

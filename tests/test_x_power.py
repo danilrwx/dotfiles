@@ -31,7 +31,7 @@ class PowerProfileTest(unittest.TestCase):
 cat >/dev/null
 case $1 in ctl) echo power ;; power) echo "$SELECTED" ;; esac
 ''')
-        self.script(self.bin / "x-term", '''
+        self.script(self.stubs / "foot", '''
 echo terminal >> "$CALLS"
 [ "$1" = -- ] || exit 91
 shift
