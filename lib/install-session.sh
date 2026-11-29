@@ -29,116 +29,69 @@ foot_configs() {
 labwc_configs() {
   labwc_dir=$HOME/.config/labwc
   if [ -L "$labwc_dir" ]; then backup "$labwc_dir" || return; fi
-  for labwc_file in rc.xml autostart shutdown kanshi.conf; do
+  retire_link .config/labwc/kanshi.conf config/labwc/kanshi.conf || return
+  for labwc_file in rc.xml autostart shutdown; do
     link "config/labwc/$labwc_file" "$labwc_dir/$labwc_file" || return
   done
-  if [ "$platform" = ubuntu ] && [ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = ZQC-P ]; then
-    labwc_settings=$(
-      cat config/labwc/environment &&
-      printf '%s\n' 'WLR_NO_HARDWARE_CURSORS=1' 'WLR_DRM_NO_ATOMIC=1'
-    ) || return
-    if ! printf '%s\n' "$labwc_settings" | cmp -s - "$labwc_dir/environment"; then
-      labwc_env=$(mktemp "$labwc_dir/.environment.XXXXXXXX") || return
-      printf '%s\n' "$labwc_settings" > "$labwc_env" || { rm -f "$labwc_env"; return 1; }
-      if [ -e "$labwc_dir/environment" ] || [ -L "$labwc_dir/environment" ]; then
-        backup "$labwc_dir/environment" || { rm -f "$labwc_env"; return 1; }
-      fi
-      mv "$labwc_env" "$labwc_dir/environment" || return
-    fi
-  else
-    link config/labwc/environment "$labwc_dir/environment" || return
-  fi
+  link config/labwc/environment "$labwc_dir/environment" || return
   retire_link .cwmrc config/cwm/cwmrc || return
   retire_link .xinitrc config/cwm/session || return
   retire_link .xsession config/cwm/session || return
 }
 
-ubuntu_login() {
-  sudo install -d /etc/greetd/sessions /etc/greetd/xsessions || return
-  sudo ln -sfnT /usr/share/wayland-sessions/labwc.desktop /etc/greetd/sessions/labwc.desktop || return
-  if ! cmp -s etc/greetd/config.toml /etc/greetd/config.toml; then put /etc/greetd/config.toml || return; fi
+desktop_configs() {
+  if [ ! -e "$HOME/.config/dotfiles/theme" ]; then
+    link config/themes/dark "$HOME/.config/dotfiles/theme" || return
+  fi
 
-  for retired_session in /usr/share/wayland-sessions/labwc-game.desktop /usr/local/bin/labwc-gaming \
-    /usr/local/share/xsessions/cwm.desktop /usr/local/bin/dotfiles-cwm-session; do
-    sudo test -e "$retired_session" || continue
-    backup "$retired_session" root && sudo rm "$retired_session" || return
+  labwc_configs || return
+  foot_configs || return
+
+  for profile in "$HOME"/.config/mozilla/firefox/* "$HOME"/.mozilla/firefox/*; do
+    [ -f "$profile/prefs.js" ] || continue
+    link config/firefox/user.js "$profile/user.js" || return
+    link config/firefox/chrome/userChrome.css "$profile/chrome/userChrome.css" || return
+    link config/firefox/chrome/userContent.css "$profile/chrome/userContent.css" || return
+  done
+
+  retire_link .config/dunst config/dunst || return
+  link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return
+  link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf" || return
+  link "$HOME/.config/dotfiles/theme/labwc-themerc" "$HOME/.local/share/themes/Dotfiles/openbox-3/themerc" || return
+
+  for g in gtk-3.0 gtk-4.0; do
+    link "$HOME/.config/dotfiles/theme/gtk.css" "$HOME/.config/$g/gtk.css" || return
+    link "$HOME/.config/dotfiles/theme/settings.ini" "$HOME/.config/$g/settings.ini" || return
+  done
+  link config/fontconfig/fonts.conf "$HOME/.config/fontconfig/fonts.conf" || return
+
+  [ "$platform" = debian ] || return 0
+  link config/xdg-desktop-portal/labwc-portals.conf "$HOME/.config/xdg-desktop-portal/labwc-portals.conf" || return
+  for e in config/environment.d/*.conf; do
+    link "$e" "$HOME/.config/environment.d/${e##*/}" || return
+  done
+
+  for unit in x-battery.service x-battery.timer; do
+    link "config/systemd/$unit" "$HOME/.config/systemd/user/$unit" || return
+  done
+
+  for a in config/applications/*.desktop; do
+    link "$a" "$HOME/.local/share/applications/${a##*/}" || return
   done
 }
 
-admin() {
-  if [ "$(id -u)" -eq 0 ]; then "$@"
-  elif command -v doas >/dev/null; then doas "$@"
-  else sudo "$@"
+reload_configs() {
+  if [ "$DESKTOP" = 1 ] && [ "$platform" = debian ] &&
+    [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
+    systemctl --user daemon-reload || return
   fi
-}
 
-portable_base_packages() {
-  case $platform in
-    alpine)
-      admin apk add bash git tmux vim curl jq fzf fd ugrep python3 kbd
-      ;;
-    openbsd)
-      set -- bash git vim-- curl jq fzf ugrep
-      case $(arch -s) in
-        amd64|aarch64|riscv64) set -- "$@" fd ;;
-      esac
-      admin pkg_add "$@"
-      ;;
-  esac
-}
-
-portable_desktop_packages() {
-  portable_user=$(id -un)
-  case $platform in
-    alpine)
-      # setup-wayland-base would replace the system's device manager with udev.
-      admin apk add elogind polkit-elogind dbus dbus-openrc \
-        labwc foot firefox wmenu dunst libnotify swaybg swayidle swaylock wl-clipboard \
-        grim slurp wlr-randr kanshi wlopm seatd xwayland font-iosevka-base mpv \
-        greetd-agreety greetd-openrc || return
-      admin apk add pipewire pipewire-alsa pipewire-pulse pipewire-tools wireplumber \
-        noise-suppression-for-voice lsp-plugins-ladspa || return
-      id -Gn "$portable_user" | grep -qw seat || admin addgroup "$portable_user" seat || return
-      for alpine_service in cgroups dbus seatd; do
-        admin rc-update add "$alpine_service" default || return
-        admin rc-service "$alpine_service" start || return
-      done
-      ;;
-    openbsd)
-      admin pkg_add dbus greetd cage regreet python%3 \
-        labwc foot firefox wmenu dunst libnotify swaybg swayidle swaylock wl-clipboard \
-        grim slurp wlr-randr kanshi wlopm seatd xwayland iosevka mpv || return
-      id -Gn "$portable_user" | grep -qw _seatd || admin user mod -G _seatd "$portable_user" || return
-      admin rcctl enable seatd || return
-      admin rcctl check seatd || admin rcctl start seatd
-      ;;
-  esac
-}
-
-openbsd_login() {
-  greetd_config=/etc/greetd/config.toml
-  admin install -d -m 755 /etc/greetd/wayland-sessions /usr/local/libexec || return
-  admin install -m 755 bin/start-labwc /usr/local/libexec/dotfiles-labwc-session || return
-  admin install -m 644 etc/greetd/labwc.desktop /etc/greetd/wayland-sessions/labwc.desktop || return
-  admin install -m 644 etc/greetd/regreet.toml /etc/greetd/dotfiles-regreet.toml || return
-  if ! admin cmp -s etc/greetd/openbsd.toml "$greetd_config"; then
-    if admin test -f "$greetd_config" && ! admin test -e "$greetd_config.before-dotfiles"; then
-      admin cp -p "$greetd_config" "$greetd_config.before-dotfiles" || return
-    fi
-    admin install -m 644 etc/greetd/openbsd.toml "$greetd_config" || return
+  if { [ -n "${TMUX:-}${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ -t 0 ]; } &&
+    command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
+    tmux source-file "$HOME/.tmux.conf" || return
   fi
-  id -Gn _greetd | grep -qw _seatd || admin user mod -G _seatd _greetd || return
-  if admin rcctl ls on | grep -qx xenodm; then admin rcctl disable xenodm || return; fi
-  admin rcctl enable greetd || return
-  admin rcctl order seatd greetd
-}
 
-alpine_login() {
-  if ! admin cmp -s etc/greetd/alpine.toml /etc/greetd/config.toml; then
-    if admin test -f /etc/greetd/config.toml; then
-      admin cp -an /etc/greetd/config.toml /etc/greetd/config.toml.before-dotfiles || return
-    fi
-    admin install -m 644 etc/greetd/alpine.toml /etc/greetd/config.toml || return
+  if [ "$DESKTOP" = 1 ] && [ -n "${LABWC_PID:-}" ]; then
+    labwc --reconfigure || return
   fi
-  admin rc-update add greetd default
 }

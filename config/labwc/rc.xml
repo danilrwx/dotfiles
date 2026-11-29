@@ -177,9 +177,6 @@
     <keybind key="W-S-m">
       <action name="Execute" command="x-fnkeys mic" />
     </keybind>
-    <keybind key="XF86CameraAccessToggle">
-      <action name="Execute" command="x-fnkeys camera" />
-    </keybind>
     <keybind key="XF86Launch1">
       <action name="Execute" command="x-fnkeys profile" />
     </keybind>

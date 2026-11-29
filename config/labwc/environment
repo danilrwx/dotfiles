@@ -6,6 +6,6 @@ QT_QPA_PLATFORM=wayland
 MOZ_ENABLE_WAYLAND=1
 ELECTRON_OZONE_PLATFORM_HINT=wayland
 XKB_DEFAULT_LAYOUT=us,ru
-XKB_DEFAULT_OPTIONS=grp:ctrl_space_toggle,grp_led:scroll
+XKB_DEFAULT_OPTIONS=grp:ctrl_space_toggle,grp_led:scroll,ctrl:nocaps
 XCURSOR_THEME=Adwaita
 XCURSOR_SIZE=24

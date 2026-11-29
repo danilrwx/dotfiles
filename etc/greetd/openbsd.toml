@@ -6,5 +6,5 @@ vt = 5
 service = "system"
 
 [default_session]
-command = "env XDG_DATA_DIRS=/etc/greetd:/usr/local/share:/usr/share /usr/local/bin/dbus-run-session -- /usr/local/bin/cage -d -s -- /usr/local/bin/regreet --config /etc/greetd/dotfiles-regreet.toml"
+command = "env XDG_DATA_DIRS=/etc/greetd:/usr/local/share:/usr/share /usr/local/bin/dbus-run-session -- /usr/local/bin/cage -d -s -- /usr/local/bin/regreet"
 user = "_greetd"

@@ -63,7 +63,7 @@ class InstallerTest(unittest.TestCase):
 
     def test_apply_and_repeat_are_idempotent(self):
         self.run_install("--configs")
-        self.assertTrue((self.home / ".vimrc").is_symlink())
+        self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".config/foot").exists())
         self.assertFalse((self.home / ".config/dunst").exists())
@@ -105,7 +105,6 @@ class InstallerTest(unittest.TestCase):
 printf '%s\n' "$*" >> "$INSTALL_CALLS"
 case "$1" in
     pkg_add) [ "$2" != dbus ] || exit 42 ;;
-    sh) [ "$2" = "$HOME/dotfiles/lib/install-console-font.sh" ] ;;
     *) exit 97 ;;
 esac
 ''',
@@ -117,14 +116,13 @@ esac
         calls = self.root / "install-calls"
         self.env["INSTALL_CALLS"] = str(calls)
         self.run_install()
-        base, console_font = calls.read_text().splitlines()
+        base, = calls.read_text().splitlines()
         self.assertTrue(base.startswith("pkg_add "))
         self.assertIn("vim--", base.split())
         self.assertNotIn("python%3", base.split())
         self.assertNotIn("fd", base.split())
         self.assertTrue(set(base.split()).isdisjoint({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}))
-        self.assertTrue(console_font.endswith("/lib/install-console-font.sh"))
-        self.assertTrue((self.home / ".vimrc").is_symlink())
+        self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertFalse((self.home / ".config/labwc").exists())
 
         calls.unlink()
@@ -147,7 +145,7 @@ esac
         self.assertEqual((archive / ".bashrc").read_text(), "old bash config\n")
         self.assertEqual((archive / ".bashrc.bak").read_text(), "older bash config\n")
         self.assertEqual((archive / ".vimrc").read_text(), "old Vim config\n")
-        self.assertTrue((self.home / ".vimrc").is_symlink())
+        self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertFalse(retired.is_symlink())
         self.assertEqual((archive / ".config/nvim").readlink(), self.home / "dotfiles/config/nvim")
         self.assertEqual(os.readlink(self.home / ".config/htop"), "missing-htop-config")

@@ -2,7 +2,7 @@
 # $mod+x: pick Wi-Fi, Bluetooth, the removable drives (bin/x-drives), the sound output or input, the headset mode or
 # the power profile. Wi-Fi uses bin/wifi over iwctl; Bluetooth uses the picker in bin/bt;
 # output, input and power are a second pick, the current one first: PipeWire's sinks or
-# sources by wpctl, or power-profiles-daemon's profiles. headset flips the Bluetooth headset between headphones
+# sources by wpctl, or the machine's power profiles. headset flips the Bluetooth headset between headphones
 # (A2DP, the good sound, no mic) and handsfree (HFP, with the mic). vless drives bin/vpn-vless: on through TUN or as the
 # system proxy, off, the rule or global mode, the profile. openvpn brings a profile of dev/bin/vpn-openvpn up, or the
 # one up down.
@@ -102,9 +102,17 @@ openvpn() {
 		notify-send -a fnkeys -r 9912 -u critical "OpenVPN" "$err"
 	fi
 }
-choice=$({ printf 'wifi\nbluetooth\noutput\ninput\nheadset\nmusic\nvless\n'
+power="$HOME/dotfiles/bin/x-power"
+choice=$({
+	if command -v iwctl >/dev/null && systemctl -q is-active iwd 2>/dev/null; then printf 'wifi\n'; fi
+	command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
+	command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
+	if command -v mpv >/dev/null && command -v systemd-run >/dev/null; then printf 'music\n'; fi
+	[ ! -x "$HOME/.local/bin/mihomo" ] || printf 'vless\n'
 	[ ! -x "$HOME/.local/bin/vpn-openvpn" ] || printf 'openvpn\n'
-	printf 'drives\npower\ntheme\n'; } | pick ctl) || exit 0
+	command -v udisksctl >/dev/null && printf 'drives\n'
+	"$power" available && printf 'power\n'
+	printf 'theme\n'; } | pick ctl) || exit 0
 case "$choice" in
 music)
 	action=$(printf 'radio\nlocal\nstop\npause\nnext\n' | pick music) || exit 0
@@ -118,9 +126,18 @@ theme)
 	mode=$(printf 'dark\nlight\n' | pick theme) || exit 0
 	[ -z "$mode" ] || "$HOME/dotfiles/bin/x-theme" "$mode" ;;
 power)
-	cur=$(powerprofilesctl get)
-	profile=$({ echo "$cur"; powerprofilesctl list | sed -n 's/^[* ] *\([a-z-]*\):$/\1/p' | grep -vx "$cur"; } | pick power) || exit 0
-	powerprofilesctl set "$profile" && notify-send -a fnkeys -r 9912 -t 1500 "Power profile" "$profile" ;;
+	cur=$("$power" get) || exit 1
+	profile=$({ printf '%s\n' "$cur"; "$power" list | grep -Fxv -- "$cur"; } | pick power) || exit 0
+	[ -n "$profile" ] && [ "$profile" != "$cur" ] || exit 0
+	exec "$HOME/dotfiles/bin/x-term" -- sh -c '
+		if "$1" set "$2"; then
+			notify-send -a fnkeys -r 9912 -t 1500 "Power profile" "$2"
+		else
+			printf "\nCould not switch power profile. Press Enter to close.\n" >&2
+			IFS= read -r _
+			exit 1
+		fi
+	' sh "$power" "$profile" ;;
 wifi)      exec "$HOME/dotfiles/bin/wifi" ;;
 drives)    exec "$HOME/dotfiles/bin/x-drives" ;;
 bluetooth) exec "$HOME/dotfiles/bin/bt" ;;

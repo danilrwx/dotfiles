@@ -1,0 +1,42 @@
+#!/bin/sh
+# The active daemon owns the profile when it is running. Otherwise use the
+# kernel interface on machines that expose platform profiles.
+profile_file=/sys/firmware/acpi/platform_profile
+if command -v powerprofilesctl >/dev/null && systemctl -q is-active power-profiles-daemon.service 2>/dev/null; then
+    backend=daemon
+elif [ -r "$profile_file" ] && [ -r "${profile_file}_choices" ]; then
+    backend=kernel
+elif command -v powerprofilesctl >/dev/null; then
+    backend=daemon
+else
+    exit 1
+fi
+
+list_profiles() {
+    case $backend in
+        daemon) powerprofilesctl list | sed -n 's/^[* ] *\([a-z-]*\):$/\1/p' ;;
+        kernel) tr -s '[:space:]' '\n' < "${profile_file}_choices" ;;
+    esac
+}
+
+case ${1:-} in
+    available) command -v doas >/dev/null || command -v sudo >/dev/null ;;
+    get)
+        case $backend in
+            daemon) powerprofilesctl get ;;
+            kernel) cat "$profile_file" ;;
+        esac ;;
+    list) list_profiles ;;
+    set)
+        profile=${2:-}
+        if [ -z "$profile" ] || ! list_profiles | grep -Fxq -- "$profile"; then
+            printf 'Unavailable power profile: %s\n' "$profile" >&2
+            exit 1
+        fi
+        if command -v doas >/dev/null; then admin=doas; else admin=sudo; fi
+        case $backend in
+            daemon) exec "$admin" powerprofilesctl set "$profile" ;;
+            kernel) printf '%s\n' "$profile" | "$admin" /usr/bin/tee "$profile_file" > /dev/null ;;
+        esac ;;
+    *) printf 'Usage: x-power get | list | set PROFILE\n' >&2; exit 2 ;;
+esac

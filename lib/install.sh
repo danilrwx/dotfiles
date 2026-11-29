@@ -13,7 +13,12 @@ fetch() {
   fetch_want=$(printf '%s' "$fetch_want" | tr -d '[:space:]')
   [ -n "$fetch_want" ] || { log "$fetch_url: no checksum to verify it against, not downloaded"; return 1; }
   curl -fsSL -o "$fetch_file" "$fetch_url" || { rm -f "$fetch_file"; return 1; }
-  fetch_sum=$("$fetch_alg" "$fetch_file" | awk '{print $1}')
+  if command -v "$fetch_alg" >/dev/null; then
+    fetch_sum=$("$fetch_alg" "$fetch_file" | awk '{print $1}')
+  else
+    fetch_bits=${fetch_alg#sha}
+    fetch_sum=$(shasum -a "${fetch_bits%sum}" "$fetch_file" | awk '{print $1}')
+  fi
   [ "$fetch_sum" = "$fetch_want" ] && return 0
 
   log "$fetch_url: ${fetch_alg%sum} is $fetch_sum, want $fetch_want"
@@ -36,41 +41,6 @@ unpack() {
   esac
 }
 
-asroot() {
-  asroot_dir=$1
-  shift
-
-  if [ -w "$(dirname "$asroot_dir")" ]; then "$@"; else sudo "$@"; fi
-}
-
-swap_tree() {
-  swap_new=$1
-  swap_dir=$2
-  asroot "$swap_dir" rm -rf "$swap_dir.new" || return 1
-  asroot "$swap_dir" mv "$swap_new" "$swap_dir.new" || { asroot "$swap_dir" rm -rf "$swap_dir.new"; return 1; }
-
-  if [ -e "$swap_dir" ]; then
-    asroot "$swap_dir" mv "$swap_dir" "$swap_dir.old" || {
-      asroot "$swap_dir" rm -rf "$swap_dir.new"
-      return 1
-    }
-  fi
-
-  if asroot "$swap_dir" mv "$swap_dir.new" "$swap_dir"; then
-    asroot "$swap_dir" rm -rf "$swap_dir.old"
-    return 0
-  fi
-
-  if [ -e "$swap_dir.old" ] && asroot "$swap_dir" mv "$swap_dir.old" "$swap_dir"; then
-    log "$swap_dir: the previous tree is back"
-  fi
-  return 1
-}
-
-installed() {
-  dpkg-query -W -f='${db:Status-Status}\n' "$1" 2>/dev/null | grep -qx installed
-}
-
 backup() {
   backup_src=$1
   backup_mode=${2:-move}
@@ -91,7 +61,7 @@ backup() {
   mkdir -p "$(dirname "$backup_dst")" || return
 
   if [ "$backup_mode" = root ]; then
-    sudo cp -a -- "$backup_src" "$backup_dst" || return
+    admin cp -pPR "$backup_src" "$backup_dst" || return
   else
     mv -- "$backup_src" "$backup_dst" || return
   fi
@@ -113,7 +83,10 @@ link() {
   mkdir -p "$(dirname "$link_dst")" || return
 
   if [ -e "$link_dst" ] || [ -L "$link_dst" ]; then backup "$link_dst" || return; fi
-  ln "${LINK_FLAGS:--sT}" -- "$link_src" "$link_dst"
+  case ${platform:-} in
+    openbsd|macos) ln -sh -- "$link_src" "$link_dst" ;;
+    *) ln -sT -- "$link_src" "$link_dst" ;;
+  esac
 }
 
 retire_link() {
@@ -128,38 +101,19 @@ put() {
   put_src=${3:-etc/${1#/etc/}}
   put_dst=$1
 
-  if [ -r "$put_dst" ] && cmp -s "$put_src" "$put_dst"; then return 1; fi
-  sudo cmp -s "$put_src" "$put_dst" && return 1
-
-  if sudo test -e "$put_dst" || sudo test -L "$put_dst"; then backup "$put_dst" root || return; fi
-  sudo install -D -m "${2:-644}" "$put_src" "$put_dst"
-}
-
-join_group() {
-  # Read the group database; this session may predate the group change.
-  id -nG "$USER" | grep -qw "$1" && return
-
-  log "Adding user to $1 group"
-  sudo usermod -aG "$1" "$USER"
-}
-
-git_sync() {
-  if [ -d "$1/.git" ]; then
-    git -C "$1" pull -q --ff-only || log "Failed to update $1. Continue installation."
-  else
-    mkdir -p "$(dirname "$1")" && git clone -q "$2" "$1"
+  if [ -r "$put_dst" ] && [ ! -L "$put_dst" ] && cmp -s "$put_src" "$put_dst"; then return 0; fi
+  if admin test -d "$put_dst"; then
+    log "Expected a system file at $put_dst"
+    return 1
   fi
-}
-
-deb_from() {
-  deb_file=$(mktemp --suffix .deb)
-  deb_status=0
-  { curl -fsSL -o "$deb_file" "$1" &&
-    { [ -z "${2:-}" ] || [ "$(openssl dgst -sha512 -binary "$deb_file" | base64 -w0)" = "$2" ] || { log "$1: checksum mismatch"; false; }; } &&
-
-    sudo apt install -y "$deb_file"; } || deb_status=$?
-  rm -f "$deb_file"
-  return "$deb_status"
+  if admin test -e "$put_dst" || admin test -L "$put_dst"; then backup "$put_dst" root || return; fi
+  admin mkdir -p "${put_dst%/*}" || return
+  put_tmp=$(admin mktemp "$put_dst.XXXXXXXX") || return
+  if admin install -m "${2:-644}" "$put_src" "$put_tmp" && admin mv -f "$put_tmp" "$put_dst"; then
+    return 0
+  fi
+  admin rm -f "$put_tmp"
+  return 1
 }
 
 user_systemctl() {
@@ -174,4 +128,12 @@ migrate_backups() {
   done
 
   return 0
+}
+
+admin() {
+  if [ "$(id -u)" -eq 0 ]; then "$@"
+  elif [ "${platform:-}" = debian ] && command -v sudo >/dev/null; then sudo "$@"
+  elif command -v doas >/dev/null; then doas "$@"
+  else sudo "$@"
+  fi
 }

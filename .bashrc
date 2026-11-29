@@ -23,7 +23,7 @@ _dotfiles_install() {
   flags=$(sed -nE 's/^#   (--[a-z-]+) +.*/\1/p' "$HOME/dotfiles/install")
   mapfile -t COMPREPLY < <(compgen -W "$flags" -- "${COMP_WORDS[COMP_CWORD]}")
 }
-complete -F _dotfiles_install ./install dotfiles-update
+complete -F _dotfiles_install ./install
 
 if command -v dircolors >/dev/null && command ls --color=auto -d . >/dev/null 2>&1; then
   eval "$(dircolors -b | sed 's/;3\([12]\):/;9\1:/g')"

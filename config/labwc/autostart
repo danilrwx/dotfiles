@@ -3,11 +3,6 @@
 outputs="$HOME/.config/dotfiles/outputs.sh"
 if [ -r "$outputs" ]; then
     sh "$outputs"
-elif [ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = ZQC-P ]; then
-    wlr-randr --output eDP-1 --mode 3120x2080@120Hz --scale 2
-    if kanshi_bin=$(command -v kanshi); then
-        "$kanshi_bin" -c "$HOME/.config/labwc/kanshi.conf" &
-    fi
 fi
 
 if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
@@ -16,8 +11,6 @@ if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/
     systemctl --user restart dunst.service
     systemctl --user --no-block restart xdg-desktop-portal.service
     systemctl --user start x-battery.timer x-battery.service
-    systemd-run --user --quiet --collect --unit=dotfiles-polkit-agent \
-        /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 else
     dunst &
 fi

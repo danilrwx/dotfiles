@@ -1,30 +1,13 @@
 # sh login profile: shared by greetd and .bash_profile (terminals, tmux, SSH).
 # Non-login terminals inherit PATH and the rest from their graphical session.
-# install --android: sdkmanager and avdmanager, adb and fastboot, the emulator. ~/Android/Sdk is where Studio
-# looks for an SDK, so a project needs no local.properties. Dead entries where the flag was never run, as
-# /usr/local/go/bin is without Go
-export ANDROID_HOME="$HOME/Android/Sdk"
 # Keep the first occurrence, including when the inherited PATH already has duplicates.
-PATH=$(printf '%s' "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/bin:$HOME/go/bin:/usr/local/go/bin:$HOME/.cargo/bin:$PATH" |
+PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/bin:$HOME/go/bin:$PATH" |
   awk -v RS=: 'length($0) && !seen[$0]++ {printf "%s%s", separator, $0; separator=":"}')
 export PATH
 
 export XDG_CONFIG_HOME="$HOME/.config"
 export EDITOR='vim'
 export VISUAL='vim'
-
-# Select the bitmap on Linux virtual console logins.
-if [ "${TERM:-}" = linux ] && [ -t 1 ] && linux_tty=$(tty); then
-  case ${linux_tty#/dev/tty} in
-    ''|*[!0-9]*) ;;
-    *)
-      if [ -r "$HOME/dotfiles/config/console/iosevka-16x32.psfu.gz" ] && command -v setfont >/dev/null; then
-        setfont -C "$linux_tty" "$HOME/dotfiles/config/console/iosevka-16x32.psfu.gz" 2>/dev/null || true
-      fi
-      ;;
-  esac
-  unset linux_tty
-fi
 
 # OpenBSD wscons starts in VT220 mode. Enable UTF-8 on local display consoles.
 if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-}" = vt220 ]; then
@@ -48,8 +31,6 @@ export FZF_DEFAULT_OPTS
 export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then ls -1 {}; else dd bs=16384 count=1 2>/dev/null < {} | head -n 100; fi'"
 export FZF_ALT_C_OPTS="--preview 'ls -1 {}'"
 
-export PI_OFFLINE=1
-
 # None of the sessions gets the systemd --user environment, so they take it here: the socket of
 # ssh-agent.socket and the ~/.config/environment.d files install links from config/environment.d
 # (SSH_ASKPASS, NO_AT_BRIDGE), plain KEY=VALUE lines; only those, not what packages drop there for
@@ -71,4 +52,3 @@ unset _dotfiles_env_file _dotfiles_env_key _dotfiles_env_value
 # The private submodule's own: the keys and tokens the CLI tools read, flint through trdl. Shared with all login shells,
 # so greetd's /bin/sh gets them too and the whole session inherits them.
 [ -f "$HOME/dotfiles/private/.profile" ] && . "$HOME/dotfiles/private/.profile"
-if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi

@@ -34,24 +34,15 @@ case ${XDG_CURRENT_DESKTOP:-} in
     desktop=#000000
     # shellcheck source=/dev/null
     . "$current/menu.sh"
-    gallery=${XDG_DATA_HOME:-$HOME/.local/share}/wallpapers/paintings/$mode
-    state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/wallpaper-$mode
-    previous=$(cat "$state" 2>/dev/null || true)
-    image=$(find "$gallery" -maxdepth 1 -type f -name '*.jpg' 2>/dev/null |
-      grep -Fxv -- "$previous" | awk 'BEGIN { srand() } rand() * NR < 1 { pick = $0 } END { if (NR) print pick }')
-    if [ -z "$image" ] && [ -f "$previous" ]; then image=$previous; fi
-    if [ ! -f "$image" ]; then image=$current/wallpaper.jpg; fi
-    mkdir -p "${state%/*}"
-    printf '%s\n' "$image" > "$state"
 
     if command -v systemd-run >/dev/null; then
       systemctl --user stop x-background.service 2>/dev/null || true
       systemd-run --user --quiet --collect --unit=x-background \
         --setenv="WAYLAND_DISPLAY=$WAYLAND_DISPLAY" \
-        swaybg --color "$desktop" --image "$image" --mode fill
+        swaybg --color "$desktop"
     else
       pkill -x -u "$(id -u)" swaybg || true
-      swaybg --color "$desktop" --image "$image" --mode fill >/dev/null 2>&1 &
+      swaybg --color "$desktop" >/dev/null 2>&1 &
     fi
     labwc --reconfigure ;;
 esac
