@@ -38,7 +38,9 @@ export FZF_ALT_C_OPTS="--preview 'ls -1 {}'"
 # ssh-agent.socket and the ~/.config/environment.d files install links from config/environment.d
 # (SSH_ASKPASS, NO_AT_BRIDGE), plain KEY=VALUE lines; only those, not what packages drop there for
 # systemd alone.
-if [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent" ]; then
+if [ -z "${SSH_CONNECTION:-}" ] && [ -S "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" ]; then
+  export SSH_AUTH_SOCK="$HOME/.local/state/dotfiles/ssh-agent/agent.sock"
+elif [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent" ]; then
   export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent"
 fi
 for _dotfiles_env_file in "$HOME"/dotfiles/config/environment.d/*.conf; do

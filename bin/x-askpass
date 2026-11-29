@@ -1,6 +1,22 @@
 #!/bin/sh
 # ssh's askpass (SSH_ASKPASS: config/environment.d, ssh-agent's drop-in): the key's passphrase, or a yes to use a
 # key (SSH_ASKPASS_PROMPT=confirm), asked by OpenSSH's GTK3 askpass.
+
+if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+	for wayland_socket in "$XDG_RUNTIME_DIR"/wayland-*; do
+		[ -S "$wayland_socket" ] || continue
+		export WAYLAND_DISPLAY=${wayland_socket##*/}
+		break
+	done
+fi
+if [ "$(uname -s)" = OpenBSD ]; then
+	case $* in *yes/no*) exec zenity --entry --timeout=15 --text="$*" ;; esac
+	if [ "${SSH_ASKPASS_PROMPT:-}" = confirm ]; then
+		exec zenity --question --default-cancel --ok-label=Да --cancel-label=Нет --timeout=15 --text="$*"
+	fi
+	exec zenity --entry --hide-text --timeout=15 --text="$*"
+fi
+
 # ppid_of PID: its parent's pid, the field after the name in /proc/PID/stat, which may hold spaces ("tmux: server")
 ppid_of() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f2; }
 # cmdline_of PID: its command line, the NULs as spaces

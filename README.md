@@ -9,6 +9,7 @@ git clone https://github.com/danilrwx/dotfiles ~/dotfiles
 cd ~/dotfiles
 ./install                      # base packages and user configs
 ./install --desktop            # base and Labwc on Debian or OpenBSD
+./install --desktop --host     # add the host SSH agent and development launcher
 ./install --configs            # user configs only
 ./install --desktop --configs  # also apply Labwc configs and reload the session
 ```
@@ -18,6 +19,10 @@ The installer uses your account and elevates individual system operations with
 The Ubuntu laptop and Alpine desktop profiles are available at
 [`ffe0aa1`](https://github.com/danilrwx/dotfiles/tree/ffe0aa1). Already configured
 machines can stay on that revision.
+
+Development runs in the same [Alpine environment](dev/README.md) on each host.
+The guest has a separate home. SSH keys stay on the host, with confirmations
+handled by its SSH agent.
 
 ## Labwc
 

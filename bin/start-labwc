@@ -2,11 +2,17 @@
 # Start the shared session from a local console on systems with seatd.
 set -eu
 export PATH="$HOME/dotfiles/bin:$HOME/.local/bin:$PATH"
+set -- dbus-run-session -- labwc "$@"
+if [ "$(uname -s)" = OpenBSD ] && [ -f "$HOME/.ssh/dotfiles-confirm.conf" ] &&
+    [ -z "${SSH_AUTH_SOCK:-}" ]; then
+    export SSH_ASKPASS="$HOME/dotfiles/bin/x-askpass" SSH_ASKPASS_REQUIRE=force
+    set -- ssh-agent "$@"
+fi
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     XDG_RUNTIME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/labwc.XXXXXXXX")
     export XDG_RUNTIME_DIR
     trap 'rmdir "$XDG_RUNTIME_DIR" 2>/dev/null || :' EXIT
-    dbus-run-session -- labwc "$@"
+    "$@"
 else
-    exec dbus-run-session -- labwc "$@"
+    exec "$@"
 fi
