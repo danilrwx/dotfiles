@@ -14,7 +14,7 @@ class AlpineDevTest(unittest.TestCase):
 
     def test_alpine_prefers_apk_and_excludes_host_tools(self):
         script = r'''
-. ./lib/install-base-alpine.sh
+. ./lib/install-base.sh
 . ./lib/install-dev-alpine.sh
 admin() { printf '%s\n' "$*"; }
 put() { printf '%s\n' "$*"; }
@@ -40,7 +40,6 @@ alpine_dev_packages
         config.write_text(json.dumps(original))
         script = r'''
 . ./lib/install.sh
-. ./lib/install-base-alpine.sh
 . ./lib/install-dev-alpine.sh
 alpine_agent_config claude "$HOME/.claude/settings.json"
 '''

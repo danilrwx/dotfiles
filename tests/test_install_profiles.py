@@ -42,7 +42,7 @@ fetch https://example.org/asset "$TARGET" invalid && exit 3
 
     def test_debian_keeps_desktop_and_development_separate(self):
         script = r'''
-. ./lib/install-base-debian.sh
+. ./lib/install-base.sh
 . ./lib/install-desktop-debian.sh
 dpkg() { echo arm64; }
 admin() { printf '%s\n' "$*"; }

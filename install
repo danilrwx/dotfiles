@@ -33,6 +33,7 @@ done
 cd "$HOME/dotfiles" || exit 1
 . ./lib/install.sh
 . ./lib/install-base-configs.sh
+. ./lib/install-base.sh
 . ./lib/install-session.sh
 . ./lib/install-fonts.sh
 
@@ -113,15 +114,14 @@ fi
 if [ "$CONFIGS" = 0 ]; then
   case $platform in
     alpine)
-      . ./lib/install-base-alpine.sh
       if [ "$DEV" = 1 ]; then
         . ./lib/install-dev-alpine.sh
         alpine_dev_packages || exit 1
       else
         alpine_base || exit 1
       fi ;;
-    debian) . ./lib/install-base-debian.sh; debian_base || exit 1 ;;
-    openbsd) . ./lib/install-base-openbsd.sh; openbsd_base || exit 1 ;;
+    debian) debian_base || exit 1 ;;
+    openbsd) openbsd_base || exit 1 ;;
   esac
 fi
 base_configs || exit 1

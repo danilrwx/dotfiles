@@ -21,6 +21,9 @@ class ThemeTest(unittest.TestCase):
                 tool.chmod(0o755)
             with (stubs / 'systemctl').open('a') as script:
                 script.write('exit 5\n')  # The transient unit does not exist on the first switch.
+            foot = stubs / 'foot'
+            foot.write_text('#!/bin/sh\n[ "$*" = "--check-config --config /dev/null --override=initial-color-theme=dark" ]\n')
+            foot.chmod(0o755)
             env = dict(os.environ, HOME=str(home), PATH=f'{stubs}:/usr/bin:/bin',
                        CALLS=str(calls), XDG_DATA_HOME=str(home / 'data'),
                        XDG_STATE_HOME=str(home / 'state'),
@@ -46,3 +49,10 @@ class ThemeTest(unittest.TestCase):
             self.assertEqual(run('invalid').returncode, 1)
             self.assertEqual(calls.read_text(), before)
             self.assertEqual((theme / 'name').read_text(), 'dark\n')
+
+            foot.write_text('#!/bin/sh\nexit 1\n')
+            calls.unlink()
+            self.assertEqual(run('light').returncode, 0)
+            self.assertEqual((theme / 'name').read_text(), 'light\n')
+            self.assertNotIn('pkill -USR', calls.read_text())
+            self.assertIn('swaybg --color #b9a477', calls.read_text())

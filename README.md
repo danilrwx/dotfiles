@@ -50,6 +50,9 @@ Firefox policies and uses Firefox ESR from the Debian archive.
   logout, including Labwc's solid background.
 
 The shared terminal palette is [`config/foot/pastel.ini`](config/foot/pastel.ini).
+Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
+Color Emoji as a fallback. On Debian, new Foot windows pick up the selected
+theme. On OpenBSD, the theme also updates in open windows.
 The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins.
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 

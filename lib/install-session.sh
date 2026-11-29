@@ -8,11 +8,11 @@ foot_configs() {
     return
   fi
 
-  # Foot 1.27 renamed the color sections and their startup selectors.
+  # Foot 1.27+ loads both palettes so running windows can switch by signal.
   foot_settings=$(
-    sed -e '/\/pastel\.ini$/d' -e 's@/theme/foot\.ini$@/theme/foot-modern.ini@' \
-      -e 's/^\[colors2\]$/[colors-light]/' config/foot/foot.ini &&
-    sed 's/^\[colors\]$/[colors-dark]/' config/foot/pastel.ini
+    sed 's@/theme/foot\.ini$@/theme/foot-modern.ini@' config/foot/foot.ini &&
+    sed 's/^\[colors\]$/[colors-dark]/' config/foot/pastel.ini &&
+    sed 's/^\[colors\]$/[colors-light]/' config/themes/light/foot.ini
   ) || return
   if [ -L "$foot_dir" ]; then backup "$foot_dir" || return; fi
   link config/foot/terminus.ini "$foot_dir/terminus.ini" || return

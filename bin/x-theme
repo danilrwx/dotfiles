@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared desktop theme; foot switches palettes without restarting.
+# Shared desktop theme, including live palettes on Foot 1.27 and newer.
 set -eu
 current=$HOME/.config/dotfiles/theme
 mode=${1:-toggle}
@@ -23,7 +23,10 @@ else
   gtk=Adwaita-dark
   scheme=prefer-dark
 fi
-pkill -"$signal" -x -u "$(id -u)" foot || true
+# Older Foot versions have no handler for these signals.
+if foot --check-config --config /dev/null --override=initial-color-theme=dark >/dev/null 2>&1; then
+  pkill -"$signal" -x -u "$(id -u)" foot || true
+fi
 if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || true
   gsettings set org.gnome.desktop.interface color-scheme "$scheme" || true

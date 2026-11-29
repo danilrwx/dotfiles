@@ -81,6 +81,8 @@ class InstallerTest(unittest.TestCase):
         config_dir = self.home / ".config/foot"
         self.assertTrue(config_dir.is_symlink())
         self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
+        self.assertIn("include=~/.config/dotfiles/theme/foot.ini", (config_dir / "foot.ini").read_text())
+        self.assertNotIn("[colors2]", (config_dir / "foot.ini").read_text())
 
         foot.write_text('#!/bin/sh\n[ "$*" = "--check-config --config /dev/null --override=initial-color-theme=dark" ]\n')
         self.run_install("--desktop", "--configs")
