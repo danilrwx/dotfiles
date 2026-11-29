@@ -1,6 +1,13 @@
 # User configuration shared by Labwc sessions. Platform login and packages are below.
 # shellcheck shell=sh
 
+desktop_configs_managed() {
+  labwc_dir=$HOME/.config/labwc
+  [ -L "$labwc_dir" ] || [ -L "$labwc_dir/rc.xml" ] || return 1
+  labwc_config=$(readlink -f "$labwc_dir/rc.xml") || return 1
+  [ "$labwc_config" = "$(readlink -f "$HOME/dotfiles/config/labwc/rc.xml")" ]
+}
+
 foot_configs() {
   foot_dir=$HOME/.config/foot
   if ! foot --check-config --config /dev/null --override=initial-color-theme=dark >/dev/null 2>&1; then
@@ -81,7 +88,7 @@ desktop_configs() {
 }
 
 reload_configs() {
-  if [ "$DESKTOP" = 1 ] && [ "$platform" = debian ] &&
+  if [ "$1" = 1 ] && [ "$platform" = debian ] &&
     [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
     systemctl --user daemon-reload || return
   fi
@@ -91,7 +98,7 @@ reload_configs() {
     tmux source-file "$HOME/.tmux.conf" || return
   fi
 
-  if [ "$DESKTOP" = 1 ] && [ -n "${LABWC_PID:-}" ]; then
+  if [ "$1" = 1 ] && [ -n "${LABWC_PID:-}" ]; then
     labwc --reconfigure || return
   fi
 }

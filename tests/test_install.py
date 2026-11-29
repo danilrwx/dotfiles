@@ -61,31 +61,51 @@ class InstallerTest(unittest.TestCase):
         self.assertFalse(self.calls.exists(), self.calls.read_text() if self.calls.exists() else "")
         return proc
 
+    def tool(self, name, body):
+        script = self.stubs / name
+        script.write_text("#!/bin/sh\n" + body + "\n")
+        script.chmod(0o755)
+
+    def openbsd(self):
+        self.tool("uname", "echo OpenBSD")
+        self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
+
+    def managed_labwc(self):
+        self.openbsd()
+        labwc = self.home / ".config/labwc"
+        labwc.mkdir(parents=True)
+        (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
+
     def test_apply_and_repeat_are_idempotent(self):
-        self.run_install("--configs")
+        self.run_install("configs")
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".config/foot").exists())
         self.assertFalse((self.home / ".config/dunst").exists())
         before = snapshot(self.home)
         self.assertEqual(before, snapshot(self.home))
-        self.run_install("--configs")
+        self.run_install("configs")
         self.assertEqual(before, snapshot(self.home))
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
     def test_foot_updates_color_syntax_when_supported(self):
+        self.openbsd()
+        labwc = self.home / ".config/labwc"
+        labwc.parent.mkdir()
+        labwc.symlink_to(self.home / "dotfiles/config/labwc")
         foot = self.stubs / "foot"
         foot.write_text("#!/bin/sh\nexit 1\n")
         foot.chmod(0o755)
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
         config_dir = self.home / ".config/foot"
         self.assertTrue(config_dir.is_symlink())
+        self.assertFalse(labwc.is_symlink())
         self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
         self.assertIn("include=~/.config/dotfiles/theme/foot.ini", (config_dir / "foot.ini").read_text())
         self.assertNotIn("[colors2]", (config_dir / "foot.ini").read_text())
 
         foot.write_text('#!/bin/sh\n[ "$*" = "--check-config --config /dev/null --override=initial-color-theme=dark" ]\n')
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
         self.assertFalse(config_dir.is_symlink())
         rendered = (config_dir / "foot.ini").read_text()
         self.assertIn("[colors-dark]\n", rendered)
@@ -94,15 +114,16 @@ class InstallerTest(unittest.TestCase):
         self.assertNotIn("[colors2]", rendered)
         self.assertNotIn("[colors]", rendered)
         before = snapshot(self.home)
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
         self.assertEqual(before, snapshot(self.home))
 
     def test_generated_foot_config_migrates_old_font_include(self):
+        self.managed_labwc()
         foot = self.stubs / "foot"
         foot.write_text("#!/bin/sh\nexit 0\n")
         foot.chmod(0o755)
         config_dir = self.home / ".config/foot"
-        config_dir.mkdir(parents=True)
+        config_dir.mkdir()
         config = config_dir / "foot.ini"
         old = "include=~/.config/foot/terminus.ini\n"
         config.write_text(old)
@@ -110,7 +131,7 @@ class InstallerTest(unittest.TestCase):
         target = self.home / "dotfiles/config/foot/terminus.ini"
         font.symlink_to(target)
 
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
 
         self.assertIn("font=Iosevka:pixelsize=16,Noto Color Emoji:pixelsize=18\n", config.read_text())
         self.assertNotIn("terminus.ini", config.read_text())
@@ -120,6 +141,7 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((archive / str(font).lstrip("/")).readlink(), target)
 
     def test_retired_menu_override_preserves_user_files(self):
+        self.managed_labwc()
         apps = self.home / ".local/share/applications"
         apps.mkdir(parents=True)
         managed = apps / "info.desktop"
@@ -128,24 +150,25 @@ class InstallerTest(unittest.TestCase):
         custom = apps / "yad-icon-browser.desktop"
         custom.write_text("[Desktop Entry]\nName=My Icon Browser\n")
 
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
 
         self.assertFalse(managed.is_symlink())
         self.assertEqual(custom.read_text(), "[Desktop Entry]\nName=My Icon Browser\n")
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         self.assertEqual((archive / str(managed).lstrip("/")).readlink(), target)
         before = snapshot(self.home)
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
         self.assertEqual(snapshot(self.home), before)
 
     def test_retired_environment_links_and_askpass_export(self):
+        self.managed_labwc()
         definitions = self.home / ".config/environment.d"
         definitions.mkdir(parents=True)
         sources = self.home / "dotfiles/config/environment.d"
         for name in ("hidpi.conf", "no-at-bridge.conf", "ssh-askpass.conf"):
             (definitions / name).symlink_to(sources / name)
 
-        self.run_install("--desktop", "--configs")
+        self.run_install("configs")
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         for name in ("hidpi.conf", "no-at-bridge.conf"):
             link = definitions / name
@@ -161,41 +184,65 @@ exec sh -c '[ "$SSH_ASKPASS_REQUIRE" = prefer ] &&
         result = subprocess.run(["sh", "-c", script], env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_openbsd_console_install_skips_graphical_packages_and_services(self):
-        scripts = {
-            "uname": "echo OpenBSD",
-            "arch": "echo arm",
-            "id": "echo 1000",
-            "ln": '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"',
-            "doas": r'''
+    def test_configs_leaves_unmanaged_labwc_alone(self):
+        self.openbsd()
+        labwc = self.home / ".config/labwc"
+        labwc.mkdir(parents=True)
+        personal = labwc / "personal.xml"
+        personal.write_text("<labwc_config/>\n")
+        config = labwc / "rc.xml"
+        config.symlink_to(personal)
+        self.env["LABWC_PID"] = "1"
+
+        self.run_install("configs")
+
+        self.assertEqual(config.readlink(), personal)
+        self.assertFalse((self.home / ".config/foot").exists())
+
+    def test_configs_reloads_managed_labwc(self):
+        self.managed_labwc()
+        self.env["LABWC_PID"] = "1"
+        self.tool("labwc", '[ "$*" = "--reconfigure" ] && echo "reloaded Labwc"')
+        self.assertIn("reloaded Labwc", self.run_install("configs").stdout)
+
+    def test_openbsd_host_installs_base_desktop_and_host_roles(self):
+        self.openbsd()
+        self.tool("arch", "echo arm")
+        self.tool("id", '''
+case $1 in
+  -u) echo 1000 ;;
+  -un) echo test-user ;;
+  -Gn) echo _seatd ;;
+esac
+''')
+        self.tool("doas", r'''
 printf '%s\n' "$*" >> "$INSTALL_CALLS"
 case "$1" in
-    pkg_add) [ "$2" != dbus ] || exit 42 ;;
+    pkg_add|rcctl|mkdir|install|mv) ;;
+    test) exit 1 ;;
+    mktemp) printf '%s\n' "$2.tmp" ;;
     *) exit 97 ;;
 esac
-''',
-        }
-        for name, script in scripts.items():
-            path = self.stubs / name
-            path.write_text("#!/bin/sh\n" + script + "\n")
-            path.chmod(0o755)
+''')
         calls = self.root / "install-calls"
         self.env["INSTALL_CALLS"] = str(calls)
-        self.run_install()
-        base, = calls.read_text().splitlines()
+        self.run_install("dev", expected=1)
+        self.assertFalse(calls.exists())
+        self.run_install("host")
+        commands = calls.read_text().splitlines()
+        base, desktop, host = [line for line in commands if line.startswith("pkg_add ")]
         self.assertTrue(base.startswith("pkg_add "))
         self.assertIn("vim--", base.split())
         self.assertNotIn("python%3", base.split())
         self.assertNotIn("fd", base.split())
         self.assertTrue(set(base.split()).isdisjoint({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}))
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
-        self.assertFalse((self.home / ".config/labwc").exists())
-
-        calls.unlink()
-        self.run_install("--desktop", expected=1)
-        desktop = calls.read_text().splitlines()[-1].split()
-        self.assertTrue({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}.issubset(desktop))
-        self.assertNotIn("python%3", desktop)
+        self.assertTrue({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}.issubset(desktop.split()))
+        self.assertNotIn("python%3", desktop.split())
+        self.assertEqual(host, "pkg_add zenity")
+        self.assertIn("rcctl order seatd greetd", commands)
+        self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
+        self.assertIn("Include ~/.ssh/dotfiles-confirm.conf", (self.home / ".ssh/config").read_text())
 
     def test_conflicts_and_old_bak_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")
@@ -205,7 +252,7 @@ esac
         retired.parent.mkdir()
         retired.symlink_to(self.home / "dotfiles/config/nvim")
         (self.home / ".config/htop").symlink_to("missing-htop-config")
-        self.run_install("--configs")
+        self.run_install("configs")
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
         archive = runs[0] / str(self.home).lstrip("/")
@@ -219,7 +266,7 @@ esac
         first = snapshot(runs[0])
         (self.home / ".bashrc").unlink()
         (self.home / ".bashrc").write_text("second generation\n")
-        self.run_install("--configs")
+        self.run_install("configs")
         self.assertEqual(len(list(runs[0].parent.iterdir())), 2)
         self.assertEqual(first, snapshot(runs[0]))
 
@@ -230,7 +277,7 @@ esac
         old_x11 = self.home / ".local/state/dotfiles-x11"
         old_x11.mkdir()
         (old_x11 / "link").symlink_to("missing-legacy-target")
-        self.run_install("--configs")
+        self.run_install("configs")
         self.assertFalse(old.exists())
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
@@ -238,7 +285,7 @@ esac
         self.assertEqual((archive / "dotfiles/retired/previous/config").read_text(), "preserved\n")
         self.assertEqual(os.readlink(archive / "dotfiles-x11/link"), "missing-legacy-target")
         before = snapshot(self.home)
-        self.run_install("--configs")
+        self.run_install("configs")
         self.assertEqual(before, snapshot(self.home))
 
 if __name__ == "__main__":

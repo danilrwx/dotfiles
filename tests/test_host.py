@@ -11,11 +11,7 @@ REPO = fixture.REPO
 class HostTest(unittest.TestCase):
     setUp = fixture.InstallerTest.setUp
     stub = fixture.InstallerTest.stub
-
-    def tool(self, name, body):
-        script = self.stubs / name
-        script.write_text("#!/bin/sh\n" + body + "\n")
-        script.chmod(0o755)
+    tool = fixture.InstallerTest.tool
 
     def test_ssh_config_keeps_user_settings_and_is_idempotent(self):
         config = self.home / ".ssh/config"

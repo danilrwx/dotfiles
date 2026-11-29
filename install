@@ -1,158 +1,97 @@
 #!/bin/sh
-# ./install [--desktop] [--host] [--dev [--private]] [--configs] [--macos [--remove-agent]]
-#   --desktop    add the Labwc desktop on Debian and OpenBSD
-#   --host       set up the host SSH agent and access to the development environment
-#   --dev        add the development environment on Alpine
-#   --private    also initialize the private submodule using an SSH key or agent
-#   --configs    apply the selected user configuration only
-#   --macos      configure the thin macOS host
-#   --remove-agent  remove the managed launchd agent on macOS
 
-DESKTOP=0
-HOST=0
-DEV=0
-PRIVATE=0
-CONFIGS=0
-MACOS=0
-REMOVE_AGENT=0
+usage() {
+  cat <<'USAGE'
+Usage: ./install <command>
 
-for arg do
-  case $arg in
-    --desktop) DESKTOP=1 ;;
-    --host) HOST=1 ;;
-    --dev) DEV=1 ;;
-    --private) PRIVATE=1 ;;
-    --configs) CONFIGS=1 ;;
-    --macos) MACOS=1 ;;
-    --remove-agent) REMOVE_AGENT=1 ;;
-    -h|--help) sed -n '/^# \.\/install /,/^$/s/^# //p' "$0"; exit 0 ;;
-    *) printf 'Unknown option: %s\n' "$arg" >&2; exit 1 ;;
-  esac
-done
+  host      Set up macOS, Debian 13, or OpenBSD as a thin host.
+  dev       Install development tools on Alpine.
+  configs   Refresh user configuration without sudo or doas.
+
+Options:
+  ./install dev --private         Initialize the private submodule.
+  ./install host --remove-agent   Remove the managed SSH agent on macOS.
+USAGE
+}
+
+case "$#:${1:-}:${2:-}" in
+  0::|1:-h:|1:--help:) usage; exit 0 ;;
+  1:host:|1:dev:|1:configs:|2:dev:--private|2:host:--remove-agent) command=$1 ;;
+  *) printf 'Unknown command or option.\n' >&2; usage >&2; exit 1 ;;
+esac
 
 cd "$HOME/dotfiles" || exit 1
 . ./lib/install.sh
-. ./lib/install-base-configs.sh
-. ./lib/install-base.sh
-. ./lib/install-session.sh
-. ./lib/install-fonts.sh
 
 case $(uname -s) in
   Darwin) platform=macos ;;
   OpenBSD) platform=openbsd ;;
   Linux)
     # shellcheck source=/dev/null
-    . /etc/os-release
-    case $ID in
-      debian)
-        if [ "$CONFIGS" = 0 ] && [ "${VERSION_CODENAME:-}" != trixie ]; then
-          log 'System installation on Debian requires Trixie (13).'
-          exit 1
-        fi
-        platform=debian ;;
-      alpine) platform=alpine ;;
-      *) platform=configs ;;
-    esac ;;
-  *) log 'Supported kernels: Darwin, Linux and OpenBSD'; exit 1 ;;
+    . /etc/os-release || exit 1
+    platform=$ID ;;
+  *) platform=other ;;
 esac
 
-if [ "$MACOS" = 1 ] && [ "$platform:$DESKTOP:$DEV:$HOST:$CONFIGS" != macos:0:0:0:0 ]; then
-  log '--macos requires Darwin and a full macOS installation.'
-  exit 1
-fi
-if [ "$REMOVE_AGENT" = 1 ] && [ "$MACOS" = 0 ]; then
-  log '--remove-agent requires --macos.'
-  exit 1
-fi
-if [ "$platform:$DESKTOP" = macos:1 ]; then
-  log 'Use --macos to configure the macOS desktop.'
-  exit 1
-fi
+case $command:$platform in
+  host:debian)
+    if [ "${VERSION_CODENAME:-}" != trixie ]; then
+      log 'Host installation on Debian requires Trixie (13).'
+      exit 1
+    fi ;;
+  host:macos|host:openbsd|dev:alpine|configs:*) ;;
+  host:*) log 'Host installation requires macOS, Debian 13, or OpenBSD.'; exit 1 ;;
+  dev:*) log 'The development environment requires Alpine.'; exit 1 ;;
+esac
 
-if [ "$DEV" = 1 ] && [ "$platform:$DESKTOP:$CONFIGS" != alpine:0:0 ]; then
-  log '--dev requires Alpine and a full command-line installation.'
+if [ "${2:-}" = --remove-agent ] && [ "$platform" != macos ]; then
+  log 'Removing the managed LaunchAgent requires macOS.'
   exit 1
-fi
-if [ "$PRIVATE" = 1 ] && [ "$DEV" = 0 ]; then
-  log '--private requires --dev.'
-  exit 1
-fi
-if [ "$HOST" = 1 ]; then
-  case "$platform:$CONFIGS" in
-    debian:0|openbsd:0) ;;
-    *) log '--host requires a full Debian or OpenBSD installation.'; exit 1 ;;
-  esac
-fi
-if [ "$platform" = alpine ] && [ "$DESKTOP" = 1 ] &&
-  { [ "${DOTFILES_DEV_ENV:-}" = 1 ] || [ -e /run/.containerenv ]; }; then
-  log 'The Alpine guest supports the command-line profile.'
-  exit 1
-fi
-
-if [ "$CONFIGS" = 0 ]; then
-  case $platform in
-    configs)
-      log 'Use Debian 13, Alpine, or OpenBSD for system installation. This system supports --configs.'
-      exit 1 ;;
-    alpine)
-      if [ "$DESKTOP" = 1 ]; then
-        log 'Use Debian or OpenBSD for the Labwc desktop.'
-        exit 1
-      fi ;;
-  esac
 fi
 
 migrate_backups || exit 1
 
-if [ "$REMOVE_AGENT" = 1 ]; then
+if [ "${2:-}" = --remove-agent ]; then
   . ./lib/install-host-macos.sh
   macos_remove_agent || exit 1
-  [ -z "$BACKUP_DIR" ] || log "Backups: $BACKUP_DIR"
-  exit 0
-fi
-
-if [ "$CONFIGS" = 0 ]; then
-  case $platform in
-    alpine)
-      if [ "$DEV" = 1 ]; then
-        . ./lib/install-dev-alpine.sh
-        alpine_dev_packages || exit 1
-      else
-        alpine_base || exit 1
-      fi ;;
-    debian) debian_base || exit 1 ;;
-    openbsd) openbsd_base || exit 1 ;;
+else
+  . ./lib/install-base-configs.sh
+  case $command in
+    configs)
+      . ./lib/install-session.sh
+      base_configs || exit 1
+      desktop=0
+      case $platform in
+        debian|openbsd)
+          if desktop_configs_managed; then
+            desktop_configs || exit 1
+            desktop=1
+          fi ;;
+      esac
+      reload_configs "$desktop" || exit 1 ;;
+    dev)
+      . ./lib/install-base.sh
+      . ./lib/install-dev-alpine.sh
+      alpine_dev_packages && base_configs && alpine_dev || exit 1
+      if [ "${2:-}" = --private ]; then alpine_private || exit 1; fi ;;
+    host)
+      . ./lib/install-host-ssh.sh
+      . ./lib/install-fonts.sh
+      case $platform in
+        macos)
+          . ./lib/install-host-macos.sh
+          base_configs && macos_host || exit 1 ;;
+        debian|openbsd)
+          . ./lib/install-base.sh
+          . ./lib/install-session.sh
+          # shellcheck source=/dev/null
+          . "./lib/install-desktop-$platform.sh"
+          # shellcheck source=/dev/null
+          . "./lib/install-host-$platform.sh"
+          "${platform}_base" && base_configs && "${platform}_desktop" &&
+            desktop_configs && "${platform}_host" || exit 1 ;;
+      esac ;;
   esac
 fi
-base_configs || exit 1
-if [ "$DEV" = 1 ]; then
-  alpine_dev || exit 1
-  if [ "$PRIVATE" = 1 ]; then alpine_private || exit 1; fi
-fi
 
-if [ "$DESKTOP" = 1 ]; then
-  if [ "$CONFIGS" = 0 ]; then
-    case $platform in
-      debian) . ./lib/install-desktop-debian.sh; debian_desktop || exit 1 ;;
-      openbsd) . ./lib/install-desktop-openbsd.sh; openbsd_desktop || exit 1 ;;
-    esac
-  fi
-  desktop_configs || exit 1
-fi
-
-if [ "$HOST" = 1 ]; then
-  . ./lib/install-host-ssh.sh
-  case $platform in
-    debian) . ./lib/install-host-debian.sh; debian_host || exit 1 ;;
-    openbsd) . ./lib/install-host-openbsd.sh; openbsd_host || exit 1 ;;
-  esac
-fi
-
-if [ "$MACOS" = 1 ]; then
-  . ./lib/install-host-ssh.sh
-  . ./lib/install-host-macos.sh
-  macos_host || exit 1
-fi
-
-if [ "$CONFIGS" = 1 ]; then reload_configs || exit 1; fi
 [ -z "$BACKUP_DIR" ] || log "Backups: $BACKUP_DIR"

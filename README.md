@@ -6,31 +6,32 @@ small Labwc desktop. Development runs in a shared Alpine guest.
 ```sh
 git clone https://github.com/danilrwx/dotfiles ~/dotfiles
 cd ~/dotfiles
-./install                      # base packages and user configs
-./install --desktop            # base and Labwc on Debian or OpenBSD
-./install --desktop --host     # add the host SSH agent and development launcher
-./install --macos              # macOS host with built-in zsh and Terminal
-./install --dev                # development tools inside Alpine
-./install --configs            # user configs only
-./install --desktop --configs  # also apply Labwc configs and reload the session
+./install host
 ```
 
-The installer uses your account and elevates individual system operations with
-`sudo` or `doas`. Network and login shell settings come from the host.
+`host` detects your OS and sets up the SSH agent. Debian and OpenBSD also get
+Labwc. Debian installs rootless Podman for the Alpine guest. Individual system
+operations use `sudo` or `doas`.
+
+After pulling updates, run `./install configs` to refresh your user configs
+without sudo. If Labwc is already managed by these dotfiles, this also refreshes
+its config and reloads the running session. Run `./install` to see the commands.
+
 The Ubuntu laptop and Alpine desktop profiles are available at
 [`ffe0aa1`](https://github.com/danilrwx/dotfiles/tree/ffe0aa1). Already configured
 machines can stay on that revision.
 
-Development runs in the same [Alpine environment](dev/README.md) on each host.
+See the [Alpine guest setup](dev/README.md) for building and entering the
+development environment.
 The guest has a separate home. SSH keys stay on the host, with confirmations
 handled by its SSH agent.
 
-On macOS, install Apple's `container` separately. `--macos` applies the macOS
+On macOS, install Apple's `container` separately. `./install host` applies the macOS
 preferences and writes
 `~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
 from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot
 palette. Open a new terminal after the installer restarts the agent, then
-load existing keys with `ssh-add -c`. Use `./install --macos --remove-agent`
+load existing keys with `ssh-add -c`. Use `./install host --remove-agent`
 to stop and archive the managed LaunchAgent.
 
 ## Labwc

@@ -4,7 +4,7 @@ ARG USERNAME=danil
 ARG UID=501
 ARG GID=20
 
-ENV LANG=C.UTF-8 DOTFILES_DEV_ENV=1
+ENV LANG=C.UTF-8
 
 RUN set -eu; \
     if ! grep -Eq '^[^#].*/community/?[[:space:]]*$' /etc/apk/repositories; then \

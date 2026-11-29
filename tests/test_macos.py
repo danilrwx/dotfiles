@@ -20,7 +20,7 @@ class MacOSTest(unittest.TestCase):
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         for name in (".zprofile", ".zshrc"):
             (self.home / name).symlink_to(self.home / "dotfiles" / name)
-        self.shell("./install --configs")
+        self.shell("./install configs")
         for name in (".zprofile", ".zshrc", ".vimrc"):
             self.assertEqual((self.home / name).readlink(), self.home / "dotfiles" / name)
         self.assertFalse((self.home / ".bashrc").exists())
@@ -70,7 +70,7 @@ esac
         self.assertLess(trace.index("launchctl bootout"), trace.index("launchctl bootstrap"))
         self.shell(command, **env)
         self.assertEqual(calls.read_text().count("launchctl bootstrap"), 1)
-        self.shell("./install --macos --remove-agent", **env)
+        self.shell("./install host --remove-agent", **env)
         self.assertFalse(agent.exists())
         archives = (self.home / ".local/state/dotfiles/backups").glob("*")
         self.assertTrue(any((backup / str(agent).lstrip("/")).exists() for backup in archives))

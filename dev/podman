@@ -17,7 +17,7 @@ build() {
 create() {
     systemctl --user start ssh-agent.socket
     if [ ! -S "$agent_dir/agent.sock" ]; then
-        printf '%s\n' 'Run ./install --host to set up the Debian SSH agent.' >&2
+        printf '%s\n' 'Run ./install host to set up the Debian SSH agent.' >&2
         return 1
     fi
     podman run -d --name "$name" --hostname "$name" --userns=keep-id --user "$uid:$gid" \

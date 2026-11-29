@@ -10,14 +10,20 @@ class ProfileTest(unittest.TestCase):
     stub = fixture.InstallerTest.stub
     run_install = fixture.InstallerTest.run_install
 
-    def test_removed_check_option_fails_before_changes(self):
+    def test_no_arguments_and_help_show_commands_without_changes(self):
         before = fixture.snapshot(self.home)
-        result = subprocess.run([str(REPO / "install"), "--check"], env=self.env,
-                                text=True, capture_output=True, timeout=10)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("Unknown option", result.stderr)
+        for args in ((), ("--help",)):
+            output = self.run_install(*args).stdout
+            for command in ("host", "dev", "configs"):
+                self.assertIn(f"  {command} ", output)
         self.assertEqual(before, fixture.snapshot(self.home))
-        self.assertFalse(self.calls.exists())
+
+    def test_invalid_commands_fail_before_changes(self):
+        before = fixture.snapshot(self.home)
+        for args in (("--check",), ("--desktop", "--host"), ("host", "dev"), ("configs", "--private")):
+            result = self.run_install(*args, expected=1)
+            self.assertIn("Unknown command or option", result.stderr)
+        self.assertEqual(before, fixture.snapshot(self.home))
 
     def test_fetch_preserves_callers_variables_and_checks_hash(self):
         source = self.root / "asset"

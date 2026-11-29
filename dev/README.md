@@ -5,7 +5,7 @@ Clone this repository into `~/dotfiles` in the guest and run:
 
 ```sh
 cd ~/dotfiles
-./install --dev
+./install dev
 ```
 
 Go, Kubernetes tools, Node, compilers and language servers come from apk.
@@ -18,7 +18,7 @@ Codex comes from its npm package, and Claude Code from its native musl release.
 The installer registers the RTK Bash hooks and configures Claude to use the
 packaged ripgrep. Review and trust the Codex hook in the agent when prompted.
 
-`./install --dev --private` also initializes the private submodule, provided
+`./install dev --private` also initializes the private submodule, provided
 `ssh-add -l` can see a loaded key or a key file is present. The private installer
 is a separate step. Run the profile in a terminal so `doas` can prompt for apk.
 
@@ -49,7 +49,7 @@ the password reminder, run `container machine run -n dev bash -l`.
 ## Debian
 
 ```sh
-./install --host
+./install host
 ssh-add -c
 ./dev/podman build
 ./dev/podman create
@@ -65,7 +65,7 @@ container. `./dev/podman rm` removes the container. Both keep `dev-home`.
 
 ## OpenBSD vmd plan
 
-Run `./install --host` for the host agent. The VM is planned for amd64, with
+Run `./install host` for the host agent. The VM is planned for amd64, with
 one vCPU and no shared directories. Convert the same image to a base disk
 with d2vm, add a Linux kernel with `console=ttyS0`, and install sshd for SSH
 access. Create per-machine qcow2 overlays with `vmctl create -b`.
