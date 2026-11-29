@@ -3,12 +3,29 @@
 
 alpine_dev_packages() {
   put /etc/apk/repositories.d/dotfiles-dev.list 644 dev/etc/apk/repositories.d/dotfiles-dev.list || return
-  admin apk add build-base linux-headers bash-completion \
+  alpine_base build-base linux-headers bash-completion \
     go kubectl helm k9s sops crane github-cli glab go-task yq-go gopls delve golangci-lint \
     clang22 clang-extra-tools ctags nodejs npm shellcheck scdoc meson samurai bison flex vala \
     valgrind bear tokei git-filter-repo pkgconf gobject-introspection py3-pillow glslang \
     procps-ng bubblewrap libgcc libstdc++ ripgrep \
     'ginkgo~2.28.1' go-tools@edgetesting helm-ls@edgetesting
+}
+
+alpine_private() {
+  if ! ssh-add -l >/dev/null 2>&1 &&
+    ! find "$HOME/.ssh" -maxdepth 1 -type f -name 'id_*' ! -name '*.pub' 2>/dev/null | grep -q .; then
+    log 'No loaded SSH agent keys or private key files. Could not initialize the private submodule.'
+    return 1
+  fi
+
+  case $(git remote get-url origin 2>/dev/null) in
+    https://github.com/danilrwx/dotfiles|https://github.com/danilrwx/dotfiles.git)
+      git remote set-url origin git@github.com:danilrwx/dotfiles.git || return ;;
+  esac
+  git submodule update --init --recursive --merge || return
+  if ! git -C private symbolic-ref -q HEAD >/dev/null; then
+    git -C private checkout -q master || return
+  fi
 }
 
 alpine_rtk() (

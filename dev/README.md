@@ -18,6 +18,10 @@ Codex comes from its npm package, and Claude Code from its native musl release.
 The installer registers the RTK Bash hooks and configures Claude to use the
 packaged ripgrep. Review and trust the Codex hook in the agent when prompted.
 
+`./install --dev --private` also initializes the private submodule, provided
+`ssh-add -l` can see a loaded key or a key file is present. The private installer
+is a separate step. Run the profile in a terminal so `doas` can prompt for apk.
+
 On amd64, d8 uses the Deckhouse installer and is smoke-tested before replacing
 the binary. Upstream does not publish Linux arm64 for the pinned d8 release,
 and the current source build requires private modules.

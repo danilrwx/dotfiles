@@ -1,5 +1,4 @@
 import json
-
 import subprocess
 
 import unittest
@@ -15,6 +14,7 @@ class AlpineDevTest(unittest.TestCase):
 
     def test_alpine_prefers_apk_and_excludes_host_tools(self):
         script = r'''
+. ./lib/install-base-alpine.sh
 . ./lib/install-dev-alpine.sh
 admin() { printf '%s\n' "$*"; }
 put() { printf '%s\n' "$*"; }
@@ -40,6 +40,7 @@ alpine_dev_packages
         config.write_text(json.dumps(original))
         script = r'''
 . ./lib/install.sh
+. ./lib/install-base-alpine.sh
 . ./lib/install-dev-alpine.sh
 alpine_agent_config claude "$HOME/.claude/settings.json"
 '''
@@ -54,3 +55,25 @@ alpine_agent_config claude "$HOME/.claude/settings.json"
         archives = list((self.home / ".local/state/dotfiles/backups").glob("*"))
         self.assertEqual(len(archives), 1)
         self.assertEqual(json.loads((archives[0] / str(config).lstrip("/")).read_text()), original)
+
+    def test_private_submodule_uses_forwarded_agent_without_key_files(self):
+        script = r'''
+. ./lib/install.sh
+. ./lib/install-dev-alpine.sh
+ssh-add() { [ "$1" = -l ]; }
+git() {
+  case "$*" in
+    "remote get-url origin") echo https://github.com/danilrwx/dotfiles.git ;;
+    "-C private symbolic-ref -q HEAD") return 0 ;;
+    *) printf '%s\n' "$*" ;;
+  esac
+}
+alpine_private
+'''
+        result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(), [
+            "remote set-url origin git@github.com:danilrwx/dotfiles.git",
+            "submodule update --init --recursive --merge",
+        ])
+        self.assertFalse((self.home / ".ssh").exists())

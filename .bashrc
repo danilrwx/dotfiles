@@ -37,6 +37,9 @@ alias k=kubectl
 alias kaf='kubectl apply -f'
 alias kad='kubectl delete -f'
 
+# tmux decides how to encode terminal output before reading its config.
+tmux() { command tmux -u "$@"; }
+
 # Use ANSI palette slots in both virtual consoles and graphical terminals.
 codex() {
   if [[ -t 1 ]]; then

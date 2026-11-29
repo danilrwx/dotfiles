@@ -8,6 +8,9 @@ export PATH
 export XDG_CONFIG_HOME="$HOME/.config"
 export EDITOR='vim'
 export VISUAL='vim'
+if [ -z "${LANG:-}${LC_ALL:-}${LC_CTYPE:-}" ]; then
+  export LANG=C.UTF-8
+fi
 
 # OpenBSD wscons starts in VT220 mode. Enable UTF-8 on local display consoles.
 if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-}" = vt220 ]; then
