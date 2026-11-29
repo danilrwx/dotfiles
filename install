@@ -1,16 +1,19 @@
 #!/bin/sh
-# ./install [--desktop] [--configs]
+# ./install [--desktop] [--dev] [--configs]
 #   --desktop    add the Labwc desktop on Debian and OpenBSD
+#   --dev        add the development environment on Alpine
 #   --configs    apply the selected user configuration only
 
 DESKTOP=0
+DEV=0
 CONFIGS=0
 
 for arg do
   case $arg in
     --desktop) DESKTOP=1 ;;
+    --dev) DEV=1 ;;
     --configs) CONFIGS=1 ;;
-    -h|--help) sed -n '2,4s/^# //p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,5s/^# //p' "$0"; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$arg" >&2; exit 1 ;;
   esac
 done
@@ -39,6 +42,11 @@ case $(uname -s) in
   *) log 'Supported kernels: Linux and OpenBSD'; exit 1 ;;
 esac
 
+if [ "$DEV" = 1 ] && [ "$platform:$DESKTOP:$CONFIGS" != alpine:0:0 ]; then
+  log '--dev requires Alpine and a full command-line installation.'
+  exit 1
+fi
+
 if [ "$CONFIGS" = 0 ]; then
   case $platform in
     configs)
@@ -61,7 +69,12 @@ if [ "$CONFIGS" = 0 ]; then
     openbsd) . ./lib/install-base-openbsd.sh; openbsd_base || exit 1 ;;
   esac
 fi
+if [ "$DEV" = 1 ]; then
+  . ./lib/install-dev-alpine.sh
+  alpine_dev_packages || exit 1
+fi
 base_configs || exit 1
+if [ "$DEV" = 1 ]; then alpine_dev || exit 1; fi
 
 if [ "$DESKTOP" = 1 ]; then
   if [ "$CONFIGS" = 0 ]; then

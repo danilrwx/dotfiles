@@ -1,16 +1,23 @@
-# Development profile
+# Alpine development environment
 
-On Ubuntu, `./install --desktop` installs
-compilers/build tools, language servers, Node/npm, Go, Go CLIs, kubectl/d8,
-Docker, RTK, OpenVPN, QEMU/libvirt and the private agent setup. It links the k9s
-configuration and OpenVPN helper, imports private VPN profiles with resolved DNS
-and polkit integration, and adds the user to libvirt/KVM groups.
+Use Alpine 3.24 with its matching `main` and `community` repositories enabled.
+Clone this repository into `~/dotfiles` in the guest and run:
 
-- `./install --android`: also install Android SDK, JDK and Studio.
-- `./install --desktop --skip-go`: keep Go tool binaries while updating Go itself.
+```sh
+cd ~/dotfiles
+./install --dev
+```
 
-Go/archive downloads retain their checksum checks and staged replacement.
+Go, Kubernetes tools, Node, compilers and language servers come from apk.
+`go-tools` (goimports) and `helm-ls` (the `helm_ls` command) use the tagged
+`edge/testing` repository. Ginkgo is pinned to the 2.28.1 series.
 
-`godef` is built from `dev/godef` with a pinned `x/tools` dependency that supports
-Go 1.27 export data. The upstream source is unchanged; remove the override when
-an upstream release includes compatible dependencies.
+Moq and gofumpt use `go install`. The local module in `godef/` pins the export
+data reader. RTK uses pinned musl release archives on both architectures.
+Codex comes from its npm package, and Claude Code from its native musl release.
+The installer registers the RTK Bash hooks and configures Claude to use the
+packaged ripgrep. Review and trust the Codex hook in the agent when prompted.
+
+On amd64, d8 uses the Deckhouse installer and is smoke-tested before replacing
+the binary. Upstream does not publish Linux arm64 for the pinned d8 release,
+and the current source build requires private modules.
