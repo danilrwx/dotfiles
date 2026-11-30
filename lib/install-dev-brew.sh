@@ -4,7 +4,7 @@
 brew_dev() (
   brew_platform=$1
   if [ "$(id -u)" -eq 0 ]; then
-    log 'Run ./install dev as your user. Homebrew cannot run as root.'
+    log 'Run ./install --dev as your user. Homebrew cannot run as root.'
     return 1
   fi
 

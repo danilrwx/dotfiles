@@ -47,9 +47,6 @@ macos_remove_agent() {
 }
 
 macos_defaults() {
-  defaults delete NSGlobalDomain AppleInterfaceStyle 2>/dev/null || true
-  defaults delete NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically 2>/dev/null || true
-
   defaults write com.apple.screencapture target-screenshot -string clipboard &&
   defaults write com.apple.screencapture show-thumbnail -bool false &&
   defaults write com.apple.screencapture disable-shadow -bool true &&
@@ -101,7 +98,6 @@ macos_defaults() {
   defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false &&
   defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode -bool true &&
   defaults write com.apple.TimeMachine DoNotOfferNewDisksForBackup -bool true &&
-  defaults write com.apple.Terminal NSRequiresAquaSystemAppearance -bool false &&
   defaults write NSGlobalDomain NSSplitViewItemSidebarDefaultsToFloatingAppearance -bool false || return
 
   if sw_vers -productVersion | awk -F. '$1 > 26 || ($1 == 26 && $2 >= 4) { found = 1 } END { exit !found }'; then
@@ -117,78 +113,9 @@ macos_defaults() {
   log 'Sign out and back in to apply the remaining macOS defaults.'
 }
 
-macos_terminal() {
-  mac_terminal_dir=$HOME/Library/Application\ Support/dotfiles
-  mac_terminal=$mac_terminal_dir/Pastel.terminal
-  mkdir -p "$mac_terminal_dir" || return
-  mac_terminal_tmp=$(mktemp "$mac_terminal_dir/.pastel.XXXXXXXX") || return
-  if ! osascript -l JavaScript - config/foot/pastel.ini "$mac_terminal_tmp" <<'JXA'
-ObjC.import('AppKit');
-
-function run(argv) {
-    const text = ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError(
-        argv[0], $.NSUTF8StringEncoding, null
-    ));
-    const colors = {};
-    let section = '';
-    for (const line of text.split('\n')) {
-        if (line.startsWith('[')) section = line.trim();
-        if (section !== '[colors]') continue;
-        const entry = line.match(/^([\w-]+)=(.*)$/);
-        if (entry) colors[entry[1]] = entry[2].trim();
-    }
-
-    const profile = $.NSMutableDictionary.alloc.init;
-    function set(key, value) {
-        profile.setObjectForKey(value, $(key));
-    }
-    function encode(value) {
-        return $.NSKeyedArchiver.archivedDataWithRootObjectRequiringSecureCodingError(value, true, null);
-    }
-    function color(key, hex) {
-        if (!/^[0-9a-f]{6}$/i.test(hex)) throw Error('Invalid color for ' + key);
-        const rgb = hex.match(/../g).map(byte => parseInt(byte, 16) / 255);
-        set(key, encode($.NSColor.colorWithCalibratedRedGreenBlueAlpha(rgb[0], rgb[1], rgb[2], 1)));
-    }
-
-    set('name', $('Pastel'));
-    set('type', $('Window Settings'));
-    set('ProfileCurrentVersion', $.NSNumber.numberWithDouble(2.07));
-    const font = $.NSFont.fontWithNameSize('Iosevka-Regular', 14);
-    if (!font || font.isNil()) throw Error('Iosevka-Regular is unavailable');
-    set('Font', encode(font));
-    color('BackgroundColor', colors.background);
-    color('TextColor', colors.foreground);
-    color('TextBoldColor', colors.foreground);
-    color('CursorColor', colors.cursor.split(/\s+/).pop());
-    color('SelectionColor', colors['selection-background']);
-    const names = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
-    names.forEach((name, index) => {
-        color('ANSI' + name + 'Color', colors['regular' + index]);
-        color('ANSIBright' + name + 'Color', colors['bright' + index]);
-    });
-    if (!profile.writeToFileAtomically(argv[1], true)) throw Error('Could not write the Terminal profile');
-}
-JXA
-  then
-    rm -f "$mac_terminal_tmp"
-    return 1
-  fi
-  if [ ! -L "$mac_terminal" ] && cmp -s "$mac_terminal_tmp" "$mac_terminal"; then
-    rm -f "$mac_terminal_tmp"
-    return 0
-  fi
-  if [ -e "$mac_terminal" ] || [ -L "$mac_terminal" ]; then
-    backup "$mac_terminal" || { rm -f "$mac_terminal_tmp"; return 1; }
-  fi
-  mv "$mac_terminal_tmp" "$mac_terminal" || { rm -f "$mac_terminal_tmp"; return 1; }
-  log "Terminal profile: $mac_terminal"
-}
-
 macos_host() {
   ssh_confirm_config &&
     macos_agent &&
     macos_defaults &&
-    install_iosevka "$HOME/Library/Fonts" &&
-    macos_terminal
+    install_iosevka "$HOME/Library/Fonts"
 }

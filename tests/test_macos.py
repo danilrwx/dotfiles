@@ -20,7 +20,7 @@ class MacOSTest(unittest.TestCase):
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         for name in (".zprofile", ".zshrc"):
             (self.home / name).symlink_to(self.home / "dotfiles" / name)
-        self.shell("./install configs")
+        self.shell("./install --configs")
         for name in (".zprofile", ".zshrc", ".vimrc"):
             self.assertEqual((self.home / name).readlink(), self.home / "dotfiles" / name)
         self.assertFalse((self.home / ".bashrc").exists())
@@ -70,7 +70,7 @@ esac
         self.assertLess(trace.index("launchctl bootout"), trace.index("launchctl bootstrap"))
         self.shell(command, **env)
         self.assertEqual(calls.read_text().count("launchctl bootstrap"), 1)
-        self.shell("./install host --remove-agent", **env)
+        self.shell("./install --remove-agent", **env)
         self.assertFalse(agent.exists())
         archives = (self.home / ".local/state/dotfiles/backups").glob("*")
         self.assertTrue(any((backup / str(agent).lstrip("/")).exists() for backup in archives))
@@ -86,7 +86,7 @@ esac
         self.assertNotIn("NSConvolutionOverride1", trace)
         self.assertIn("defaults -currentHost write com.apple.coreservices.useractivityd ", trace)
         self.assertIn("defaults write com.apple.dock show-recents -bool false", trace)
-        self.assertIn("defaults delete NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically", trace)
+        self.assertNotIn("AppleInterfaceStyle", trace)
         self.assertIn("defaults write com.apple.screencapture target-screenshot -string clipboard", trace)
         self.assertIn("defaults write com.apple.finder ShowPathbar -bool true", trace)
         self.assertIn("killall Dock Finder SystemUIServer screencaptureui", trace)
@@ -106,10 +106,9 @@ ssh_confirm_config() { echo ssh; }
 macos_agent() { echo agent; }
 macos_defaults() { echo defaults; }
 install_iosevka() { echo font; }
-macos_terminal() { echo terminal; }
 macos_host
 '''
-        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "font", "terminal"])
+        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "font"])
 
     def test_askpass_passes_prompt_to_osascript_and_preserves_denial(self):
         self.tool("uname", "echo Darwin")
@@ -124,20 +123,25 @@ macos_host
         self.assertIn('if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128', script.read_text())
         self.assertIn("with hidden answer", script.read_text())
 
-    def test_terminal_profile_uses_foot_palette(self):
-        script = self.root / "terminal.js"
-        self.tool("osascript", r'''
-[ "$1" = -l ] && [ "$2" = JavaScript ] && [ "$3" = - ] || exit 1
-[ "$4" = config/foot/pastel.ini ] && [ -r "$4" ] || exit 1
-cat > "$MAC_SCRIPT"
-printf 'Generated profile' > "$5"
-''')
-        command = ". ./lib/install.sh; . ./lib/install-host-macos.sh; macos_terminal"
-        self.shell(command, MAC_SCRIPT=str(script))
-        terminal = self.home / "Library/Application Support/dotfiles/Pastel.terminal"
-        self.assertEqual(terminal.read_text(), "Generated profile")
-        self.assertIn("$.NSFont.fontWithNameSize('Iosevka-Regular', 14)", script.read_text())
-        self.assertIn("NSKeyedArchiver.archivedDataWithRootObject", script.read_text())
-        original_mtime = terminal.stat().st_mtime_ns
-        self.shell(command, MAC_SCRIPT=str(script))
-        self.assertEqual(terminal.stat().st_mtime_ns, original_mtime)
+    def test_kitty_uses_foot_palettes_for_both_appearances(self):
+        self.tool("uname", "echo Darwin")
+        self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
+        kitty = self.home / ".config/kitty"
+        kitty.mkdir(parents=True)
+        dark = kitty / "dark-theme.auto.conf"
+        dark.write_text("# existing color scheme\n")
+
+        self.shell("./install --configs")
+
+        self.assertEqual((kitty / "kitty.conf").readlink(), self.home / "dotfiles/config/kitty/kitty.conf")
+        light = kitty / "light-theme.auto.conf"
+        self.assertIn("background #000000", dark.read_text())
+        self.assertIn("background #f2e8d2", light.read_text())
+        self.assertIn("cursor #33322e\ncursor_text_color #f2e8d2", light.read_text())
+        for theme in (dark, light):
+            self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
+        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
+        self.assertEqual((archive / str(dark).lstrip("/")).read_text(), "# existing color scheme\n")
+        original_mtime = dark.stat().st_mtime_ns
+        self.shell("./install --configs")
+        self.assertEqual(dark.stat().st_mtime_ns, original_mtime)

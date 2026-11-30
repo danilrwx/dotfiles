@@ -25,7 +25,7 @@ printf '%s\n' "$*"
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         self.stub("launchctl")
         self.stub("defaults")
-        result = self.run_install("dev")
+        result = self.run_install("--dev")
         self.assertIn("bundle install --file=Brewfile --no-upgrade", result.stdout)
         self.assertTrue((self.home / ".zshrc").is_symlink())
         self.assertFalse((self.home / ".bashrc").exists())

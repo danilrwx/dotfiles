@@ -9,7 +9,7 @@ base_configs() {
     link "$f" "$HOME/$f" || return
   done
   if [ "$platform" = macos ]; then
-    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc"
+    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs
     return
   fi
 
@@ -25,4 +25,39 @@ base_configs() {
   link config/ctags "$HOME/.config/ctags" || return
 
   if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
+}
+
+kitty_configs() {
+  kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
+  if [ -L "$kitty_dir" ]; then backup "$kitty_dir" || return; fi
+  mkdir -p "$kitty_dir" || return
+  for kitty_theme in dark light; do
+    case $kitty_theme in
+      dark) kitty_palette=config/foot/pastel.ini ;;
+      light) kitty_palette=config/themes/light/foot.ini ;;
+    esac
+    kitty_file=$kitty_dir/$kitty_theme-theme.auto.conf
+    kitty_tmp=$(mktemp "$kitty_dir/.theme.XXXXXXXX") || return
+    if ! awk -F '[= ]+' '
+      /^\[/ { colors = ($0 == "[colors]") }
+      !colors { next }
+      $1 == "foreground" || $1 == "background" { print $1, "#" $2 }
+      $1 == "cursor" { print "cursor", "#" $3; print "cursor_text_color", "#" $2 }
+      $1 ~ /^selection-(background|foreground)$/ { sub(/-/, "_", $1); print $1, "#" $2 }
+      $1 ~ /^regular[0-7]$/ { print "color" substr($1, 8), "#" $2 }
+      $1 ~ /^bright[0-7]$/ { print "color" (8 + substr($1, 7)), "#" $2 }
+    ' "$kitty_palette" > "$kitty_tmp"; then
+      rm -f "$kitty_tmp"
+      return 1
+    fi
+    if [ ! -L "$kitty_file" ] && cmp -s "$kitty_tmp" "$kitty_file"; then
+      rm -f "$kitty_tmp"
+      continue
+    fi
+    if [ -e "$kitty_file" ] || [ -L "$kitty_file" ]; then
+      backup "$kitty_file" || { rm -f "$kitty_tmp"; return 1; }
+    fi
+    mv "$kitty_tmp" "$kitty_file" || { rm -f "$kitty_tmp"; return 1; }
+  done
+  link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }

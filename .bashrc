@@ -20,7 +20,9 @@ unset f
 _dotfiles_install() {
   COMPREPLY=()
   if [ "$COMP_CWORD" = 1 ]; then
-    mapfile -t COMPREPLY < <(compgen -W 'host dev configs --help' -- "${COMP_WORDS[1]}")
+    mapfile -t COMPREPLY < <(compgen -W '--dev --configs --remove-agent --help' -- "${COMP_WORDS[1]}")
+  elif [ "$COMP_CWORD" = 2 ] && [ "${COMP_WORDS[1]}" = --dev ]; then
+    mapfile -t COMPREPLY < <(compgen -W '--private' -- "${COMP_WORDS[2]}")
   fi
 }
 complete -F _dotfiles_install ./install

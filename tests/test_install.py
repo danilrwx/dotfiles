@@ -77,14 +77,14 @@ class InstallerTest(unittest.TestCase):
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
 
     def test_apply_and_repeat_are_idempotent(self):
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".config/foot").exists())
         self.assertFalse((self.home / ".config/dunst").exists())
         before = snapshot(self.home)
         self.assertEqual(before, snapshot(self.home))
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual(before, snapshot(self.home))
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
@@ -96,7 +96,7 @@ class InstallerTest(unittest.TestCase):
         foot = self.stubs / "foot"
         foot.write_text("#!/bin/sh\nexit 1\n")
         foot.chmod(0o755)
-        self.run_install("configs")
+        self.run_install("--configs")
         config_dir = self.home / ".config/foot"
         self.assertTrue(config_dir.is_symlink())
         self.assertFalse(labwc.is_symlink())
@@ -105,7 +105,7 @@ class InstallerTest(unittest.TestCase):
         self.assertNotIn("[colors2]", (config_dir / "foot.ini").read_text())
 
         foot.write_text('#!/bin/sh\n[ "$*" = "--check-config --config /dev/null --override=initial-color-theme=dark" ]\n')
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertFalse(config_dir.is_symlink())
         rendered = (config_dir / "foot.ini").read_text()
         self.assertIn("[colors-dark]\n", rendered)
@@ -114,7 +114,7 @@ class InstallerTest(unittest.TestCase):
         self.assertNotIn("[colors2]", rendered)
         self.assertNotIn("[colors]", rendered)
         before = snapshot(self.home)
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual(before, snapshot(self.home))
 
     def test_generated_foot_config_migrates_old_font_include(self):
@@ -131,7 +131,7 @@ class InstallerTest(unittest.TestCase):
         target = self.home / "dotfiles/config/foot/terminus.ini"
         font.symlink_to(target)
 
-        self.run_install("configs")
+        self.run_install("--configs")
 
         self.assertIn("font=Iosevka:pixelsize=16,Noto Color Emoji:pixelsize=18\n", config.read_text())
         self.assertNotIn("terminus.ini", config.read_text())
@@ -150,14 +150,14 @@ class InstallerTest(unittest.TestCase):
         custom = apps / "yad-icon-browser.desktop"
         custom.write_text("[Desktop Entry]\nName=My Icon Browser\n")
 
-        self.run_install("configs")
+        self.run_install("--configs")
 
         self.assertFalse(managed.is_symlink())
         self.assertEqual(custom.read_text(), "[Desktop Entry]\nName=My Icon Browser\n")
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         self.assertEqual((archive / str(managed).lstrip("/")).readlink(), target)
         before = snapshot(self.home)
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual(snapshot(self.home), before)
 
     def test_retired_environment_links_and_askpass_export(self):
@@ -168,7 +168,7 @@ class InstallerTest(unittest.TestCase):
         for name in ("hidpi.conf", "no-at-bridge.conf", "ssh-askpass.conf"):
             (definitions / name).symlink_to(sources / name)
 
-        self.run_install("configs")
+        self.run_install("--configs")
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         for name in ("hidpi.conf", "no-at-bridge.conf"):
             link = definitions / name
@@ -194,7 +194,7 @@ exec sh -c '[ "$SSH_ASKPASS_REQUIRE" = prefer ] &&
         config.symlink_to(personal)
         self.env["LABWC_PID"] = "1"
 
-        self.run_install("configs")
+        self.run_install("--configs")
 
         self.assertEqual(config.readlink(), personal)
         self.assertFalse((self.home / ".config/foot").exists())
@@ -203,7 +203,7 @@ exec sh -c '[ "$SSH_ASKPASS_REQUIRE" = prefer ] &&
         self.managed_labwc()
         self.env["LABWC_PID"] = "1"
         self.tool("labwc", '[ "$*" = "--reconfigure" ] && echo "reloaded Labwc"')
-        self.assertIn("reloaded Labwc", self.run_install("configs").stdout)
+        self.assertIn("reloaded Labwc", self.run_install("--configs").stdout)
 
     def test_openbsd_host_installs_only_console_packages(self):
         self.openbsd()
@@ -214,9 +214,9 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
 ''')
         calls = self.root / "install-calls"
         self.env["INSTALL_CALLS"] = str(calls)
-        self.run_install("dev", expected=1)
+        self.run_install("--dev", expected=1)
         self.assertFalse(calls.exists())
-        self.run_install("host")
+        self.run_install()
         self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertTrue((self.home / ".tmux.conf").is_symlink())
@@ -231,7 +231,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         retired.parent.mkdir()
         retired.symlink_to(self.home / "dotfiles/config/nvim")
         (self.home / ".config/htop").symlink_to("missing-htop-config")
-        self.run_install("configs")
+        self.run_install("--configs")
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
         archive = runs[0] / str(self.home).lstrip("/")
@@ -245,7 +245,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         first = snapshot(runs[0])
         (self.home / ".bashrc").unlink()
         (self.home / ".bashrc").write_text("second generation\n")
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual(len(list(runs[0].parent.iterdir())), 2)
         self.assertEqual(first, snapshot(runs[0]))
 
@@ -256,7 +256,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         old_x11 = self.home / ".local/state/dotfiles-x11"
         old_x11.mkdir()
         (old_x11 / "link").symlink_to("missing-legacy-target")
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertFalse(old.exists())
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
@@ -264,7 +264,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.assertEqual((archive / "dotfiles/retired/previous/config").read_text(), "preserved\n")
         self.assertEqual(os.readlink(archive / "dotfiles-x11/link"), "missing-legacy-target")
         before = snapshot(self.home)
-        self.run_install("configs")
+        self.run_install("--configs")
         self.assertEqual(before, snapshot(self.home))
 
 if __name__ == "__main__":

@@ -6,21 +6,21 @@ setup for OpenBSD.
 ```sh
 git clone https://github.com/danilrwx/dotfiles ~/dotfiles
 cd ~/dotfiles
-./install host
+./install
 ```
 
-`host` detects your OS. It sets up Labwc and the SSH agent on Debian, and the
-SSH agent and Terminal profile on macOS. On OpenBSD it installs Bash, Git,
+`./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
+the SSH agent and user preferences on macOS. On OpenBSD it installs Bash, Git,
 Vim and fzf and links the user configs. OpenBSD already includes tmux and SSH.
 
-After pulling updates, run `./install configs` to refresh your user configs
+After pulling updates, run `./install --configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
-its config and reloads the running session. Run `./install` to see the commands.
+its config and reloads the running session. See `./install --help` for options.
 
 ## Development
 
 ```sh
-./install dev
+./install --dev
 ```
 
 On macOS and Debian this installs Homebrew if needed and applies the same
@@ -29,18 +29,18 @@ desktop and system services. Homebrew is only needed for native development.
 Open a new login shell to pick up its tools. To upgrade an existing set of
 tools, run `brew bundle install --file=Brewfile` from this checkout.
 
-Use `./install dev --private` to also initialize the private submodule with a
+Use `./install --dev --private` to also initialize the private submodule with a
 loaded SSH key or a key file.
 
 ## macOS
 
-`./install dev` also installs Kitty on macOS. Open it from Applications.
+`./install --dev` installs Kitty on macOS. Open it from Applications. Its
+shared config uses Iosevka and follows the system appearance, with themes
+generated from the light and dark Foot palettes. Re-run `./install --configs`
+after editing either palette.
 
-On macOS, `./install host` applies the preferences and writes
-`~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
-from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot
-palette. Open a new terminal after the installer restarts the agent, then
-load existing keys with `ssh-add -c`. Use `./install host --remove-agent`
+Open a new terminal after the installer restarts the agent, then
+load existing keys with `ssh-add -c`. Use `./install --remove-agent`
 to stop and archive the managed LaunchAgent.
 
 ## Labwc
