@@ -34,6 +34,8 @@ loaded SSH key or a key file.
 
 ## macOS
 
+`./install dev` also installs Kitty on macOS. Open it from Applications.
+
 On macOS, `./install host` applies the preferences and writes
 `~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
 from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot

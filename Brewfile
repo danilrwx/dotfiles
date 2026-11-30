@@ -27,3 +27,4 @@ brew "tmux" if OS.mac?
 
 cask "codex"
 cask "claude-code"
+cask "kitty" if OS.mac?
