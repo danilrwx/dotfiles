@@ -120,7 +120,8 @@ macos_host
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(Path(str(script) + ".args").read_text().splitlines(), ["-", "confirm", 'Allow "key"?'])
-        self.assertIn('default button "Нет" cancel button "Нет" giving up after 15', script.read_text())
+        self.assertIn('default button "Да" cancel button "Нет" giving up after 15', script.read_text())
+        self.assertIn('if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128', script.read_text())
         self.assertIn("with hidden answer", script.read_text())
 
     def test_terminal_profile_uses_foot_palette(self):

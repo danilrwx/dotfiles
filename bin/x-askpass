@@ -10,7 +10,7 @@ on run argv
 	set promptText to item 2 of argv
 
 	if promptKind is "confirm" and promptText does not contain "yes/no" then
-		set dialogResult to display dialog promptText with title "SSH" buttons {"Нет", "Да"} default button "Нет" cancel button "Нет" giving up after 15
+		set dialogResult to display dialog promptText with title "SSH" buttons {"Нет", "Да"} default button "Да" cancel button "Нет" giving up after 15
 		if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128
 		return "yes"
 	end if
