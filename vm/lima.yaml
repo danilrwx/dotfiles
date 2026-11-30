@@ -1,0 +1,37 @@
+# The Debian development VM for Lima: vz on macOS, QEMU with KVM on Linux.
+# Debian's own cloud image and kernel; ./install inside the VM installs the rest.
+minimumLimaVersion: 2.0.0
+base:
+- template:_images/debian-13
+
+cpus: 8
+memory: 10GiB
+disk: 100GiB
+
+user:
+  home: "/home/{{.User}}"
+
+# Only the exchange directory; the host home stays out of the VM.
+mounts:
+- location: "~/vm-exchange"
+  mountPoint: /mnt/exchange
+  writable: true
+
+# Signing and Git over SSH use the host agent; the key stays on the host.
+ssh:
+  forwardAgent: true
+
+containerd:
+  system: false
+  user: false
+
+provision:
+- mode: system
+  script: |
+    #!/bin/sh
+    set -eu
+    mkdir -p /etc/dotfiles
+    echo 'Debian development VM' > /etc/dotfiles/dev-vm
+    # /tmp on the disk, not a tmpfs of half the memory: large builds and tests link there.
+    systemctl mask tmp.mount
+    if findmnt -n -t tmpfs /tmp >/dev/null; then umount -l /tmp; fi

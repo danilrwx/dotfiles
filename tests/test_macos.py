@@ -1,5 +1,7 @@
 from pathlib import Path
 import plistlib
+import shlex
+import shutil
 import subprocess
 import unittest
 
@@ -15,16 +17,37 @@ class MacOSTest(unittest.TestCase):
         return subprocess.run(["sh", "-ec", script], cwd=test_host.REPO,
                               env=self.env | extra_env, text=True, capture_output=True, check=True)
 
-    def test_darwin_config_uses_the_root_zsh_and_vim_files(self):
+    def test_darwin_config_uses_the_root_zsh_vim_and_tmux_files(self):
         self.tool("uname", "echo Darwin")
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         for name in (".zprofile", ".zshrc"):
             (self.home / name).symlink_to(self.home / "dotfiles" / name)
         self.shell("./install --configs")
-        for name in (".zprofile", ".zshrc", ".vimrc"):
+        for name in (".zprofile", ".zshrc", ".vimrc", ".tmux.conf"):
             self.assertEqual((self.home / name).readlink(), self.home / "dotfiles" / name)
         self.assertFalse((self.home / ".bashrc").exists())
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
+
+    def test_configs_initializes_missing_allowed_signers(self):
+        self.tool("uname", "echo Darwin")
+        self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
+        self.tool("git", f'exec {shlex.quote(shutil.which("git"))} "$@"')
+        ssh_dir = self.home / ".ssh"
+        ssh_dir.mkdir()
+        key = ssh_dir / "id_ed25519"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+
+        self.shell("./install --configs")
+        signers = ssh_dir / "allowed_signers"
+        key_fields = key.with_suffix(".pub").read_text().split()[:2]
+        email = self.shell("git config --file .gitconfig --get user.email").stdout.strip()
+        self.assertEqual(signers.read_text(), " ".join([email, *key_fields]) + "\n")
+        self.assertEqual(signers.stat().st_mode & 0o777, 0o600)
+
+        custom = "# managed locally\n"
+        signers.write_text(custom)
+        self.shell("./install --configs")
+        self.assertEqual(signers.read_text(), custom)
 
     def test_launch_agent_lint_restart_empty_agent_and_removal(self):
         calls = self.root / "mac-calls"
@@ -33,27 +56,30 @@ class MacOSTest(unittest.TestCase):
         self.tool("plutil", r'''
 printf '%s\n' "plutil $*" >> "$MAC_CALLS"
 [ "$1" = -replace ] || exit 0
-[ "$2" = EnvironmentVariables.SSH_ASKPASS ] && [ "$3" = -string ] || exit 1
-python3 - "$4" "$5" <<'PY'
+[ "$3" = -string ] || exit 1
+python3 - "$2" "$4" "$5" <<'PY'
 from pathlib import Path
 import plistlib
 import sys
 
-file = Path(sys.argv[2])
+key, value, file = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 plist = plistlib.loads(file.read_bytes())
-plist["EnvironmentVariables"]["SSH_ASKPASS"] = sys.argv[1]
+*parents, last = key.split(".")
+node = plist
+for part in parents:
+    node = node[part]
+node[last] = value
 file.write_bytes(plistlib.dumps(plist))
 PY
 ''')
         self.tool("launchctl", r'''
 printf '%s\n' "launchctl $*" >> "$MAC_CALLS"
 case $1 in
-    getenv) if [ -f "$LAUNCHD_STATE" ]; then printf '%s\n' "$HOME/fixed.sock"; fi ;;
     bootout) rm -f "$LAUNCHD_STATE"; exit 3 ;;
     bootstrap) : > "$LAUNCHD_STATE" ;;
 esac
 ''')
-        self.tool("ssh-add", '[ "$SSH_AUTH_SOCK" = "$HOME/fixed.sock" ] || exit 2; exit 1')
+        self.tool("ssh-add", '[ -f "$LAUNCHD_STATE" ] && [ "$SSH_AUTH_SOCK" = "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" ] || exit 2; exit 1')
         env = dict(MAC_CALLS=str(calls), LAUNCHD_STATE=str(state))
         command = ". ./lib/install.sh; . ./lib/install-host-ssh.sh; . ./lib/install-host-macos.sh; macos_agent"
         self.shell(command, **env)
@@ -61,7 +87,9 @@ esac
         data = plistlib.loads(agent.read_bytes())
         self.assertEqual(data["ProgramArguments"], ["/usr/bin/ssh-agent", "-l"])
         self.assertTrue(data["EnableTransactions"] and data["RunAtLoad"])
-        self.assertEqual(data["Sockets"]["Listeners"]["SecureSocketWithKey"], "SSH_AUTH_SOCK_FIXED")
+        self.assertEqual(data["Sockets"]["Listeners"], {
+            "SockPathName": str(self.home / ".local/state/dotfiles/ssh-agent/agent.sock"), "SockPathMode": 0o600,
+        })
         self.assertEqual(data["EnvironmentVariables"], {
             "DISPLAY": "0", "SSH_ASKPASS": str(self.home / "dotfiles/bin/x-askpass"),
         })
@@ -105,10 +133,11 @@ esac
 ssh_confirm_config() { echo ssh; }
 macos_agent() { echo agent; }
 macos_defaults() { echo defaults; }
+macos_clip_watch() { echo clip-watch; }
 install_iosevka() { echo font; }
 macos_host
 '''
-        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "font"])
+        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "clip-watch", "font"])
 
     def test_askpass_passes_prompt_to_osascript_and_preserves_denial(self):
         self.tool("uname", "echo Darwin")

@@ -1,42 +1,50 @@
 # dotfiles
 
-Debian 13 (Trixie) with Labwc, macOS with its built-in desktop, and a console
-setup for OpenBSD.
+Hosts stay close to their defaults: macOS with its built-in desktop, Debian 13
+(Trixie) with Labwc for the browser and everyday tools, and a console setup for
+OpenBSD. All development, agents included, happens in a
+[Debian development VM](vm/README.md).
 
 ```sh
 git clone https://github.com/danilrwx/dotfiles ~/dotfiles
 cd ~/dotfiles
 ./install
+./vm/vm setup
 ```
 
 `./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
-the SSH agent and user preferences on macOS. On OpenBSD it installs Bash, Git,
-Vim and fzf and links the user configs. OpenBSD already includes tmux and SSH.
+the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
+it installs Bash, Git, Vim and fzf and links the user configs. OpenBSD already
+includes tmux and SSH. In the development VM, it installs the development tools.
 
 After pulling updates, run `./install --configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
-its config and reloads the running session. See `./install --help` for options.
+its config and reloads the running session. `./install --private` initializes
+the private submodule with a loaded SSH key or a key file. See
+`./install --help` for options.
 
-## Development
+Git signs commits and tags with `~/.ssh/id_ed25519.pub`. Load the matching key
+with `ssh-add -c ~/.ssh/id_ed25519`. With that public key in place,
+`./install --configs` initializes `~/.ssh/allowed_signers` for local verification.
+If you already maintain that file, add new signing keys there as needed.
 
-```sh
-./install --dev
-```
+## Layout
 
-On macOS and Debian this installs Homebrew if needed and applies the same
-[`Brewfile`](Brewfile). Run it as your user. On Debian, `apt` handles the
-desktop and system services. Homebrew is only needed for native development.
-Open a new login shell to pick up its tools. To upgrade an existing set of
-tools, run `brew bundle install --file=Brewfile` from this checkout.
-
-Use `./install --dev --private` to also initialize the private submodule with a
-loaded SSH key or a key file.
+- `install`, `lib/`: the installer for every host and the development VM.
+- `vm/`: the development VM launcher, its host backends and image.
+- `bin/`: scripts on `PATH` everywhere.
+- `config/`, `etc/`: user and system configuration.
+- `experiments/`: configurations under trial.
+- `private/`: the private submodule.
 
 ## macOS
 
-`./install --dev` installs Kitty on macOS. Open it from Applications. Its
-shared config uses Iosevka and follows the system appearance, with themes
-generated from the light and dark Foot palettes. Re-run `./install --configs`
+The macOS installer uses the system SSH client, agent and clipboard tools, and
+installs Kitty (in `~/Applications`) and Lima (in `~/.local/opt/lima`) from
+their release archives when they are missing. Kitty uses Iosevka, Option as
+Alt, and follows the system appearance with themes generated from the Foot
+palettes ([`pastel.ini`](config/foot/pastel.ini) and
+[`light/foot.ini`](config/themes/light/foot.ini)). Re-run `./install --configs`
 after editing either palette.
 
 Open a new terminal after the installer restarts the agent, then
@@ -55,7 +63,8 @@ Firefox ESR from the Debian archive.
 - **Super+I** shows the status card and calendar.
 - **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).
-- **Print** or **Super+Shift+S** copies a selected screenshot.
+- **Print** or **Super+Shift+S** copies a selected screenshot. Images on the
+  clipboard are also saved for the [development VM](vm/README.md).
 - **Super+Shift+T** toggles the light and dark themes. The selection survives
   logout, including Labwc's solid background.
 
@@ -85,10 +94,11 @@ files with `sudo cp -p` or `doas cp -p` from the archive.
 
 ## Checks
 
-The tests use Python. The installer and scripts in `bin/` run without it.
+The tests use Python and expect Debian; run them in the development VM. The
+installer and scripts in `bin/` run without Python.
 
 ```sh
 python3 -m unittest discover -s tests -v
 for script in install lib/install*.sh; do sh -n "$script" || exit; done
-shellcheck -S warning install
+shellcheck -x -S warning install vm/vm
 ```

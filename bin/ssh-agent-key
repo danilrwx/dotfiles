@@ -1,0 +1,14 @@
+#!/bin/sh
+# ssh-agent-key: load ~/.ssh/id_ed25519 into the agent at $SSH_AUTH_SOCK, with confirmation
+# on every use, when the agent has no keys. On macOS ssh-add asks for the passphrase once and
+# keeps it in the Keychain. .zshrc and vm/vm run this; it stays quiet when there is nothing to do.
+key=$HOME/.ssh/id_ed25519
+status=0
+ssh-add -l >/dev/null 2>&1 || status=$?
+case $status in
+  0) exit 0 ;;
+  2) printf '%s\n' "ssh-agent-key: no agent at ${SSH_AUTH_SOCK:-SSH_AUTH_SOCK}; run ./install" >&2; exit 1 ;;
+esac
+[ -r "$key" ] || exit 0
+if [ "$(uname -s)" = Darwin ]; then exec ssh-add -c --apple-use-keychain "$key"; fi
+exec ssh-add -c "$key"

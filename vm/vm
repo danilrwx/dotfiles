@@ -1,0 +1,64 @@
+#!/bin/sh
+# The Debian development VM. The backend for the host (vm/lima on macOS and Linux) provides
+# vm_start, vm_run, vm_status, vm_stop and vm_rm; everything else is the same on every host.
+set -eu
+
+usage() {
+  cat <<'USAGE'
+Usage: vm/vm COMMAND
+
+  setup   Create or start the VM, copy the dotfiles into it on first run, and run ./install there.
+  start   Create or start the VM.
+  work    Attach to the VM's tmux session in ~/w.
+  shell   Open a login shell in the VM.
+  status  Show the VM state.
+  stop    Stop the VM. Its disk stays.
+  rm      Remove the VM and its disk, home included.
+USAGE
+}
+
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  setup|start|work|shell|status|stop|rm) [ "$#" = 1 ] || { usage >&2; exit 2; } ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+case $(uname -s) in
+  Darwin|Linux) backend=lima ;;
+  *) backend=$(uname -s) ;;
+esac
+
+vm_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+repo=$(dirname "$vm_dir")
+[ -r "$vm_dir/$backend" ] || { printf 'The Debian VM is not available on %s yet.\n' "$backend" >&2; exit 1; }
+
+# "default" is the instance lima and limactl shell use without a name.
+name=default
+user=$(id -un)
+exchange=$HOME/vm-exchange
+# shellcheck source=vm/lima
+. "$vm_dir/$backend"
+
+# The guest keeps its own clone: copy the host checkout, history included, without
+# the private submodule (./install --private fetches it in the guest).
+seed() {
+  if ! vm_run 'test -e ~/dotfiles'; then
+    COPYFILE_DISABLE=1 tar --no-xattrs -C "$repo" --exclude ./private --exclude ./.git/modules -cf - . |
+      vm_run 'mkdir ~/dotfiles && tar -xf - -C ~/dotfiles && mkdir ~/dotfiles/private'
+  fi
+  # Git signs with the public half of the host key held by the forwarded agent.
+  signing_key=$HOME/.ssh/id_ed25519.pub
+  if [ -r "$signing_key" ]; then
+    vm_run 'test -e ~/.ssh/id_ed25519.pub || { umask 077; mkdir -p ~/.ssh; cat > ~/.ssh/id_ed25519.pub; }' < "$signing_key"
+  fi
+}
+
+case $1 in
+  setup) vm_start; seed; vm_run 'cd ~/dotfiles && ./install' ;;
+  start) vm_start ;;
+  work) vm_start; vm_run -t 'mkdir -p ~/w && exec tmux new-session -A -s work -c ~/w' ;;
+  shell) vm_start; vm_run -t 'exec bash -l' ;;
+  status) vm_status ;;
+  stop) vm_stop ;;
+  rm) vm_rm ;;
+esac

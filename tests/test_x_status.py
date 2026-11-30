@@ -81,6 +81,7 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
             p.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), PATH=f'{stubs}:/usr/bin:/bin',
                         NOTIFICATION=str(self.result), SCENARIO='connected', NOW_PLAYING='')
+        self.env.pop('XDG_SESSION_TYPE', None)  # an SSH login is a tty session
 
     def run_status(self, scenario, today='2026-11-18T21:17:00'):
         self.result.unlink(missing_ok=True)

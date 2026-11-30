@@ -8,7 +8,12 @@ HISTCONTROL=ignoredups:erasedups
 shopt -s histappend checkwinsize
 # Share history between terminals without replacing another shell's new entries.
 PROMPT_COMMAND='history -a; history -n'
-PS1='[\[\e[1;36m\]host\[\e[0m\]] [\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
+if [ -f /etc/dotfiles/dev-vm ]; then
+  PS1='[\[\e[1;35m\]dev\[\e[0m\]] '
+else
+  PS1='[\[\e[1;36m\]host\[\e[0m\]] '
+fi
+PS1+='[\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
 
 [ -r /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
 for f in "$HOME/.local/share/completions/"*.bash; do
@@ -20,12 +25,15 @@ unset f
 _dotfiles_install() {
   COMPREPLY=()
   if [ "$COMP_CWORD" = 1 ]; then
-    mapfile -t COMPREPLY < <(compgen -W '--dev --configs --remove-agent --help' -- "${COMP_WORDS[1]}")
-  elif [ "$COMP_CWORD" = 2 ] && [ "${COMP_WORDS[1]}" = --dev ]; then
-    mapfile -t COMPREPLY < <(compgen -W '--private' -- "${COMP_WORDS[2]}")
+    mapfile -t COMPREPLY < <(compgen -W '--configs --private --remove-agent --help' -- "${COMP_WORDS[1]}")
   fi
 }
 complete -F _dotfiles_install ./install
+
+# The local agent, not one forwarded over SSH: load the key once per agent.
+if [ "${SSH_AUTH_SOCK:-}" = "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" ]; then
+  "$HOME/dotfiles/bin/ssh-agent-key"
+fi
 
 if command -v dircolors >/dev/null && command ls --color=auto -d . >/dev/null 2>&1; then
   eval "$(dircolors -b | sed 's/;3\([12]\):/;9\1:/g')"
@@ -51,8 +59,6 @@ codex() {
   fi
 }
 declare -F __start_kubectl >/dev/null && complete -o default -F __start_kubectl k
-kctx() { local c; c=$(kubectl config get-contexts -o name | fzf) && [ -n "$c" ] && kubectl config use-context "$c"; }
-kns() { local n; n=$(kubectl get ns -o name | cut -d/ -f2 | fzf) && [ -n "$n" ] && kubectl config set-context --current --namespace "$n"; }
 
 [ -f "$HOME/dotfiles/private/.bashrc" ] && . "$HOME/dotfiles/private/.bashrc"
 export GPG_TTY

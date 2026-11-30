@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+scip_tmp=$(mktemp -d ./.scip-tags.XXXXXXXX)
+trap 'rm -f "$scip_tmp/index.scip" "$scip_tmp/tags"; rmdir "$scip_tmp"' 0
+
+if [ -f go.mod ] && command -v scip-go >/dev/null && command -v scip-tags >/dev/null; then
+  scip-go index -o "$scip_tmp/index.scip"
+  scip-tags -scip "$scip_tmp/index.scip" > "$scip_tmp/tags"
+elif [ -f index.scip ] && command -v scip-tags >/dev/null; then
+  scip-tags -scip index.scip > "$scip_tmp/tags"
+else
+  if command -v uctags >/dev/null; then
+    ctags_bin='uctags'
+  elif ctags --version 2>/dev/null | grep -q 'Universal Ctags'; then
+    ctags_bin='ctags'
+  else
+    printf '%s\n' 'Run ./install in the development VM for scip-tags and scip-go. For other languages, provide index.scip or install Universal Ctags.' >&2
+    exit 1
+  fi
+  "$ctags_bin" -R --languages=C,C++,Go,Zig --exclude=.git --exclude=build \
+    --exclude=generated --exclude=zig-out --exclude=.zig-cache -f "$scip_tmp/tags" .
+fi
+
+mv "$scip_tmp/tags" tags

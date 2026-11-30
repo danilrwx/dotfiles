@@ -1,11 +1,7 @@
 # sh login profile: shared by greetd and .bash_profile (terminals, tmux, SSH).
 # Non-login terminals inherit PATH and the rest from their graphical session.
-if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
-  _brew_env=$(/home/linuxbrew/.linuxbrew/bin/brew shellenv sh) && eval "$_brew_env"
-  unset _brew_env
-fi
 # Keep the first occurrence, including when the inherited PATH already has duplicates.
-PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/bin:$HOME/go/bin:$PATH" |
+PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/.local/opt/lima/bin:$HOME/bin:$HOME/go/bin:$PATH" |
   awk -v RS=: 'length($0) && !seen[$0]++ {printf "%s%s", separator, $0; separator=":"}')
 export PATH
 
@@ -38,12 +34,22 @@ export FZF_DEFAULT_OPTS
 export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then ls -1 {}; else dd bs=16384 count=1 2>/dev/null < {} | head -n 100; fi'"
 export FZF_ALT_C_OPTS="--preview 'ls -1 {}'"
 
-# Login shells may start outside the systemd user environment.
-if [ -z "${SSH_CONNECTION:-}" ] && [ -S "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" ]; then
-  export SSH_AUTH_SOCK="$HOME/.local/state/dotfiles/ssh-agent/agent.sock"
+# Over SSH (the development VM included) the forwarded agent socket changes with the
+# connection: every login points a stable link at the live one, so older shells and
+# tmux panes keep a working agent. Local logins may start outside the systemd user
+# environment.
+agent_dir=$HOME/.local/state/dotfiles/ssh-agent
+if [ -n "${SSH_CONNECTION:-}" ]; then
+  if [ -S "${SSH_AUTH_SOCK:-}" ] && [ "$SSH_AUTH_SOCK" != "$agent_dir/forwarded.sock" ]; then
+    mkdir -p -m 700 "$agent_dir" && ln -sfn "$SSH_AUTH_SOCK" "$agent_dir/forwarded.sock"
+  fi
+  [ ! -S "$agent_dir/forwarded.sock" ] || export SSH_AUTH_SOCK="$agent_dir/forwarded.sock"
+elif [ -S "$agent_dir/agent.sock" ]; then
+  export SSH_AUTH_SOCK="$agent_dir/agent.sock"
 elif [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent" ]; then
   export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openssh_agent"
 fi
+unset agent_dir
 if [ -e "$HOME/.config/environment.d/ssh-askpass.conf" ]; then
   # shellcheck source=/dev/null
   . "$HOME/dotfiles/config/environment.d/ssh-askpass.conf"

@@ -5,7 +5,13 @@
 [user]
   name = Daniil Antoshin
   email = antoshindanil@ya.ru
-  signingkey = FD3CC5C71FFD6458
+  signingkey = ~/.ssh/id_ed25519.pub
+
+[gpg]
+  format = ssh
+
+[gpg "ssh"]
+  allowedSignersFile = ~/.ssh/allowed_signers
 
 [commit]
   gpgsign = true

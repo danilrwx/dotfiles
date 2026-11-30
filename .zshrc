@@ -1,10 +1,7 @@
 if [ "$(uname)" = Darwin ]; then
-    if [ -x /opt/homebrew/bin/brew ]; then
-        _brew_env=$(/opt/homebrew/bin/brew shellenv zsh) && eval "$_brew_env"
-        unset _brew_env
-    fi
-    _s=$(launchctl getenv SSH_AUTH_SOCK_FIXED) && [ -n "$_s" ] && export SSH_AUTH_SOCK=$_s
-    unset _s
+    # The managed agent's fixed socket (./install), with the key loaded.
+    export SSH_AUTH_SOCK=$HOME/.local/state/dotfiles/ssh-agent/agent.sock
+    "$HOME/dotfiles/bin/ssh-agent-key"
 fi
 
 HISTFILE=$HOME/.zsh_history
@@ -12,4 +9,9 @@ HISTSIZE=10000
 SAVEHIST=10000
 setopt SHARE_HISTORY HIST_IGNORE_DUPS
 bindkey -e
-PROMPT='[%F{14}host%f] [%F{11}%*%f] %F{10}%~%f %F{12}❯%f '
+if [ -f /etc/dotfiles/dev-vm ]; then
+    PROMPT='[%F{13}dev%f] '
+else
+    PROMPT='[%F{14}host%f] '
+fi
+PROMPT+='[%F{11}%*%f] %F{10}%~%f %F{12}❯%f '

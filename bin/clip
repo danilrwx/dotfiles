@@ -1,7 +1,12 @@
 #!/bin/sh
-# Copy stdin to the desktop clipboard when available, or to the tmux buffer.
+# Copy stdin to the desktop clipboard or, without a desktop (the development VM, SSH),
+# through tmux and the terminal (OSC 52). --desktop: leave the no-desktop case to tmux.
 desktop_only=0
 if [ "${1:-}" = --desktop ]; then desktop_only=1; shift; fi
+
+if [ "$(uname -s)" = Darwin ] && command -v pbcopy >/dev/null; then
+  exec pbcopy "$@"
+fi
 
 if [ "${XDG_SESSION_TYPE:-}" != tty ]; then
   if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then
@@ -12,6 +17,8 @@ if [ "${XDG_SESSION_TYPE:-}" != tty ]; then
 fi
 
 if [ "$desktop_only" = 1 ]; then exec cat >/dev/null; fi
-if [ -n "${TMUX:-}" ]; then exec tmux load-buffer -; fi
-printf '%s\n' 'clip: clipboard unavailable outside tmux or a graphical session' >&2
+# No desktop here (the development VM, SSH): ask the terminal to copy with OSC 52.
+if [ -n "${TMUX:-}" ]; then exec tmux load-buffer -w -; fi
+if { printf '\033]52;c;%s\a' "$(base64 | tr -d '\n')" > /dev/tty; } 2>/dev/null; then exit 0; fi
+printf '%s\n' 'clip: no clipboard and no terminal' >&2
 exit 1

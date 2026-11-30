@@ -1,0 +1,7 @@
+#!/bin/sh
+
+contexts=$(kubectl config get-contexts -o name) || exit $?
+[ -n "$contexts" ] || { printf '%s\n' 'No Kubernetes contexts configured.' >&2; exit 1; }
+context=$(printf '%s\n' "$contexts" | fzf) || exit $?
+[ -n "$context" ] || exit 1
+exec kubectl config use-context "$context"

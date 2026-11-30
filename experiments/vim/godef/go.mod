@@ -1,4 +1,4 @@
-module github.com/danilrwx/dotfiles/dev/godef
+module github.com/danilrwx/dotfiles/experiments/vim/godef
 
 go 1.26.0
 

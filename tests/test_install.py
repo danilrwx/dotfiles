@@ -214,7 +214,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
 ''')
         calls = self.root / "install-calls"
         self.env["INSTALL_CALLS"] = str(calls)
-        self.run_install("--dev", expected=1)
+        self.run_install("--remove-agent", expected=1)
         self.assertFalse(calls.exists())
         self.run_install()
         self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])

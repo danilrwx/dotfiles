@@ -1,0 +1,44 @@
+# Lima backend for vm/vm on macOS (vz) and Linux (QEMU with KVM). The VM is vm/lima.yaml:
+# Debian's cloud image and kernel, ~/vm-exchange at /mnt/exchange, and the host SSH agent.
+# shellcheck shell=sh
+
+limactl=$HOME/.local/opt/lima/bin/limactl
+[ -x "$limactl" ] || { printf '%s\n' 'Run ./install to install Lima.' >&2; exit 1; }
+
+# The VM forwards the agent of the shell that starts it: the host agent's fixed socket,
+# the same path on macOS and Debian, so the VM keeps it when the agent restarts.
+export SSH_AUTH_SOCK="$HOME/.local/state/dotfiles/ssh-agent/agent.sock"
+"$repo/bin/ssh-agent-key" || true
+
+vm_state() {
+  "$limactl" list --format '{{.Status}}' "$name" 2>/dev/null || true
+}
+
+# The agent reaches the VM through the SSH connection that starting it opens.
+vm_start() {
+  vm_state_now=$(vm_state)
+  if [ "$vm_state_now" != Running ]; then
+    vm_agent=0
+    ssh-add -l >/dev/null 2>&1 || vm_agent=$?
+    [ "$vm_agent" != 2 ] || printf '%s\n' 'vm: no SSH agent in this shell; the VM starts without one.' >&2
+  fi
+  case $vm_state_now in
+    Running) ;;
+    '')
+      [ ! -L "$exchange" ] || { printf '%s\n' "$exchange must be a directory, not a symlink." >&2; exit 1; }
+      (umask 077; mkdir -p "$exchange")
+      "$limactl" start --name="$name" --tty=false "$vm_dir/lima.yaml" ;;
+    *) "$limactl" start --tty=false "$name" ;;
+  esac
+}
+
+# vm_run [-t] COMMAND: run COMMAND with bash -l as the user in their home. limactl
+# shell opens a terminal by itself when stdin is one, so -t only documents the intent.
+vm_run() {
+  [ "$1" != -t ] || shift
+  "$limactl" shell --workdir "/home/$user" "$name" bash -lc "$1"
+}
+
+vm_status() { "$limactl" list "$name"; }
+vm_stop() { [ "$(vm_state)" != Running ] || "$limactl" stop "$name"; }
+vm_rm() { [ -z "$(vm_state)" ] || "$limactl" delete --force "$name"; }

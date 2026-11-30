@@ -1,0 +1,77 @@
+# Development VM
+
+All development happens in a Debian 13 VM: the toolchains, Kubernetes tools,
+Claude Code and Codex. The host keeps its default setup. The VM sees only
+two things from the host: the exchange directory and the SSH agent.
+
+```sh
+./vm/vm setup   # create the VM, copy the dotfiles into it, run ./install there
+./vm/vm work    # tmux session "work" in ~/w
+./vm/vm shell   # plain login shell
+./vm/vm stop    # stop it; the disk stays
+./vm/vm rm      # remove the VM and its disk, home included
+```
+
+[Lima](https://lima-vm.io) runs the VM from [`lima.yaml`](lima.yaml): Debian's
+cloud image with Debian's kernel, eight CPUs, 10 GiB of memory and a 100 GiB
+disk. It uses Apple's Virtualization.framework on macOS and QEMU with KVM on
+Linux. `./install` installs Lima from its release archive into
+`~/.local/opt/lima`; on Debian it also installs QEMU and adds you to the `kvm`
+group (log in again once). `vm/vm` is the same on every host; `vm/lima` is its
+backend. OpenBSD has none: from there, use `ssh -A` into a VM on another
+machine. Its forwarded agent and OSC 52 work the same way.
+
+## Inside the VM
+
+The VM is one more Debian machine with its own clone of the dotfiles in
+`~/dotfiles`. The first `setup` copies the host checkout there, with its
+history and uncommitted changes but without the private submodule. After that,
+update it like any other host:
+
+```sh
+cd ~/dotfiles && git pull && ./install --configs
+./install --private   # the private submodule, through the forwarded agent
+```
+
+`./install` in the VM installs the development packages from Debian (Go,
+Clang, libbpf, kubectl, gh, glab and more), gopls, golangci-lint, helm, k9s and
+the other Go tools at pinned versions with `go install`, and Claude Code and
+Codex from npm. Update Debian, its kernel included, with `apt`. For a Go tool,
+raise its version in [`lib/install-vm.sh`](../lib/install-vm.sh) and rerun
+`./install`.
+
+Keep repositories under `~/w`.
+
+## SSH agent
+
+The VM uses the host agent: Git signs commits and talks to GitHub with the key
+on the host, which never enters the VM. The agent asks to confirm every use of
+the key. It stays usable without manual steps:
+
+- The host agent listens on `~/.local/state/dotfiles/ssh-agent/agent.sock`
+  on macOS and Debian alike, so every shell, tmux and the VM find it, also
+  after a restart.
+- On the Mac, every new zsh and every `vm/vm` command run
+  [`bin/ssh-agent-key`](../bin/ssh-agent-key): when the agent has no keys, it
+  loads `~/.ssh/id_ed25519` with confirmation. The first time, `ssh-add` asks
+  for the passphrase and keeps it in the Keychain.
+- In the VM, every login (`lima`, `vm/vm work`, a new tmux pane) points
+  `~/.local/state/dotfiles/ssh-agent/forwarded.sock` at the live forwarded
+  socket, and every shell uses that link.
+
+## Files and clipboard
+
+`~/vm-exchange` on the host is `/mnt/exchange` in the VM.
+
+- **Text into the VM:** paste in the terminal.
+- **Text out of the VM:** yank in Vim, copy in tmux (mouse or `y`) or pipe
+  to `clip`. It reaches the host clipboard through the terminal (OSC 52),
+  which Kitty and foot accept, also through a tmux on the host.
+- **Screenshots and images into the VM:** a screenshot goes to the clipboard
+  as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on Labwc. Every image
+  that lands on the clipboard is also saved to `~/vm-exchange/screenshots`,
+  which the VM sees as `/mnt/exchange/screenshots`: by a launchd agent on the
+  Mac ([`bin/clip-watch`](../bin/clip-watch)) and by `wl-paste --watch` on
+  Debian ([`bin/clip-image-save`](../bin/clip-image-save)). In the VM, `shot` prints the latest one's path
+  (`shot 3` the last three); hand it to the agent, or ask it to look at the
+  latest screenshot there.

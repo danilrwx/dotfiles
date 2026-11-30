@@ -2,7 +2,7 @@
 # OpenVPN through the package's openvpn-client@NAME.service, one profile up at a time; the profiles are
 # private/config/openvpn/NAME.ovpn, which install turns into /etc/openvpn/client/NAME.conf with the login
 # from NAME.auth and the server's DNS for systemd-resolved. The polkit rule
-# (dev/etc/polkit-1/rules.d/50-openvpn-client.rules) lets these units start and stop without sudo.
+# (etc/polkit-1/rules.d/50-openvpn-client.rules) lets these units start and stop without sudo.
 # bin/x-ctl's openvpn calls it.
 #   vpn-openvpn on NAME   bring NAME up, the one up before down, and wait for the tunnel
 #   vpn-openvpn off       bring the one up down

@@ -38,27 +38,21 @@ OpenBSD's base ctags is a different implementation; do not assume it accepts `-R
 
 ## Project navigation
 
-`install` installs Universal Ctags; the base configuration links `config/ctags`
-to `~/.config/ctags`. The small Zig rules index ordinary `fn`, `const` and `var`
-declarations. They do not understand scopes, imports, quoted identifiers or comptime
-resolution; local declarations can also appear in results.
+`./install` in the development VM installs `scip-tags`, `scip-go` and the `scip-tags` Vim package.
+Run `:Tags` (Space Shift-T) to refresh `tags`. For Go modules the command builds a
+SCIP index. Other languages can supply an `index.scip` in the project root.
+Projects without a SCIP index can use Universal Ctags if it is installed.
 
-Run `:Tags` (Space Shift-T) from the project root to generate or refresh `tags`.
-The command covers C/C++ headers and sources, Go and Zig, excluding build directories.
-Ctrl-] jumps to a definition; Ctrl-T returns; Space t selects among matching tags.
-Dependencies outside the indexed directory must be indexed separately. There are
-no editor plugins or background indexing processes.
+Ctrl-] jumps to the indexed definition, Ctrl-T returns, and Space t selects
+among matching names. `:ScipTagsReferences` puts indexed references in quickfix.
+For Go, `gd` also jumps to the indexed definition. When there is no SCIP match
+and `godef` is installed, Vim can query `godef` with the current buffer contents.
 
-For Go, `gd` or Ctrl-] uses one-shot `godef` through Vim's native `tagfunc`;
-Ctrl-T returns through the native tag stack. Unsaved buffer contents are supplied
-to godef. Insert-mode tag completion and explicit tag searches still use `tags`.
-Without godef installed, Ctrl-] falls back to the tags file.
-
-To install godef, build it with `dev/godef/go.mod`, which updates the analysis
+To install godef, build it with `experiments/vim/godef/go.mod`, which updates the analysis
 dependency for Go 1.27 without changing upstream source:
 
 ```sh
-cd ~/dotfiles/dev/godef
+cd ~/dotfiles/experiments/vim/godef
 mkdir -p ~/.local/bin
 GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/godef
 ```
@@ -87,7 +81,7 @@ Command-line completion uses a vertical popup menu. Tab opens it; Up/Down select
 | Space t | Choose a matching tag for the word under the cursor |
 | Space Shift-T | Generate/update the project's tags file |
 | Ctrl-] / Ctrl-T | Jump to tag / return |
-| gd / Ctrl-] in Go | Go to definition with one-shot godef |
+| gd / Ctrl-] in Go | Go to the indexed definition |
 | - | Browse the file's directory using netrw |
 | Shift-H / Shift-L | Previous / next buffer |
 | Alt-Q | Delete buffer |

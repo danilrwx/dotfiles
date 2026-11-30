@@ -1,0 +1,7 @@
+#!/bin/sh
+
+namespaces=$(kubectl get ns -o name) || exit $?
+[ -n "$namespaces" ] || { printf '%s\n' 'No Kubernetes namespaces found.' >&2; exit 1; }
+namespace=$(printf '%s\n' "$namespaces" | cut -d/ -f2 | fzf) || exit $?
+[ -n "$namespace" ] || exit 1
+exec kubectl config set-context --current --namespace "$namespace"

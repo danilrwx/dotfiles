@@ -30,8 +30,15 @@ if exists('+autocomplete')
   set autocomplete
 endif
 set tags=./tags;,tags
-command! Tags execute '!' .. (executable('uctags') ? 'uctags' : 'ctags')
-      \ .. ' -R --languages=C,C++,Go,Zig --exclude=.git --exclude=build --exclude=generated --exclude=zig-out --exclude=.zig-cache .'
+let g:scip_tags_update_command = shellescape(expand('~/dotfiles/bin/scip-tags-update'))
+function! UpdateTags() abort
+  if exists(':ScipTagsUpdate')
+    ScipTagsUpdate
+  else
+    execute '!' .. g:scip_tags_update_command
+  endif
+endfunction
+command! Tags call UpdateTags()
 set undodir=~/.vim/undo//
 call mkdir(expand('~/.vim/undo'), 'p')
 
@@ -142,11 +149,7 @@ function! RestorePosition() abort
   endif
 endfunction
 function! CopyText(text) abort
-  if !empty($WAYLAND_DISPLAY) && executable('wl-copy')
-    call system('wl-copy', a:text)
-  elseif !empty($DISPLAY) && executable('xclip')
-    call system('xclip -selection clipboard', a:text)
-  endif
+  call system(shellescape(expand('~/dotfiles/bin/clip')), a:text)
 endfunction
 function! CopyPosition() abort
   call CopyText(expand('%') .. ':' .. line('.'))
@@ -193,6 +196,12 @@ function! PlaybookMappings() abort
 endfunction
 
 function! GoTags(pattern, flags, info) abort
+  if exists('g:loaded_scip_tags') && !empty(&g:tagfunc) && &g:tagfunc !=# 'GoTags'
+    let indexed = call(function(&g:tagfunc), [a:pattern, a:flags, a:info])
+    if indexed isnot v:null
+      return indexed
+    endif
+  endif
   if a:flags !~# 'c' || !executable('godef') || empty(expand('%:p'))
     return v:null
   endif

@@ -4,7 +4,7 @@
 # output, input and power are a second pick, the current one first: PipeWire's sinks or
 # sources by wpctl, or the machine's power profiles. headset flips the Bluetooth headset between headphones
 # (A2DP, the good sound, no mic) and handsfree (HFP, with the mic). vless drives bin/vpn-vless: on through TUN or as the
-# system proxy, off, the rule or global mode, the profile. openvpn brings a profile of dev/bin/vpn-openvpn up, or the
+# system proxy, off, the rule or global mode, the profile. openvpn brings a profile of bin/vpn-openvpn up, or the
 # one up down.
 # pick PROMPT: a line of stdin by bin/x-menu
 pick() { "$HOME/dotfiles/bin/x-menu" "$1"; }

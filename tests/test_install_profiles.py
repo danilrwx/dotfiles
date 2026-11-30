@@ -14,13 +14,13 @@ class ProfileTest(unittest.TestCase):
         before = fixture.snapshot(self.home)
         for args in (("-h",), ("--help",)):
             output = self.run_install(*args).stdout
-            for option in ("--dev", "--configs", "--remove-agent"):
+            for option in ("--configs", "--private", "--remove-agent"):
                 self.assertIn(f"  ./install {option} ", output)
         self.assertEqual(before, fixture.snapshot(self.home))
 
     def test_invalid_commands_fail_before_changes(self):
         before = fixture.snapshot(self.home)
-        for args in (("--check",), ("host",), ("--configs", "--dev"), ("--configs", "--private")):
+        for args in (("--check",), ("host",), ("--dev",), ("--configs", "--private")):
             result = self.run_install(*args, expected=1)
             self.assertIn("Unknown option or combination", result.stderr)
         self.assertEqual(before, fixture.snapshot(self.home))
@@ -55,9 +55,9 @@ admin() { printf '%s\n' "$*"; }
 put() { printf '%s\n' "$*"; }
 install_iosevka() { :; }
 jq() { :; }
-xdg-mime() { :; }
 debian_base && debian_desktop
 '''
+        fixture.InstallerTest.tool(self, "xdg-mime", "exit 0")
         result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
                                 capture_output=True, text=True, check=True, timeout=10)
         calls = result.stdout.splitlines()

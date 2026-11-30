@@ -1,15 +1,19 @@
 # macOS host integration using the system tools.
 # shellcheck shell=sh
 
+# The agent listens on a fixed path, the same as on Debian: every shell, tmux and the
+# development VM find it without asking launchd.
 macos_agent() {
   mac_label=com.openssh.ssh-agent-fixed
   mac_domain=gui/$(id -u)
   mac_agents=$HOME/Library/LaunchAgents
   mac_plist=$mac_agents/$mac_label.plist
-  mkdir -p "$mac_agents" || return
+  mac_socket=$HOME/.local/state/dotfiles/ssh-agent/agent.sock
+  mkdir -p "$mac_agents" && mkdir -p -m 700 "${mac_socket%/*}" || return
   mac_tmp=$(mktemp "$mac_agents/.ssh-agent.XXXXXXXX") || return
   if ! cp lib/ssh-agent-macos.plist.in "$mac_tmp" ||
-    ! plutil -replace EnvironmentVariables.SSH_ASKPASS -string "$HOME/dotfiles/bin/x-askpass" "$mac_tmp"; then
+    ! plutil -replace EnvironmentVariables.SSH_ASKPASS -string "$HOME/dotfiles/bin/x-askpass" "$mac_tmp" ||
+    ! plutil -replace Sockets.Listeners.SockPathName -string "$mac_socket" "$mac_tmp"; then
     rm -f "$mac_tmp"
     return 1
   fi
@@ -26,18 +30,44 @@ macos_agent() {
     mac_restart=1
   fi
 
-  mac_socket=$(launchctl getenv SSH_AUTH_SOCK_FIXED) || mac_socket=
-  if [ "$mac_restart" = 1 ] || [ -z "$mac_socket" ] || ! ssh_agent_alive "$mac_socket"; then
+  if [ "$mac_restart" = 1 ] || ! ssh_agent_alive "$mac_socket"; then
     launchctl bootout "$mac_domain/$mac_label" 2>/dev/null || true
+    # launchd binds the path itself; a stale socket or link there would stop it.
+    if [ -S "$mac_socket" ] || [ -L "$mac_socket" ]; then rm -f "$mac_socket" || return; fi
     launchctl bootstrap "$mac_domain" "$mac_plist" || return
-    log 'The SSH agent restarted. Open a new terminal or source ~/.zshrc for the new socket.'
-    mac_socket=$(launchctl getenv SSH_AUTH_SOCK_FIXED) || return
+    log 'The SSH agent restarted. Load the key again: open a new terminal.'
+    for mac_wait in 1 2 3 4 5; do
+      ! ssh_agent_alive "$mac_socket" || break
+      sleep 1
+    done
   fi
-  if [ -z "$mac_socket" ] || ! ssh_agent_alive "$mac_socket"; then
+  if ! ssh_agent_alive "$mac_socket"; then
     log 'The macOS SSH agent is unavailable.'
     return 1
   fi
 }
+
+# Images copied on the Mac, Cmd+Shift+4 screenshots included, also go to
+# ~/vm-exchange/screenshots for the development VM: launchd keeps bin/clip-watch running.
+macos_clip_watch() (
+  watch_label=com.dotfiles.clip-watch
+  watch_agents=$HOME/Library/LaunchAgents
+  watch_plist=$watch_agents/$watch_label.plist
+  mkdir -p "$watch_agents" || return
+  watch_tmp=$(mktemp "$watch_agents/.clip-watch.XXXXXXXX") || return
+  trap 'rm -f "$watch_tmp"' 0
+  cp lib/clip-watch-macos.plist.in "$watch_tmp" &&
+    plutil -replace ProgramArguments.3 -string "$HOME/dotfiles/bin/clip-watch" "$watch_tmp" &&
+    plutil -lint "$watch_tmp" >/dev/null || return
+  if [ ! -L "$watch_plist" ] && cmp -s "$watch_tmp" "$watch_plist" &&
+    launchctl print "gui/$(id -u)/$watch_label" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ -e "$watch_plist" ] || [ -L "$watch_plist" ]; then backup "$watch_plist" || return; fi
+  mv "$watch_tmp" "$watch_plist" || return
+  launchctl bootout "gui/$(id -u)/$watch_label" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$watch_plist"
+)
 
 macos_remove_agent() {
   mac_label=com.openssh.ssh-agent-fixed
@@ -47,6 +77,7 @@ macos_remove_agent() {
 }
 
 macos_defaults() {
+  # Screenshots go to the clipboard; macos_clip_watch saves them for the development VM.
   defaults write com.apple.screencapture target-screenshot -string clipboard &&
   defaults write com.apple.screencapture show-thumbnail -bool false &&
   defaults write com.apple.screencapture disable-shadow -bool true &&
@@ -117,5 +148,6 @@ macos_host() {
   ssh_confirm_config &&
     macos_agent &&
     macos_defaults &&
+    macos_clip_watch &&
     install_iosevka "$HOME/Library/Fonts"
 }

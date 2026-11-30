@@ -13,8 +13,10 @@
   <dict>
     <key>Listeners</key>
     <dict>
-      <key>SecureSocketWithKey</key>
-      <string>SSH_AUTH_SOCK_FIXED</string>
+      <key>SockPathName</key>
+      <string>$HOME/.local/state/dotfiles/ssh-agent/agent.sock</string>
+      <key>SockPathMode</key>
+      <integer>384</integer>
     </dict>
   </dict>
   <key>RunAtLoad</key>

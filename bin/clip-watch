@@ -1,0 +1,32 @@
+#!/usr/bin/osascript -l JavaScript
+// clip-watch: save every image put on the Mac clipboard (Cmd+Shift+4 screenshots included) to
+// ~/vm-exchange/screenshots, where the development VM finds it (bin/shot there). launchd keeps it
+// running. macOS has no clipboard notification, so it checks the clipboard's change count each second.
+// On Debian, bin/clip-image-save does the same through wl-paste --watch.
+ObjC.import('AppKit');
+
+function run() {
+  const dir = `${$.NSHomeDirectory().js}/vm-exchange/screenshots`;
+  const files = $.NSFileManager.defaultManager;
+  const clipboard = $.NSPasteboard.generalPasteboard;
+  const stamp = $.NSDateFormatter.alloc.init;
+  stamp.dateFormat = 'yyyyMMdd-HHmmss';
+  let seen = clipboard.changeCount;
+  for (;;) {
+    delay(1);
+    const count = clipboard.changeCount;
+    if (count === seen) continue;
+    seen = count;
+
+    let png = clipboard.dataForType('public.png');
+    if (png.isNil()) {
+      const tiff = clipboard.dataForType('public.tiff');
+      if (tiff.isNil()) continue;
+      const image = $.NSBitmapImageRep.imageRepWithData(tiff);
+      if (image.isNil()) continue;
+      png = image.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
+    }
+    files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(dir, true, $(), null);
+    png.writeToFileAtomically(`${dir}/clip-${stamp.stringFromDate($.NSDate.date).js}.png`, true);
+  }
+}
