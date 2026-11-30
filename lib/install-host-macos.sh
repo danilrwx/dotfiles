@@ -87,6 +87,7 @@ macos_defaults() {
   defaults write NSGlobalDomain NSWindowResizeTime -float 0.001 &&
   defaults write com.apple.dock launchanim -bool false &&
   defaults write com.apple.dock expose-animation-duration -float 0.1 &&
+  defaults write com.apple.dock autohide -bool true &&
   defaults write com.apple.dock autohide-delay -float 0 &&
   defaults write com.apple.dock autohide-time-modifier -float 0 &&
   defaults write com.apple.dock show-recents -bool false &&
@@ -138,10 +139,11 @@ macos_defaults() {
   mac_diagnostics='/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist'
   sudo /usr/bin/defaults write "$mac_diagnostics" AutoSubmit -bool false &&
   sudo /usr/bin/defaults write "$mac_diagnostics" ThirdPartyDataSubmit -bool false &&
-  sudo /usr/bin/mdutil -a -i off || return
+  sudo /usr/bin/mdutil -a -i on || return
 
   killall Dock Finder SystemUIServer screencaptureui 2>/dev/null || true
   log 'Sign out and back in to apply the remaining macOS defaults.'
+  log 'By hand, in System Settings (see README): Spotlight results and privacy, Caps Lock as Control.'
 }
 
 macos_host() {

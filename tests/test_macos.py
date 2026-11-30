@@ -114,6 +114,7 @@ esac
         self.assertNotIn("NSConvolutionOverride1", trace)
         self.assertIn("defaults -currentHost write com.apple.coreservices.useractivityd ", trace)
         self.assertIn("defaults write com.apple.dock show-recents -bool false", trace)
+        self.assertIn("defaults write com.apple.dock autohide -bool true", trace)
         self.assertNotIn("AppleInterfaceStyle", trace)
         self.assertIn("defaults write com.apple.screencapture target-screenshot -string clipboard", trace)
         self.assertIn("defaults write com.apple.finder ShowPathbar -bool true", trace)
@@ -121,7 +122,7 @@ esac
         privileged = [line for line in trace.splitlines() if line.startswith("sudo ")]
         self.assertEqual(len(privileged), 3)
         self.assertTrue(all(line.startswith("sudo /usr/bin/defaults write /Library/") for line in privileged[:2]))
-        self.assertEqual(privileged[2], "sudo /usr/bin/mdutil -a -i off")
+        self.assertEqual(privileged[2], "sudo /usr/bin/mdutil -a -i on")
         for version in ("26.4", "27.0"):
             calls.write_text("")
             self.shell(command, MAC_CALLS=str(calls), MAC_VERSION=version)

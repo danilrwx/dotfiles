@@ -9,6 +9,7 @@ base_configs() {
     link "$f" "$HOME/$f" || return
   done
   git_allowed_signers || return
+  ssh_known_github || return
   if [ "$platform" = macos ]; then
     link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs
     return
@@ -46,6 +47,20 @@ git_allowed_signers() (
   printf '%s\n' "$signer" > "$signers_tmp" || return
   ln "$signers_tmp" "$signers" || [ -f "$signers" ]
 )
+
+# GitHub's host keys (https://api.github.com/meta), so the first clone or push asks nothing.
+ssh_known_github() {
+  known_hosts=$HOME/.ssh/known_hosts
+  [ -d "$HOME/.ssh" ] || return 0
+  while read -r known_key; do
+    if ssh-keygen -F github.com -f "$known_hosts" 2>/dev/null | grep -qF " $known_key"; then continue; fi
+    printf 'github.com %s\n' "$known_key" >> "$known_hosts" || return
+  done <<'KEYS'
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
+KEYS
+}
 
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
