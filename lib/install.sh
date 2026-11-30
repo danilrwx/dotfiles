@@ -12,7 +12,8 @@ fetch() {
   case "$fetch_want" in sha1:*) fetch_alg=sha1sum; fetch_want=${fetch_want#sha1:} ;; esac
   fetch_want=$(printf '%s' "$fetch_want" | tr -d '[:space:]')
   [ -n "$fetch_want" ] || { log "$fetch_url: no checksum to verify it against, not downloaded"; return 1; }
-  curl -fsSL -o "$fetch_file" "$fetch_url" || { rm -f "$fetch_file"; return 1; }
+  curl -fsSL -o "$fetch_file" --retry 3 --retry-delay 2 "$fetch_url" ||
+    { log "$fetch_url: download failed"; rm -f "$fetch_file"; return 1; }
   if command -v "$fetch_alg" >/dev/null; then
     fetch_sum=$("$fetch_alg" "$fetch_file" | awk '{print $1}')
   else

@@ -66,6 +66,13 @@ Open a new terminal after the installer restarts the agent, then
 load existing keys with `ssh-add -c`. Use `./install --remove-agent`
 to stop and archive the managed LaunchAgent.
 
+Two settings are left to do by hand in System Settings:
+
+- **Spotlight**: keep only Applications in the search results, and add the
+  home folder under Search Privacy.
+- **Keyboard → Keyboard Shortcuts → Modifier Keys**: Caps Lock as Control,
+  set separately for each keyboard.
+
 ## Labwc
 
 Debian uses greetd with tuigreet and the package's Labwc session. Reboot after

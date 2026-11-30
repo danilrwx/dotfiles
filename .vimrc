@@ -5,6 +5,11 @@ filetype plugin indent on
 syntax enable
 set background=dark
 set notermguicolors
+" Kitty reports xterm-256color, whose terminfo has no undercurl.
+if &term =~# '^\(xterm\|tmux\|foot\)'
+  let &t_Cs = "\e[4:3m"
+  let &t_Ce = "\e[4:0m"
+endif
 set autoindent
 set smartindent
 set expandtab
