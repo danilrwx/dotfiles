@@ -5,12 +5,26 @@ Hosts stay close to their defaults: macOS with its built-in desktop, Debian 13
 OpenBSD. All development, agents included, happens in a
 [Debian development VM](vm/README.md).
 
-```sh
-git clone https://github.com/danilrwx/dotfiles ~/dotfiles
-cd ~/dotfiles
-./install
-./vm/vm setup
-```
+From a fresh machine:
+
+1. On macOS, install the Command Line Tools for Git: `xcode-select --install`.
+2. Put the SSH key in place: `~/.ssh/id_ed25519` (mode 600) and
+   `~/.ssh/id_ed25519.pub`.
+3. Install the dotfiles:
+
+   ```sh
+   git clone https://github.com/danilrwx/dotfiles ~/dotfiles
+   cd ~/dotfiles
+   ./install
+   git remote set-url origin git@github.com:danilrwx/dotfiles.git
+   ```
+
+4. Open a new terminal (Kitty on macOS). It loads the key into the agent and
+   asks for its passphrase once; macOS keeps it in the Keychain.
+5. `./install --private` for the private submodule.
+6. `./vm/vm setup`, then `./vm/vm work`. In the VM, sign in to the agents and
+   CLIs (`claude`, `codex login`, `gh auth login`, `glab auth login`) and clone
+   repositories into `~/w`.
 
 `./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
 the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
@@ -23,8 +37,9 @@ its config and reloads the running session. `./install --private` initializes
 the private submodule with a loaded SSH key or a key file. See
 `./install --help` for options.
 
-Git signs commits and tags with `~/.ssh/id_ed25519.pub`. Load the matching key
-with `ssh-add -c ~/.ssh/id_ed25519`. With that public key in place,
+Git signs commits and tags with `~/.ssh/id_ed25519.pub`. New shells load the
+matching key into the agent with confirmation on every use
+([`bin/ssh-agent-key`](bin/ssh-agent-key)). With that public key in place,
 `./install --configs` initializes `~/.ssh/allowed_signers` for local verification.
 If you already maintain that file, add new signing keys there as needed.
 
