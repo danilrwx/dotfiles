@@ -8,12 +8,7 @@ HISTCONTROL=ignoredups:erasedups
 shopt -s histappend checkwinsize
 # Share history between terminals without replacing another shell's new entries.
 PROMPT_COMMAND='history -a; history -n'
-if [ -r /etc/alpine-release ]; then
-  PS1='[\[\e[1;35m\]dev\[\e[0m\]] '
-else
-  PS1='[\[\e[1;36m\]host\[\e[0m\]] '
-fi
-PS1+='[\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
+PS1='[\[\e[1;36m\]host\[\e[0m\]] [\[\e[1;33m\]\t\[\e[0m\]] \[\e[1;32m\]\w\[\e[0m\] \[\e[1;34m\]>\[\e[0m\] '
 
 [ -r /usr/share/bash-completion/bash_completion ] && . /usr/share/bash-completion/bash_completion
 for f in "$HOME/.local/share/completions/"*.bash; do
@@ -24,9 +19,9 @@ unset f
 
 _dotfiles_install() {
   COMPREPLY=()
-  local flags
-  flags=$(sed -nE 's/^#   (--[a-z-]+) +.*/\1/p' "$HOME/dotfiles/install")
-  mapfile -t COMPREPLY < <(compgen -W "$flags" -- "${COMP_WORDS[COMP_CWORD]}")
+  if [ "$COMP_CWORD" = 1 ]; then
+    mapfile -t COMPREPLY < <(compgen -W 'host dev configs --help' -- "${COMP_WORDS[1]}")
+  fi
 }
 complete -F _dotfiles_install ./install
 

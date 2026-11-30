@@ -205,44 +205,23 @@ exec sh -c '[ "$SSH_ASKPASS_REQUIRE" = prefer ] &&
         self.tool("labwc", '[ "$*" = "--reconfigure" ] && echo "reloaded Labwc"')
         self.assertIn("reloaded Labwc", self.run_install("configs").stdout)
 
-    def test_openbsd_host_installs_base_desktop_and_host_roles(self):
+    def test_openbsd_host_installs_only_console_packages(self):
         self.openbsd()
-        self.tool("arch", "echo arm")
-        self.tool("id", '''
-case $1 in
-  -u) echo 1000 ;;
-  -un) echo test-user ;;
-  -Gn) echo _seatd ;;
-esac
-''')
+        self.tool("id", "echo 1000")
         self.tool("doas", r'''
 printf '%s\n' "$*" >> "$INSTALL_CALLS"
-case "$1" in
-    pkg_add|rcctl|mkdir|install|mv) ;;
-    test) exit 1 ;;
-    mktemp) printf '%s\n' "$2.tmp" ;;
-    *) exit 97 ;;
-esac
+[ "$1" = pkg_add ]
 ''')
         calls = self.root / "install-calls"
         self.env["INSTALL_CALLS"] = str(calls)
         self.run_install("dev", expected=1)
         self.assertFalse(calls.exists())
         self.run_install("host")
-        commands = calls.read_text().splitlines()
-        base, desktop, host = [line for line in commands if line.startswith("pkg_add ")]
-        self.assertTrue(base.startswith("pkg_add "))
-        self.assertIn("vim--", base.split())
-        self.assertNotIn("python%3", base.split())
-        self.assertNotIn("fd", base.split())
-        self.assertTrue(set(base.split()).isdisjoint({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}))
+        self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
-        self.assertTrue({"cage", "firefox", "foot", "greetd", "labwc", "seatd"}.issubset(desktop.split()))
-        self.assertNotIn("python%3", desktop.split())
-        self.assertEqual(host, "pkg_add zenity")
-        self.assertIn("rcctl order seatd greetd", commands)
-        self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
-        self.assertIn("Include ~/.ssh/dotfiles-confirm.conf", (self.home / ".ssh/config").read_text())
+        self.assertTrue((self.home / ".tmux.conf").is_symlink())
+        self.assertFalse((self.home / ".config/labwc").exists())
+        self.assertFalse((self.home / ".ssh").exists())
 
     def test_conflicts_and_old_bak_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")

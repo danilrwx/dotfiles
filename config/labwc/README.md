@@ -1,7 +1,6 @@
 # Labwc
 
-Greetd launches Labwc on Debian and OpenBSD. Debian uses tuigreet and OpenBSD
-uses ReGreet.
+On Debian, greetd launches Labwc through tuigreet.
 
 - Set per-machine output options in `~/.config/dotfiles/outputs.sh`.
 - Terminal: Foot, Iosevka at 16 pixels on 1× displays and 32 pixels on 2× displays, shared ANSI colors.

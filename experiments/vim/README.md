@@ -54,12 +54,13 @@ Ctrl-T returns through the native tag stack. Unsaved buffer contents are supplie
 to godef. Insert-mode tag completion and explicit tag searches still use `tags`.
 Without godef installed, Ctrl-] falls back to the tags file.
 
-`install` builds godef using `dev/godef/go.mod`, which updates the analysis
-dependency for Go 1.27 without changing upstream source. To build it separately:
+To install godef, build it with `dev/godef/go.mod`, which updates the analysis
+dependency for Go 1.27 without changing upstream source:
 
 ```sh
 cd ~/dotfiles/dev/godef
-GOWORK=off go build -mod=readonly -o ~/go/bin/godef github.com/rogpeppe/godef
+mkdir -p ~/.local/bin
+GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/godef
 ```
 
 ## Themes

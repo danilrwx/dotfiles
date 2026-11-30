@@ -1,5 +1,3 @@
-import os
-import socket
 import subprocess
 import unittest
 
@@ -31,28 +29,3 @@ ssh_confirm_config
         backups = list((self.home / ".local/state/dotfiles/backups").glob("*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / str(config).lstrip("/")).read_text(), previous)
-
-    def test_podman_uses_only_the_agent_directory_and_named_home_volume(self):
-        # UNIX socket paths have a narrow OS limit, so use a short link name
-        # to create the socket in the test home.
-        sock_dir = self.home / ".local/state/dotfiles/ssh-agent"
-        sock_dir.mkdir(parents=True)
-        short_dir = self.root / "agent"
-        short_dir.symlink_to(sock_dir, target_is_directory=True)
-        with socket.socket(socket.AF_UNIX) as agent:
-            agent.bind(str(short_dir / "agent.sock"))
-            calls = self.root / "podman-calls"
-            self.tool("podman", 'printf "%s\\n" "$@" >> "$PODMAN_CALLS"')
-            self.tool("systemctl", '[ "$*" = "--user start ssh-agent.socket" ]')
-            env = dict(self.env, PODMAN_CALLS=str(calls), SSH_AUTH_SOCK="/wrong/ssh-agent")
-            for action in ("build", "create", "enter", "rm"):
-                subprocess.run([REPO / "dev/podman", action], env=env, text=True,
-                               capture_output=True, check=True)
-            args = calls.read_text().splitlines()
-            self.assertIn("--userns=keep-id", args)
-            self.assertIn(f"UID={os.getuid()}", args)
-            self.assertIn(f"{sock_dir}:/run/dotfiles-host-agent:ro", args)
-            self.assertIn("SSH_AUTH_SOCK=/run/dotfiles-host-agent/agent.sock", args)
-            self.assertEqual(len([item for item in args if item.startswith("dev-home:/home/")]), 1)
-            self.assertNotIn("/wrong/ssh-agent", args)
-            self.assertEqual(args[-4:], ["rm", "--ignore", "--force", "dev"])

@@ -1,5 +1,9 @@
 # sh login profile: shared by greetd and .bash_profile (terminals, tmux, SSH).
 # Non-login terminals inherit PATH and the rest from their graphical session.
+if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+  _brew_env=$(/home/linuxbrew/.linuxbrew/bin/brew shellenv sh) && eval "$_brew_env"
+  unset _brew_env
+fi
 # Keep the first occurrence, including when the inherited PATH already has duplicates.
 PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/bin:$HOME/go/bin:$PATH" |
   awk -v RS=: 'length($0) && !seen[$0]++ {printf "%s%s", separator, $0; separator=":"}')

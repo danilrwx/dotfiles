@@ -1,7 +1,7 @@
 # dotfiles
 
-A thin host on macOS, Debian or OpenBSD. Debian 13 (Trixie) and OpenBSD use a
-small Labwc desktop. Development runs in a shared Alpine guest.
+Debian 13 (Trixie) with Labwc, macOS with its built-in desktop, and a console
+setup for OpenBSD.
 
 ```sh
 git clone https://github.com/danilrwx/dotfiles ~/dotfiles
@@ -9,25 +9,32 @@ cd ~/dotfiles
 ./install host
 ```
 
-`host` detects your OS and sets up the SSH agent. Debian and OpenBSD also get
-Labwc. Debian installs rootless Podman for the Alpine guest. Individual system
-operations use `sudo` or `doas`.
+`host` detects your OS. It sets up Labwc and the SSH agent on Debian, and the
+SSH agent and Terminal profile on macOS. On OpenBSD it installs Bash, Git,
+Vim and fzf and links the user configs. OpenBSD already includes tmux and SSH.
 
 After pulling updates, run `./install configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
 its config and reloads the running session. Run `./install` to see the commands.
 
-The Ubuntu laptop and Alpine desktop profiles are available at
-[`ffe0aa1`](https://github.com/danilrwx/dotfiles/tree/ffe0aa1). Already configured
-machines can stay on that revision.
+## Development
 
-See the [Alpine guest setup](dev/README.md) for building and entering the
-development environment.
-The guest has a separate home. SSH keys stay on the host, with confirmations
-handled by its SSH agent.
+```sh
+./install dev
+```
 
-On macOS, install Apple's `container` separately. `./install host` applies the macOS
-preferences and writes
+On macOS and Debian this installs Homebrew if needed and applies the same
+[`Brewfile`](Brewfile). Run it as your user. On Debian, `apt` handles the
+desktop and system services. Homebrew is only needed for native development.
+Open a new login shell to pick up its tools. To upgrade an existing set of
+tools, run `brew bundle install --file=Brewfile` from this checkout.
+
+Use `./install dev --private` to also initialize the private submodule with a
+loaded SSH key or a key file.
+
+## macOS
+
+On macOS, `./install host` applies the preferences and writes
 `~/Library/Application Support/dotfiles/Pastel.terminal`. Import that file
 from Terminal → Settings → Profiles. The profile uses Iosevka and the Foot
 palette. Open a new terminal after the installer restarts the agent, then
@@ -36,9 +43,9 @@ to stop and archive the managed LaunchAgent.
 
 ## Labwc
 
-Debian uses greetd with tuigreet and the package's Labwc session. OpenBSD uses
-ReGreet on ttyC4. Reboot after the first desktop installation. Debian keeps
-Firefox policies and uses Firefox ESR from the Debian archive.
+Debian uses greetd with tuigreet and the package's Labwc session. Reboot after
+the first desktop installation. The installer applies Firefox policies to
+Firefox ESR from the Debian archive.
 
 - **Super+Return** opens Foot. **Super+D** opens the launcher.
 - **Super+1…5** switches workspaces. Add **Shift** to move a window.
@@ -52,8 +59,7 @@ Firefox policies and uses Firefox ESR from the Debian archive.
 
 The shared terminal palette is [`config/foot/pastel.ini`](config/foot/pastel.ini).
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
-Color Emoji as a fallback. On Debian, new Foot windows pick up the selected
-theme. On OpenBSD, the theme also updates in open windows.
+Color Emoji as a fallback. New Foot windows pick up the selected theme.
 The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins.
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 

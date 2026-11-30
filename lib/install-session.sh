@@ -93,7 +93,8 @@ reload_configs() {
     systemctl --user daemon-reload || return
   fi
 
-  if { [ -n "${TMUX:-}${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ -t 0 ]; } &&
+  if [ -r "$HOME/.tmux.conf" ] &&
+    { [ -n "${TMUX:-}${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || [ -t 0 ]; } &&
     command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
     tmux source-file "$HOME/.tmux.conf" || return
   fi

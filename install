@@ -5,11 +5,11 @@ usage() {
 Usage: ./install <command>
 
   host      Set up macOS, Debian 13, or OpenBSD as a thin host.
-  dev       Install development tools on Alpine.
+  dev       Install development tools on macOS or Debian 13.
   configs   Refresh user configuration without sudo or doas.
 
 Options:
-  ./install dev --private         Initialize the private submodule.
+  ./install dev --private         Also initialize the private submodule.
   ./install host --remove-agent   Remove the managed SSH agent on macOS.
 USAGE
 }
@@ -34,21 +34,24 @@ case $(uname -s) in
 esac
 
 case $command:$platform in
-  host:debian)
+  host:debian|dev:debian)
     if [ "${VERSION_CODENAME:-}" != trixie ]; then
-      log 'Host installation on Debian requires Trixie (13).'
+      log 'System installation on Debian requires Trixie (13).'
       exit 1
-    fi ;;
-  host:macos|host:openbsd|dev:alpine|configs:*) ;;
+    fi
+    case $(dpkg --print-architecture) in
+      amd64|arm64) ;;
+      *) log 'Supported Debian architectures: amd64 and arm64.'; exit 1 ;;
+    esac ;;
+  host:macos|host:openbsd|dev:macos|configs:*) ;;
   host:*) log 'Host installation requires macOS, Debian 13, or OpenBSD.'; exit 1 ;;
-  dev:*) log 'The development environment requires Alpine.'; exit 1 ;;
+  dev:*) log 'The development environment requires macOS or Debian 13.'; exit 1 ;;
 esac
 
 if [ "${2:-}" = --remove-agent ] && [ "$platform" != macos ]; then
   log 'Removing the managed LaunchAgent requires macOS.'
   exit 1
 fi
-
 migrate_backups || exit 1
 
 if [ "${2:-}" = --remove-agent ]; then
@@ -70,10 +73,10 @@ else
       esac
       reload_configs "$desktop" || exit 1 ;;
     dev)
-      . ./lib/install-base.sh
-      . ./lib/install-dev-alpine.sh
-      alpine_dev_packages && base_configs && alpine_dev || exit 1
-      if [ "${2:-}" = --private ]; then alpine_private || exit 1; fi ;;
+      . ./lib/install-dev-brew.sh
+      brew_dev "$platform" && base_configs &&
+        link dev/config/k9s "$HOME/.config/k9s" || exit 1
+      if [ "${2:-}" = --private ]; then dev_private || exit 1; fi ;;
     host)
       . ./lib/install-host-ssh.sh
       . ./lib/install-fonts.sh
@@ -81,15 +84,15 @@ else
         macos)
           . ./lib/install-host-macos.sh
           base_configs && macos_host || exit 1 ;;
-        debian|openbsd)
+        debian)
           . ./lib/install-base.sh
+          . ./lib/install-desktop-debian.sh
+          . ./lib/install-host-debian.sh
           . ./lib/install-session.sh
-          # shellcheck source=/dev/null
-          . "./lib/install-desktop-$platform.sh"
-          # shellcheck source=/dev/null
-          . "./lib/install-host-$platform.sh"
-          "${platform}_base" && base_configs && "${platform}_desktop" &&
-            desktop_configs && "${platform}_host" || exit 1 ;;
+          debian_base && base_configs && debian_desktop && desktop_configs && debian_host || exit 1 ;;
+        openbsd)
+          . ./lib/install-base.sh
+          openbsd_base && base_configs || exit 1 ;;
       esac ;;
   esac
 fi

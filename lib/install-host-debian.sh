@@ -1,9 +1,8 @@
-# Rootless Podman and the OpenSSH agent on Debian.
+# OpenSSH agent on Debian.
 # shellcheck shell=sh
 
 debian_host() {
-  admin apt-get install -y --no-install-recommends podman uidmap passt fuse-overlayfs \
-    dbus-user-session ssh-askpass-gnome || return
+  admin apt-get install -y --no-install-recommends dbus-user-session ssh-askpass-gnome || return
   ssh_confirm_config || return
 
   link config/systemd/ssh-agent-askpass.conf "$HOME/.config/systemd/user/ssh-agent.service.d/askpass.conf" || return
