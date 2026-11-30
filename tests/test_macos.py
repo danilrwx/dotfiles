@@ -136,8 +136,9 @@ macos_host
         self.assertEqual((kitty / "kitty.conf").readlink(), self.home / "dotfiles/config/kitty/kitty.conf")
         light = kitty / "light-theme.auto.conf"
         self.assertIn("background #000000", dark.read_text())
-        self.assertIn("background #f2e8d2", light.read_text())
-        self.assertIn("cursor #33322e\ncursor_text_color #f2e8d2", light.read_text())
+        self.assertIn("background #f7f7f7", light.read_text())
+        self.assertIn("cursor #33322e\ncursor_text_color #f7f7f7", light.read_text())
+        self.assertIn("selection_background #d6d6d6", light.read_text())
         for theme in (dark, light):
             self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
