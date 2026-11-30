@@ -61,14 +61,23 @@ endfunction
 command! ThemeDark call s:Theme('dark')
 command! ThemeLight call s:Theme('light')
 function! s:SyncTheme() abort
-  let path = expand('~/.config/dotfiles/theme/name')
-  let mode = filereadable(path) ? get(readfile(path), 0, 'dark') : 'dark'
+  if has('macunix')
+    let appearance = system('/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null')
+    let mode = trim(appearance) ==# 'Dark' ? 'dark' : 'light'
+  else
+    let path = expand('~/.config/dotfiles/theme/name')
+    let mode = filereadable(path) ? get(readfile(path), 0, 'dark') : 'dark'
+  endif
   if mode !=# get(s:, 'global_theme', '')
     let s:global_theme = mode
     call s:Theme(mode)
   endif
 endfunction
-nnoremap <silent> <leader>ut <Cmd>call system(expand('~/dotfiles/bin/x-theme') .. ' toggle')<Bar>call <SID>SyncTheme()<CR>
+if has('macunix')
+  nnoremap <silent> <leader>ut <Cmd>call <SID>Theme(&background ==# 'light' ? 'dark' : 'light')<CR>
+else
+  nnoremap <silent> <leader>ut <Cmd>call system(expand('~/dotfiles/bin/x-theme') .. ' toggle')<Bar>call <SID>SyncTheme()<CR>
+endif
 
 function! NativeFind(text, completing) abort
   if !a:completing && filereadable(a:text)
@@ -287,4 +296,6 @@ call s:SyncTheme()
 if exists('s:theme_timer')
   call timer_stop(s:theme_timer)
 endif
-let s:theme_timer = timer_start(1000, {id -> s:SyncTheme()}, {'repeat': -1})
+if !has('macunix')
+  let s:theme_timer = timer_start(1000, {id -> s:SyncTheme()}, {'repeat': -1})
+endif
