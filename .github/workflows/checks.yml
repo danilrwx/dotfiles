@@ -15,7 +15,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates git python3 shellcheck bash jq openssh-client procps file unzip vim
+            ca-certificates git python3 shellcheck bash jq openssh-client procps file unzip vim libxml2
       - uses: actions/checkout@v4
       - name: Tests
         # As a regular user: the installer behaves differently for root.
