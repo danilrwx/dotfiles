@@ -69,6 +69,7 @@ esac
 id() { echo 1000; }
 admin() { printf 'admin %s\n' "$*"; }
 base_configs() { echo configs; }
+debian_doas() { echo "doas.conf $*"; }
 install_scip_tags() { echo scip; }
 go() {
   case $1 in
@@ -86,7 +87,8 @@ vm_guest
         packages = calls[2].split()
         self.assertTrue({"golang-go", "kubectl", "gh", "glab", "bpftool", "kitty-terminfo"}.issubset(packages))
         self.assertNotIn("yq", packages)
-        self.assertEqual(calls[3], "configs")
+        self.assertIn("opendoas", packages)
+        self.assertEqual(calls[3:5], ["doas.conf nopass", "configs"])
         installs = [line.split()[-1] for line in calls if line.startswith("go install")]
         self.assertIn("helm.sh/helm/v3/cmd/helm@v3.22.1", installs)
         self.assertTrue(all("@v" in tool for tool in installs))

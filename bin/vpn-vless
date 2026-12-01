@@ -53,9 +53,9 @@ build)
 	# the config holds the servers' keys and the API's secret: this user's alone
 	umask 077
 	[ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
-	# yq is go install's (dev_tools), off the PATH systemd gives the service; the two files merge, then the
+	# yq is install's (lib/install-vpn.sh), off the PATH systemd gives the service; the two files merge, then the
 	# secret goes in
-	SECRET=$(cat "$dir/secret") "$HOME/go/bin/yq" eval-all 'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
+	SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all 'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
 		"$HOME/dotfiles/config/mihomo/base.yaml" "$HOME/dotfiles/private/config/mihomo/desktop.yaml" \
 		> "$dir/config.yaml.new" && mv "$dir/config.yaml.new" "$dir/config.yaml" ;;
 on)
@@ -66,7 +66,7 @@ on)
 		if [ "$(call GET /configs | jq -r .tun.enable)" != true ]; then
 			systemctl --user stop mihomo.service; system_proxy off   # back to off, not a half-on proxy
 			echo "vpn-vless: TUN did not come up, so off. mihomo lacks cap_net_admin? Run:" >&2
-			echo "sudo setcap cap_net_admin,cap_net_bind_service+ep ~/.local/bin/mihomo" >&2
+			echo "doas /usr/sbin/setcap cap_net_admin,cap_net_bind_service+ep ~/.local/bin/mihomo" >&2
 			exit 1
 		fi
 		system_proxy off; reroute ;;

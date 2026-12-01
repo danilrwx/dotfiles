@@ -92,7 +92,7 @@ vless() {
 }
 # openvpn: the profiles, the one up first, and off while one is
 openvpn() {
-	ovpn=$HOME/.local/bin/vpn-openvpn
+	ovpn=$HOME/dotfiles/bin/vpn-openvpn
 	cur=$("$ovpn" status)
 	pick=$({ "$ovpn" list; [ "$cur" != off ] && echo off; } | pick "openvpn $cur") || exit 0
 	if [ "$pick" = off ]; then set -- off; else set -- on "$pick"; fi
@@ -108,7 +108,7 @@ choice=$({
 	command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
 	if command -v mpv >/dev/null && command -v systemd-run >/dev/null; then printf 'music\n'; fi
 	[ ! -x "$HOME/.local/bin/mihomo" ] || printf 'vless\n'
-	[ ! -x "$HOME/.local/bin/vpn-openvpn" ] || printf 'openvpn\n'
+	[ -z "$("$HOME/dotfiles/bin/vpn-openvpn" list 2>/dev/null)" ] || printf 'openvpn\n'
 	command -v udisksctl >/dev/null && printf 'drives\n'
 	"$power" available && printf 'power\n'
 	printf 'theme\n'; } | pick ctl) || exit 0

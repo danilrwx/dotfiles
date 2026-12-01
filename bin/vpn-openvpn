@@ -1,7 +1,8 @@
 #!/bin/sh
 # OpenVPN through the package's openvpn-client@NAME.service, one profile up at a time; the profiles are
 # private/config/openvpn/NAME.ovpn, which install turns into /etc/openvpn/client/NAME.conf with the login
-# from NAME.auth and the server's DNS for systemd-resolved.
+# from NAME.auth and the server's DNS for systemd-resolved. The units start and stop through doas, by the
+# rules install writes to /etc/doas.conf for each profile, without a password.
 # bin/x-ctl's openvpn calls it.
 #   vpn-openvpn on NAME   bring NAME up, the one up before down, and wait for the tunnel
 #   vpn-openvpn off       bring the one up down
@@ -36,8 +37,8 @@ on)
 		exit 1
 	fi
 	cur=$(up)
-	[ -n "$cur" ] && [ "$cur" != "$name" ] && systemctl stop "openvpn-client@$cur.service"
-	systemctl start "openvpn-client@$name.service" || exit 1
+	[ -n "$cur" ] && [ "$cur" != "$name" ] && doas /usr/bin/systemctl stop "openvpn-client@$cur.service"
+	doas /usr/bin/systemctl start "openvpn-client@$name.service" || exit 1
 	for _ in $(seq 1 60); do
 		ready "$name" && exit 0
 		systemctl is-active -q "openvpn-client@$name.service" || break
@@ -45,11 +46,11 @@ on)
 	done
 	echo "vpn-openvpn: $name did not connect: $(systemctl show -p StatusText --value "openvpn-client@$name.service")" >&2
 	echo "see: journalctl -u openvpn-client@$name" >&2
-	systemctl stop "openvpn-client@$name.service"
+	doas /usr/bin/systemctl stop "openvpn-client@$name.service"
 	exit 1 ;;
 off)
 	cur=$(up)
-	[ -n "$cur" ] && systemctl stop "openvpn-client@$cur.service" ;;
+	[ -n "$cur" ] && doas /usr/bin/systemctl stop "openvpn-client@$cur.service" ;;
 status)
 	cur=$(up)
 	if [ -z "$cur" ]; then echo off
