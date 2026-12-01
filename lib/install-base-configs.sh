@@ -8,7 +8,7 @@ base_configs() {
   done
   git_allowed_signers || return
   ssh_known_github || return
-  if [ "$platform" = macos ]; then
+  if [ "${platform:-}" = macos ]; then
     link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs
     return
   fi
@@ -58,7 +58,6 @@ KEYS
 # Kitty follows the system appearance; both themes come from the Foot palettes.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
-  if [ -L "$kitty_dir" ]; then backup "$kitty_dir" || return; fi
   mkdir -p "$kitty_dir" || return
 
   kitty_theme config/foot/pastel.ini "$kitty_dir/dark-theme.auto.conf" &&

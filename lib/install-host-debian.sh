@@ -7,6 +7,7 @@ debian_host() {
 
   link config/systemd/ssh-agent-askpass.conf "$HOME/.config/systemd/user/ssh-agent.service.d/askpass.conf" || return
   link config/systemd/ssh-agent-socket.conf "$HOME/.config/systemd/user/ssh-agent.socket.d/dotfiles.conf" || return
+  # shellcheck disable=SC2174 # only the last directory is private
   mkdir -p -m 700 "$HOME/.local/state/dotfiles/ssh-agent" || return
 
   user_systemctl daemon-reload || return

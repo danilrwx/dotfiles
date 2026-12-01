@@ -1,3 +1,4 @@
+/* From config/themes/templates: edit there, then run config/themes/build. */
 /* The compositor draws the outer frame; suppress Firefox's GTK decorations. */
 :root[windowtype="navigator:browser"] {
   appearance: none !important;

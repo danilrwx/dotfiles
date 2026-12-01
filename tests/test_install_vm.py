@@ -85,7 +85,7 @@ vm_guest
         calls = self.shell(self.GUEST).stdout.splitlines()
         self.assertEqual(calls[:2], ["admin apt-get update", calls[1]])
         packages = calls[2].split()
-        self.assertTrue({"golang-go", "kubectl", "gh", "glab", "bpftool", "kitty-terminfo"}.issubset(packages))
+        self.assertTrue({"golang-go", "kubectl", "gh", "glab", "bpftool", "foot-terminfo"}.issubset(packages))
         self.assertNotIn("yq", packages)
         self.assertIn("opendoas", packages)
         self.assertEqual(calls[3:5], ["doas.conf nopass", "configs"])
@@ -93,8 +93,9 @@ vm_guest
         self.assertIn("helm.sh/helm/v3/cmd/helm@v3.22.1", installs)
         self.assertTrue(all("@v" in tool for tool in installs))
         self.assertEqual([line for line in calls if line.startswith("npm")], [
-            f"npm install --global --prefix {self.home}/.local @anthropic-ai/claude-code",
-            f"npm install --global --prefix {self.home}/.local @openai/codex",
+            f"npm config set prefix {self.home}/.local/opt/npm",
+            "npm install --global @anthropic-ai/claude-code",
+            "npm install --global @openai/codex",
         ])
         self.assertTrue((self.home / "w").is_dir())
         self.assertFalse(self.calls.exists())

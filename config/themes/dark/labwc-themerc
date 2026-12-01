@@ -1,3 +1,4 @@
+# From config/themes/templates: edit there, then run config/themes/build.
 border.width: 4
 window.active.border.color: #addf9c
 window.inactive.border.color: #000000

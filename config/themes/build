@@ -1,0 +1,62 @@
+#!/bin/sh
+# Fill templates/ with each theme's colors. Run after changing a palette or a template:
+#
+#   config/themes/build          rewrite the theme files
+#   config/themes/build --check  only tell whether they are up to date
+#
+# A theme's colors are its Foot palette (background, foreground, selection) plus its
+# colors file. Templates name them as @color@.
+set -eu
+cd "$(dirname "$0")/../.."
+
+check=0
+[ "${1:-}" != --check ] || check=1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' 0
+stale=0
+
+# fill_script FOOT_PALETTE COLORS: the sed script that turns @name@ into #rrggbb.
+fill_script() {
+  awk -F= '
+    FNR == 1 { foot = (FILENAME == ARGV[1]) }
+    foot && $1 == "background" { print "s/@background@/#" $2 "/g" }
+    foot && $1 == "foreground" { print "s/@foreground@/#" $2 "/g" }
+    foot && $1 == "selection-background" { print "s/@selection@/#" $2 "/g" }
+    !foot && /^[a-z_]+=/ { print "s/@" $1 "@/#" $2 "/g" }
+  ' "$1" "$2"
+}
+
+# render TEMPLATE FILE: fill TEMPLATE with the current theme's colors into FILE.
+render() {
+  sed -f "$tmp/fill.sed" "config/themes/templates/$1" > "$tmp/rendered"
+  if grep -n '@[a-z_][a-z_]*@' "$tmp/rendered" >&2; then
+    printf 'build: %s uses a color the theme does not have\n' "$1" >&2
+    exit 1
+  fi
+  if cmp -s "$tmp/rendered" "$2"; then return 0; fi
+  if [ "$check" = 1 ]; then
+    printf 'build: %s is out of date\n' "$2" >&2
+    stale=1
+  else
+    cp "$tmp/rendered" "$2"
+    printf '%s\n' "$2"
+  fi
+}
+
+for theme in dark light; do
+  case $theme in
+    dark) foot=config/foot/pastel.ini ;;
+    light) foot=config/themes/light/foot.ini ;;
+  esac
+  fill_script "$foot" "config/themes/$theme/colors" > "$tmp/fill.sed"
+  for file in dunst.conf gtk.css labwc-themerc menu.sh; do
+    render "$file" "config/themes/$theme/$file"
+  done
+done
+
+# Vim and Firefox have a theme of ours only when light; dark is their own.
+render vim.vim config/themes/light/vim.vim
+render userChrome.css config/firefox/chrome/userChrome.css
+render userContent.css config/firefox/chrome/userContent.css
+
+exit "$stale"

@@ -90,6 +90,9 @@ Firefox ESR from the Debian archive.
   logout, including Labwc's solid background.
 
 The shared terminal palette is [`config/foot/pastel.ini`](config/foot/pastel.ini).
+The other theme files (dunst, GTK, Labwc, the menu, the light Vim and Firefox themes)
+are filled from [`config/themes/templates`](config/themes/templates) with each theme's
+palette and its `colors` file: after changing a color, run `config/themes/build`.
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
 Color Emoji as a fallback. New Foot windows pick up the selected theme.
 The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins
@@ -135,9 +138,12 @@ files with `sudo cp -p` or `doas cp -p` from the archive.
 
 The tests use Python and expect Debian; run them in the development VM. The
 installer and scripts in `bin/` run without Python.
+GitHub Actions runs the same checks on every push
+([`checks.yml`](.github/workflows/checks.yml)).
 
 ```sh
 python3 -m unittest discover -s tests -v
 for script in install lib/install*.sh; do sh -n "$script" || exit; done
-shellcheck -x -S warning install vm/vm
+shellcheck -x -S warning install vm/vm lib/install*.sh
+config/themes/build --check
 ```

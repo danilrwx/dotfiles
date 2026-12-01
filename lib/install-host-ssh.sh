@@ -5,6 +5,7 @@
 ssh_confirm_config() {
   ssh_config=$HOME/.ssh/config
   ssh_include='Include ~/.ssh/dotfiles-confirm.conf'
+  # shellcheck disable=SC2174 # only the last directory is private
   mkdir -p -m 700 "$HOME/.ssh" || return
   link config/ssh/confirm.conf "$HOME/.ssh/dotfiles-confirm.conf" || return
   if [ "$(sed -n '1p' "$ssh_config" 2>/dev/null)" = "$ssh_include" ]; then return 0; fi

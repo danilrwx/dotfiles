@@ -3,7 +3,7 @@
 
 desktop_configs_managed() {
   labwc_dir=$HOME/.config/labwc
-  [ -L "$labwc_dir" ] || [ -L "$labwc_dir/rc.xml" ] || return 1
+  [ -L "$labwc_dir/rc.xml" ] || return 1
   labwc_config=$(readlink -f "$labwc_dir/rc.xml") || return 1
   [ "$labwc_config" = "$(readlink -f "$HOME/dotfiles/config/labwc/rc.xml")" ]
 }
@@ -21,6 +21,7 @@ foot_configs() {
     sed 's/^\[colors\]$/[colors-dark]/' config/foot/pastel.ini &&
     sed 's/^\[colors\]$/[colors-light]/' config/themes/light/foot.ini
   ) || return
+  # An older Foot had the whole directory linked.
   if [ -L "$foot_dir" ]; then backup "$foot_dir" || return; fi
   mkdir -p "$foot_dir" || return
   foot_config=$foot_dir/foot.ini
@@ -33,7 +34,6 @@ foot_configs() {
 
 labwc_configs() {
   labwc_dir=$HOME/.config/labwc
-  if [ -L "$labwc_dir" ]; then backup "$labwc_dir" || return; fi
   for labwc_file in rc.xml autostart shutdown; do
     link "config/labwc/$labwc_file" "$labwc_dir/$labwc_file" || return
   done
@@ -63,7 +63,7 @@ desktop_configs() {
     link "$HOME/.config/dotfiles/theme/settings.ini" "$HOME/.config/$g/settings.ini" || return
   done
   link config/fontconfig/fonts.conf "$HOME/.config/fontconfig/fonts.conf" || return
-  [ "$platform" = debian ] || return 0
+  [ "${platform:-}" = debian ] || return 0
   link config/xdg-desktop-portal/labwc-portals.conf "$HOME/.config/xdg-desktop-portal/labwc-portals.conf" || return
   link config/environment.d/ssh-askpass.conf "$HOME/.config/environment.d/ssh-askpass.conf" || return
 
@@ -73,7 +73,7 @@ desktop_configs() {
 }
 
 reload_configs() {
-  if [ "$1" = 1 ] && [ "$platform" = debian ] &&
+  if [ "$1" = 1 ] && [ "${platform:-}" = debian ] &&
     [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
     systemctl --user daemon-reload || return
   fi

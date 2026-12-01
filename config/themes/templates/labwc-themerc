@@ -1,0 +1,19 @@
+# From config/themes/templates: edit there, then run config/themes/build.
+border.width: 4
+window.active.border.color: @border@
+window.inactive.border.color: @border_inactive@
+window.active.title.bg.color: @background@
+window.inactive.title.bg.color: @background@
+window.active.label.text.color: @foreground@
+window.inactive.label.text.color: @label_inactive@
+menu.items.bg.color: @background@
+menu.items.text.color: @foreground@
+menu.items.active.bg.color: @selection@
+menu.items.active.text.color: @foreground@
+menu.title.bg.color: @selection@
+menu.title.text.color: @foreground@
+menu.separator.color: @separator@
+osd.bg.color: @background@
+osd.label.text.color: @foreground@
+osd.border.color: @separator@
+osd.window-switcher.style-classic.item.active.bg.color: @selection@

@@ -10,7 +10,7 @@ vm_guest() {
     admin apt-get install -y --no-install-recommends \
       build-essential pkg-config golang-go delve ginkgo clang llvm linux-libc-dev \
       bpftool libbpf-dev libelf-dev zlib1g-dev \
-      kubectl gh glab ripgrep shellcheck python3 nodejs npm bubblewrap kitty-terminfo foot-terminfo opendoas || return
+      kubectl gh glab ripgrep shellcheck python3 nodejs npm bubblewrap foot-terminfo opendoas || return
   debian_doas nopass || return
   base_configs &&
     mkdir -p "$HOME/w" &&
@@ -40,11 +40,17 @@ k9s github.com/derailed/k9s@v0.51.0
 TOOLS
 }
 
-# Claude Code and Codex from npm, into ~/.local.
+# Claude Code and Codex from npm. Global packages live in ~/.local/opt/npm, so the agents
+# can update themselves without root. Not ~/.local itself: ~/.local/bin/claude is where
+# Claude Code's own installer puts it, and it would see two installations.
 vm_agents() {
+  vm_npm=$HOME/.local/opt/npm
+  if [ "$(npm config get prefix)" != "$vm_npm" ]; then
+    npm config set prefix "$vm_npm" || return
+  fi
   for vm_agent in @anthropic-ai/claude-code @openai/codex; do
-    [ ! -d "$HOME/.local/lib/node_modules/$vm_agent" ] || continue
-    npm install --global --prefix "$HOME/.local" "$vm_agent" || return
+    [ ! -d "$vm_npm/lib/node_modules/$vm_agent" ] || continue
+    npm install --global "$vm_agent" || return
   done
 }
 
