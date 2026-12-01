@@ -25,7 +25,11 @@ if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-}" = vt220 ]; then
 fi
 
 # Keep the current line readable with ANSI colors and a small console font repertoire.
-FZF_DEFAULT_OPTS="--height 40% --prompt='> ' --pointer='>' --marker='>' --gutter=' ' --info=inline-right --bind ctrl-f:page-down,ctrl-b:page-up --color=fg:-1,fg+:15,bg:-1,bg+:0,hl:10,hl+:15:underline,info:8,marker:13,prompt:-1,spinner:8,pointer:15,header:8,border:8,gutter:-1"
+FZF_DEFAULT_OPTS="--height 40% --prompt='> ' --pointer='>' --marker='>' --info=inline-right --bind ctrl-f:page-down,ctrl-b:page-up --color=fg:-1,fg+:15,bg:-1,bg+:0,hl:10,hl+:15:underline,info:8,marker:13,prompt:-1,spinner:8,pointer:15,header:8,border:8,gutter:-1"
+# fzf rejects every invocation over one unknown option; Debian's fzf predates --gutter.
+if FZF_DEFAULT_OPTS= fzf --gutter=' ' --version >/dev/null 2>&1; then
+  FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --gutter=' '"
+fi
 if [ "${XDG_SESSION_TYPE:-}" != tty ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
   FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --input-border=sharp --list-border=sharp --preview-border=sharp"
 else
