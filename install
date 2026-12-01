@@ -11,6 +11,7 @@ Usage: ./install [--configs | --private | --remove-agent]
 USAGE
 }
 
+# One option at most.
 case "$#:${1:-}:${2:-}" in
   0::) mode=host ;;
   1:-h:|1:--help:) usage; exit 0 ;;
@@ -33,6 +34,7 @@ case $(uname -s) in
   *) platform=other ;;
 esac
 
+# Refuse what this platform cannot do before anything changes.
 case $mode:$platform in
   host:debian)
     if [ "${VERSION_CODENAME:-}" != trixie ]; then
@@ -50,52 +52,63 @@ esac
 
 migrate_backups || exit 1
 
+# --configs: relink the user configs and reload what is running. The desktop's configs
+# only where this installer set the desktop up.
+install_configs() {
+  . ./lib/install-session.sh
+  base_configs || return
+  desktop=0
+  case $platform in
+    debian|openbsd)
+      if desktop_configs_managed; then
+        desktop_configs || return
+        desktop=1
+      fi ;;
+  esac
+  reload_configs "$desktop"
+}
+
+install_macos() {
+  . ./lib/install-host-macos.sh
+  . ./lib/install-lima.sh
+  . ./lib/install-kitty.sh
+  macos_host && base_configs && install_lima && install_kitty
+}
+
+# Lima's provisioning marks the development VM with /etc/dotfiles/dev-vm (vm/lima.yaml).
+install_debian() {
+  . ./lib/install-base.sh
+  if [ -f /etc/dotfiles/dev-vm ]; then
+    . ./lib/install-vm.sh
+    vm_guest
+    return
+  fi
+  . ./lib/install-desktop-debian.sh
+  . ./lib/install-host-debian.sh
+  . ./lib/install-session.sh
+  . ./lib/install-lima.sh
+  . ./lib/install-vpn.sh
+  debian_base && base_configs && debian_desktop && debian_doas persist && desktop_configs &&
+    debian_host && debian_lima && debian_vpn
+}
+
+install_openbsd() {
+  . ./lib/install-base.sh
+  openbsd_base && base_configs
+}
+
 if [ "$mode" = remove_agent ]; then
   . ./lib/install-host-macos.sh
   macos_remove_agent || exit 1
 else
   . ./lib/install-base-configs.sh
   case $mode in
-    configs)
-      . ./lib/install-session.sh
-      base_configs || exit 1
-      desktop=0
-      case $platform in
-        debian|openbsd)
-          if desktop_configs_managed; then
-            desktop_configs || exit 1
-            desktop=1
-          fi ;;
-      esac
-      reload_configs "$desktop" || exit 1 ;;
+    configs) install_configs || exit 1 ;;
     private) init_private || exit 1 ;;
     host)
       . ./lib/install-host-ssh.sh
       . ./lib/install-fonts.sh
-      case $platform in
-        macos)
-          . ./lib/install-host-macos.sh
-          . ./lib/install-lima.sh
-          . ./lib/install-kitty.sh
-          macos_host && base_configs && install_lima && install_kitty || exit 1 ;;
-        debian)
-          . ./lib/install-base.sh
-          if [ -f /etc/dotfiles/dev-vm ]; then
-            . ./lib/install-vm.sh
-            vm_guest || exit 1
-          else
-            . ./lib/install-desktop-debian.sh
-            . ./lib/install-host-debian.sh
-            . ./lib/install-session.sh
-            . ./lib/install-lima.sh
-            . ./lib/install-vpn.sh
-            debian_base && base_configs && debian_desktop && debian_doas persist && desktop_configs &&
-              debian_host && debian_lima && debian_vpn || exit 1
-          fi ;;
-        openbsd)
-          . ./lib/install-base.sh
-          openbsd_base && base_configs || exit 1 ;;
-      esac ;;
+      "install_$platform" || exit 1 ;;
   esac
 fi
 
