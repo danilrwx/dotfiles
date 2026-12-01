@@ -89,17 +89,13 @@ class InstallerTest(unittest.TestCase):
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
     def test_foot_updates_color_syntax_when_supported(self):
-        self.openbsd()
-        labwc = self.home / ".config/labwc"
-        labwc.parent.mkdir()
-        labwc.symlink_to(self.home / "dotfiles/config/labwc")
+        self.managed_labwc()
         foot = self.stubs / "foot"
         foot.write_text("#!/bin/sh\nexit 1\n")
         foot.chmod(0o755)
         self.run_install("--configs")
         config_dir = self.home / ".config/foot"
         self.assertTrue(config_dir.is_symlink())
-        self.assertFalse(labwc.is_symlink())
         self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
         self.assertIn("include=~/.config/dotfiles/theme/foot.ini", (config_dir / "foot.ini").read_text())
         self.assertNotIn("[colors2]", (config_dir / "foot.ini").read_text())
@@ -191,16 +187,14 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".ssh").exists())
 
-    def test_conflicts_and_old_bak_are_preserved(self):
+    def test_conflicts_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")
-        (self.home / ".bashrc.bak").write_text("older bash config\n")
         (self.home / ".vimrc").write_text("old Vim config\n")
         self.run_install("--configs")
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
         archive = runs[0] / str(self.home).lstrip("/")
         self.assertEqual((archive / ".bashrc").read_text(), "old bash config\n")
-        self.assertEqual((archive / ".bashrc.bak").read_text(), "older bash config\n")
         self.assertEqual((archive / ".vimrc").read_text(), "old Vim config\n")
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         first = snapshot(runs[0])
@@ -209,24 +203,3 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.run_install("--configs")
         self.assertEqual(len(list(runs[0].parent.iterdir())), 2)
         self.assertEqual(first, snapshot(runs[0]))
-
-    def test_legacy_archives_migrate_once(self):
-        old = self.home / ".local/state/dotfiles/retired/previous"
-        old.mkdir(parents=True)
-        (old / "config").write_text("preserved\n")
-        old_x11 = self.home / ".local/state/dotfiles-x11"
-        old_x11.mkdir()
-        (old_x11 / "link").symlink_to("missing-legacy-target")
-        self.run_install("--configs")
-        self.assertFalse(old.exists())
-        runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
-        self.assertEqual(len(runs), 1)
-        archive = runs[0] / str(self.home).lstrip("/") / ".local/state"
-        self.assertEqual((archive / "dotfiles/retired/previous/config").read_text(), "preserved\n")
-        self.assertEqual(os.readlink(archive / "dotfiles-x11/link"), "missing-legacy-target")
-        before = snapshot(self.home)
-        self.run_install("--configs")
-        self.assertEqual(before, snapshot(self.home))
-
-if __name__ == "__main__":
-    unittest.main()

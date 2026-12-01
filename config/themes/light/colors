@@ -1,0 +1,16 @@
+# Colors beyond the terminal palette. background, foreground and selection come
+# from config/themes/light/foot.ini. After a change: config/themes/build
+surface=ffffff
+sidebar=f0f0f0
+card=e8e8e8
+accent=5b584f
+error=5b584f
+frame=5b584f
+frame_low=a8a396
+frame_critical=33322e
+border=33322e
+border_inactive=827c70
+label_inactive=a8a396
+separator=827c70
+menu_text=33322e
+desktop=b9a477

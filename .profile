@@ -3,7 +3,7 @@
 # Keep the first occurrence, including when the inherited PATH already has duplicates.
 # The sbin directories last: Debian leaves them out for users, and tools such as iptables,
 # mount.fuse3 and setcap live there (Lima appends them itself when they are missing).
-PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/.local/opt/lima/bin:$HOME/bin:$HOME/go/bin:$PATH:/usr/sbin:/sbin" |
+PATH=$(printf '%s' "$HOME/dotfiles/private/bin:$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/.local/opt/npm/bin:$HOME/.local/opt/lima/bin:$HOME/bin:$HOME/go/bin:$PATH:/usr/sbin:/sbin" |
   awk -v RS=: 'length($0) && !seen[$0]++ {printf "%s%s", separator, $0; separator=":"}')
 export PATH
 

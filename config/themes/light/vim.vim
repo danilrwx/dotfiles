@@ -1,3 +1,4 @@
+" From config/themes/templates: edit there, then run config/themes/build.
 highlight Normal guifg=#33322e guibg=#ffffff
 highlight NonText guifg=#a8a396 guibg=NONE
 highlight EndOfBuffer guifg=#ffffff guibg=NONE

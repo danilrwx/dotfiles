@@ -1,3 +1,4 @@
+/* From config/themes/templates: edit there, then run config/themes/build. */
 @define-color window_bg_color #ffffff;
 @define-color headerbar_bg_color #ffffff;
 @define-color theme_bg_color #ffffff;

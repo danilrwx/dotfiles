@@ -1,3 +1,4 @@
+/* From config/themes/templates: edit there, then run config/themes/build. */
 /* Firefox pages only: websites keep control of their own colors. */
 @-moz-document url-prefix("about:") {
   @media (prefers-color-scheme: light) {

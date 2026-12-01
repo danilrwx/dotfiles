@@ -122,14 +122,13 @@ update_file() {
 }
 
 # link SOURCE DESTINATION: symlink DESTINATION to SOURCE (a repository path unless
-# absolute). What was there is archived, an old DESTINATION.bak too.
+# absolute). What was there is archived.
 link() {
   link_src=$1
   link_dst=$2
   case "$link_src" in /*) ;; *) link_src=$HOME/dotfiles/$link_src ;; esac
   [ -e "$link_src" ] || { log "Missing config source: $link_src"; return 1; }
 
-  backup_existing "$link_dst.bak" || return
   if links_to "$link_dst" "$link_src"; then return 0; fi
 
   mkdir -p "$(dirname "$link_dst")" || return
@@ -175,15 +174,6 @@ user_systemctl() {
   [ -n "${XDG_RUNTIME_DIR:-}" ] || return
 
   systemctl --user "$@"
-}
-
-# Archives from older installers join this run's.
-migrate_backups() {
-  for old_archive in "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/retired" "$HOME/.local/state/dotfiles-x11"; do
-    backup_existing "$old_archive" || return
-  done
-
-  return 0
 }
 
 # Run as root: doas once it lets us in (debian_doas sets it up), sudo before that and on macOS.

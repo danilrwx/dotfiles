@@ -1,0 +1,53 @@
+/* From config/themes/templates: edit there, then run config/themes/build. */
+/* The compositor draws the outer frame; suppress Firefox's GTK decorations. */
+:root[windowtype="navigator:browser"] {
+  appearance: none !important;
+  box-shadow: none !important;
+  font-family: Iosevka, monospace !important;
+}
+:root[windowtype="navigator:browser"] > body {
+  border-radius: 0 !important;
+}
+
+/* Match the laptop's curved screen corners when maximized. */
+:root[windowtype="navigator:browser"][sizemode="maximized"] > body {
+  border-radius: 12px !important;
+  overflow: clip !important;
+}
+
+/* Light palette; dark-mode colors remain Firefox defaults. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --lwt-accent-color: @background@ !important;
+    --lwt-text-color: @foreground@ !important;
+    --toolbar-bgcolor: @background@ !important;
+    --toolbar-color: @foreground@ !important;
+    --toolbar-field-background-color: @card@ !important;
+    --toolbar-field-focus-background-color: @background@ !important;
+    --toolbar-field-color: @foreground@ !important;
+    --toolbar-field-focus-color: @foreground@ !important;
+    --tab-selected-bgcolor: @card@ !important;
+    --tab-selected-textcolor: @foreground@ !important;
+    --toolbox-background-color: @background@ !important;
+    --toolbox-background-color-inactive: @background@ !important;
+    --toolbox-text-color: @foreground@ !important;
+    --toolbox-text-color-inactive: #827c70 !important;
+    --tab-background-color-selected: @card@ !important;
+    --tab-text-color-selected: @foreground@ !important;
+    --tab-background-color-hover: @sidebar@ !important;
+    --sidebar-background-color: @background@ !important;
+    --sidebar-text-color: @foreground@ !important;
+    --arrowpanel-background: @background@ !important;
+    --arrowpanel-color: @foreground@ !important;
+    --arrowpanel-border-color: @selection@ !important;
+    --chrome-content-separator-color: @selection@ !important;
+    --focus-outline-color: #827c70 !important;
+  }
+  #navigator-toolbox, #browser, #sidebar-main, sidebar-main, #sidebar-box {
+    background-color: @background@ !important;
+    color: @foreground@ !important;
+  }
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-background {
+    background: @card@ !important;
+  }
+}

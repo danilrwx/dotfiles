@@ -9,6 +9,7 @@ macos_agent() {
   mac_agents=$HOME/Library/LaunchAgents
   mac_plist=$mac_agents/$mac_label.plist
   mac_socket=$HOME/.local/state/dotfiles/ssh-agent/agent.sock
+  # shellcheck disable=SC2174 # only the last directory is private
   mkdir -p "$mac_agents" && mkdir -p -m 700 "${mac_socket%/*}" || return
 
   # Fill the template with this user's paths.

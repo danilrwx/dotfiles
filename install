@@ -49,8 +49,6 @@ case $mode:$platform in
   remove_agent:*) log 'Removing the managed LaunchAgent requires macOS.'; exit 1 ;;
 esac
 
-migrate_backups || exit 1
-
 # --configs: relink and reload. The desktop only where we set it up.
 install_configs() {
   . ./lib/install-session.sh
