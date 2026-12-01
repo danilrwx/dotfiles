@@ -128,11 +128,19 @@ migrate_backups() {
   return 0
 }
 
+# doas where it is the system's or already set up for this user (debian_doas writes
+# /etc/doas.conf on the first run, which sudo carries out); sudo on macOS.
 admin() {
   if [ "$(id -u)" -eq 0 ]; then "$@"
-  elif [ "${platform:-}" = macos ] ||
-    { [ "${platform:-}" = debian ] && command -v sudo >/dev/null; }; then sudo "$@"
+  elif [ "${platform:-}" = macos ]; then sudo "$@"
+  elif [ "${platform:-}" = debian ]; then
+    if command -v doas >/dev/null && admin_doas; then doas "$@"; else sudo "$@"; fi
   elif command -v doas >/dev/null; then doas "$@"
   else sudo "$@"
   fi
+}
+
+admin_doas() {
+  case $(doas -C /etc/doas.conf true 2>/dev/null) in permit*) return 0 ;; esac
+  return 1
 }

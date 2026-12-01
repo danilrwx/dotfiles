@@ -88,7 +88,9 @@ else
             . ./lib/install-host-debian.sh
             . ./lib/install-session.sh
             . ./lib/install-lima.sh
-            debian_base && base_configs && debian_desktop && desktop_configs && debian_host && debian_lima || exit 1
+            . ./lib/install-vpn.sh
+            debian_base && base_configs && debian_desktop && debian_doas persist && desktop_configs &&
+              debian_host && debian_lima && debian_vpn || exit 1
           fi ;;
         openbsd)
           . ./lib/install-base.sh

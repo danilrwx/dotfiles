@@ -103,6 +103,23 @@ optional single-user `doas` rule can limit the power menu to the kernel profile:
 permit danil as root cmd /usr/bin/tee args /sys/firmware/acpi/platform_profile
 ```
 
+The installer writes `/etc/doas.conf` for your user and uses `doas` from then
+on; `sudo` is needed only for the first run, before that file exists. An
+existing `/etc/doas.conf` is archived first.
+
+### VPN
+
+With the private submodule in place, `./install` on the Debian host also sets
+up the VPN clients behind **Super+X**:
+
+- **VLESS** ([`bin/vpn-vless`](bin/vpn-vless)), when
+  `private/config/mihomo/desktop.yaml` exists: pinned mihomo and yq in
+  `~/.local/bin`, the capability for the TUN mode, and the user service.
+- **OpenVPN** ([`bin/vpn-openvpn`](bin/vpn-openvpn)), for each
+  `private/config/openvpn/NAME.ovpn`: the packages, the profile in
+  `/etc/openvpn/client`, and `doas` rules that start and stop its unit without
+  a password.
+
 ## Backups and restore
 
 Before replacing user files, the installer moves them into

@@ -10,7 +10,8 @@ vm_guest() {
     admin apt-get install -y --no-install-recommends \
       build-essential pkg-config golang-go delve ginkgo clang llvm linux-libc-dev \
       bpftool libbpf-dev libelf-dev zlib1g-dev \
-      kubectl gh glab ripgrep shellcheck python3 nodejs npm bubblewrap kitty-terminfo foot-terminfo || return
+      kubectl gh glab ripgrep shellcheck python3 nodejs npm bubblewrap kitty-terminfo foot-terminfo opendoas || return
+  debian_doas nopass || return
   base_configs &&
     mkdir -p "$HOME/w" &&
     vm_go_tools &&
