@@ -24,14 +24,11 @@ foot_configs() {
   if [ -L "$foot_dir" ]; then backup "$foot_dir" || return; fi
   mkdir -p "$foot_dir" || return
   foot_config=$foot_dir/foot.ini
-  if [ -L "$foot_config" ] || ! printf '%s\n' "$foot_settings" | cmp -s - "$foot_config"; then
-    foot_tmp=$(mktemp "$foot_dir/.foot.XXXXXXXX") || return
-    printf '%s\n' "$foot_settings" > "$foot_tmp" || { rm -f "$foot_tmp"; return 1; }
-    if [ -e "$foot_config" ] || [ -L "$foot_config" ]; then
-      backup "$foot_config" || { rm -f "$foot_tmp"; return 1; }
-    fi
-    mv "$foot_tmp" "$foot_config" || { rm -f "$foot_tmp"; return 1; }
-  fi
+  # Compared before a temporary file is made: an unchanged run leaves the directory untouched.
+  if [ ! -L "$foot_config" ] && printf '%s\n' "$foot_settings" | cmp -s - "$foot_config"; then return 0; fi
+  foot_tmp=$(mktemp "$foot_dir/.foot.XXXXXXXX") || return
+  printf '%s\n' "$foot_settings" > "$foot_tmp" || { rm -f "$foot_tmp"; return 1; }
+  replace_file "$foot_tmp" "$foot_config"
 }
 
 labwc_configs() {
