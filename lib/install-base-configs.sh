@@ -1,4 +1,4 @@
-# User configuration every machine gets: Git, Vim, tmux and the shell, plus Kitty on macOS.
+# Configs every machine gets: Git, Vim, tmux, the shell, and Kitty on macOS.
 # shellcheck shell=sh
 
 base_configs() {
@@ -22,8 +22,7 @@ base_configs() {
   if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
 }
 
-# ~/.ssh/allowed_signers, which Git verifies signatures against, from the signing key in
-# .gitconfig. Written once: an existing file is the user's to maintain.
+# allowed_signers, so Git can verify our own signatures. Written once, then yours.
 git_allowed_signers() (
   signers=$HOME/.ssh/allowed_signers
   [ -d "$HOME/.ssh" ] || return 0
@@ -42,7 +41,7 @@ git_allowed_signers() (
   ln "$signers_tmp" "$signers" || [ -f "$signers" ]
 )
 
-# GitHub's host keys (https://api.github.com/meta), so the first clone or push asks nothing.
+# GitHub's host keys (api.github.com/meta): no fingerprint question on first use.
 ssh_known_github() {
   known_hosts=$HOME/.ssh/known_hosts
   [ -d "$HOME/.ssh" ] || return 0
@@ -56,8 +55,7 @@ ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9
 KEYS
 }
 
-# Kitty follows the system appearance with one color theme per mode, generated from the
-# Foot palettes so every terminal shares them.
+# Kitty follows the system appearance; both themes come from the Foot palettes.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
   if [ -L "$kitty_dir" ]; then backup "$kitty_dir" || return; fi
@@ -68,7 +66,7 @@ kitty_configs() {
     link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }
 
-# kitty_theme PALETTE FILE: the [colors] section of a Foot palette as a Kitty theme.
+# kitty_theme PALETTE FILE: a Foot [colors] section as a Kitty theme.
 kitty_theme() {
   kitty_tmp=$(mktemp "${2%/*}/.theme.XXXXXXXX") || return
   if ! awk -F '[= ]+' '
@@ -86,7 +84,7 @@ kitty_theme() {
   update_file "$kitty_tmp" "$2"
 }
 
-# The private submodule over SSH, through a loaded or forwarded agent or a key file.
+# The private submodule, over SSH: needs a key in the agent or on disk.
 init_private() {
   if ! ssh-add -l >/dev/null 2>&1 &&
     ! find "$HOME/.ssh" -maxdepth 1 -type f -name 'id_*' ! -name '*.pub' 2>/dev/null | grep -q .; then

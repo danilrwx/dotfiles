@@ -32,8 +32,8 @@ vm_start() {
   esac
 }
 
-# vm_run [-t] COMMAND: run COMMAND with bash -l as the user in their home. limactl
-# shell opens a terminal by itself when stdin is one, so -t only documents the intent.
+# vm_run [-t] COMMAND: in a login shell, in the home directory. -t is only a hint:
+# limactl opens a terminal by itself.
 vm_run() {
   [ "$1" != -t ] || shift
   "$limactl" shell --workdir "/home/$user" "$name" bash -lc "$1"

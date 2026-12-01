@@ -1,4 +1,4 @@
-# Base packages on the supported command-line platforms.
+# Base packages, and doas on Debian.
 # shellcheck shell=sh
 
 debian_base() {
@@ -11,10 +11,9 @@ openbsd_base() {
   admin pkg_add bash git vim-- fzf
 }
 
-# debian_doas persist|nopass: /etc/doas.conf for this user, in place of sudo. persist, on the
-# host, asks for the password once per terminal and adds the OpenVPN units of bin/vpn-openvpn,
-# which the menu starts and stops without one; nopass, in the development VM, is what Lima's
-# sudo already allows there.
+# debian_doas persist|nopass: write /etc/doas.conf. persist (the host) asks for the
+# password once per terminal and lets the menu run the OpenVPN units without one.
+# nopass (the VM) matches the sudo Lima already gives.
 debian_doas() {
   doas_user=$(id -un) || return
   doas_tmp=$(mktemp) || return
@@ -33,7 +32,7 @@ debian_doas() {
   return "$doas_status"
 }
 
-# doas matches arguments exactly: one start and one stop rule per profile.
+# doas matches arguments exactly, hence a start and a stop rule per profile.
 doas_openvpn_rules() {
   for doas_ovpn in private/config/openvpn/*.ovpn; do
     [ -f "$doas_ovpn" ] || continue

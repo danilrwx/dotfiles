@@ -14,39 +14,39 @@
   overflow: clip !important;
 }
 
-/* Paper palette; dark-mode colors remain Firefox defaults. */
+/* Light palette; dark-mode colors remain Firefox defaults. */
 @media (prefers-color-scheme: light) {
   :root {
-    --lwt-accent-color: #f2e8d2 !important;
+    --lwt-accent-color: #ffffff !important;
     --lwt-text-color: #33322e !important;
-    --toolbar-bgcolor: #f2e8d2 !important;
+    --toolbar-bgcolor: #ffffff !important;
     --toolbar-color: #33322e !important;
-    --toolbar-field-background-color: #e3d9c3 !important;
-    --toolbar-field-focus-background-color: #f2e8d2 !important;
+    --toolbar-field-background-color: #e8e8e8 !important;
+    --toolbar-field-focus-background-color: #ffffff !important;
     --toolbar-field-color: #33322e !important;
     --toolbar-field-focus-color: #33322e !important;
-    --tab-selected-bgcolor: #e3d9c3 !important;
+    --tab-selected-bgcolor: #e8e8e8 !important;
     --tab-selected-textcolor: #33322e !important;
-    --toolbox-background-color: #f2e8d2 !important;
-    --toolbox-background-color-inactive: #f2e8d2 !important;
+    --toolbox-background-color: #ffffff !important;
+    --toolbox-background-color-inactive: #ffffff !important;
     --toolbox-text-color: #33322e !important;
     --toolbox-text-color-inactive: #827c70 !important;
-    --tab-background-color-selected: #e3d9c3 !important;
+    --tab-background-color-selected: #e8e8e8 !important;
     --tab-text-color-selected: #33322e !important;
-    --tab-background-color-hover: #eae0ca !important;
-    --sidebar-background-color: #f2e8d2 !important;
+    --tab-background-color-hover: #f0f0f0 !important;
+    --sidebar-background-color: #ffffff !important;
     --sidebar-text-color: #33322e !important;
-    --arrowpanel-background: #f2e8d2 !important;
+    --arrowpanel-background: #ffffff !important;
     --arrowpanel-color: #33322e !important;
-    --arrowpanel-border-color: #d1c6af !important;
-    --chrome-content-separator-color: #d1c6af !important;
+    --arrowpanel-border-color: #d6d6d6 !important;
+    --chrome-content-separator-color: #d6d6d6 !important;
     --focus-outline-color: #827c70 !important;
   }
   #navigator-toolbox, #browser, #sidebar-main, sidebar-main, #sidebar-box {
-    background-color: #f2e8d2 !important;
+    background-color: #ffffff !important;
     color: #33322e !important;
   }
   #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-background {
-    background: #e3d9c3 !important;
+    background: #e8e8e8 !important;
   }
 }

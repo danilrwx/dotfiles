@@ -1,7 +1,7 @@
 # Iosevka for graphical terminals on Debian and macOS.
 # shellcheck shell=sh
 
-# install_iosevka FONTS_DIRECTORY: the five styles the terminals use, from the release archive.
+# install_iosevka FONTS_DIRECTORY: the five styles the terminals use.
 install_iosevka() {
   font_version=34.2.1
   font_dir=$1/Dotfiles-Iosevka

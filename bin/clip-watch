@@ -1,8 +1,7 @@
 #!/usr/bin/osascript -l JavaScript
-// clip-watch: save every image put on the Mac clipboard (Cmd+Shift+4 screenshots included) to
-// ~/vm-exchange/screenshots, where the development VM finds it (bin/shot there). launchd keeps it
-// running. macOS has no clipboard notification, so it checks the clipboard's change count each second.
-// On Debian, bin/clip-image-save does the same through wl-paste --watch.
+// Save every image copied on the Mac, screenshots included, to ~/vm-exchange/screenshots
+// for the VM. macOS does not announce clipboard changes, so poll once a second.
+// bin/clip-image-save is the Debian twin.
 ObjC.import('AppKit');
 
 function run() {

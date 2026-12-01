@@ -22,7 +22,7 @@ install_kitty() (
 
   fetch "https://github.com/kovidgoyal/kitty/releases/download/v$kitty_version/kitty-$kitty_version.dmg" \
     "$kitty_tmp/kitty.dmg" "$kitty_sha" || return
-  # hdiutil warns on stderr even when it succeeds: show its output only when it fails.
+  # hdiutil grumbles even on success: show its output only when it fails.
   mkdir "$kitty_mount" || return
   kitty_out=$(hdiutil attach "$kitty_tmp/kitty.dmg" -readonly -nobrowse -mountpoint "$kitty_mount" 2>&1) ||
     { log "$kitty_out"; return 1; }

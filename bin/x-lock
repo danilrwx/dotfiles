@@ -1,6 +1,4 @@
 #!/bin/sh
-# Avoid starting a second screen locker.
+# Lock the screen. Always black: the displays are OLED or mini-LED.
 pgrep -x -u "$(id -u)" swaylock >/dev/null && exit 0
-bg=000000
-[ "$(cat "$HOME/.config/dotfiles/theme/name" 2>/dev/null)" != light ] || bg=f2e8d2
-exec swaylock -f -c "$bg"
+exec swaylock -f -c 000000

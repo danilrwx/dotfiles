@@ -54,7 +54,7 @@ GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/gode
 ## Themes
 
 Dark is the default, using the terminal palette. `:ThemeLight` switches to an
-e-ink-style light theme: an off-white background, grayscale syntax and bold
+e-ink-style light theme: a white background, grayscale syntax and bold
 keywords. `:ThemeDark` restores the dark theme locally. Space u t toggles the
 whole desktop using x-theme. Open Vim sessions follow desktop theme changes within a second.
 The light theme uses true color in Foot.

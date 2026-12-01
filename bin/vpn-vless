@@ -1,97 +1,118 @@
 #!/bin/bash
-# The VLESS client: mihomo as a systemd --user service (config/systemd/mihomo.service), driven through its
-# API on 127.0.0.1:9090. bin/x-ctl's vless calls it.
-#   vpn-vless on tun|proxy    start, all traffic through TUN, or the proxy on 127.0.0.1:7890 set as GNOME's
-#                       system proxy (GTK apps; other apps may use environment variables or their own settings)
-#   vpn-vless off             stop, the system proxy cleared
-#   vpn-vless mode rule|global  Russia and the local networks direct (rule), or everything through the profile
-#   vpn-vless profile [NAME]  pick the profile (PROXY's server), or list them, the current one first
-#   vpn-vless status          "off", or "tun|proxy rule|global PROFILE"
-#   vpn-vless build           merge config/mihomo/base.yaml and private/config/mihomo/desktop.yaml into
-#                       ~/.config/mihomo/config.yaml with the API's secret (mihomo.service's ExecStartPre)
+# VLESS through mihomo, a user service driven over its local API.
+#
+#   on tun|proxy      everything through TUN, or a proxy on 127.0.0.1:7890 (GTK apps)
+#   off
+#   mode rule|global  rule keeps Russia and local networks direct
+#   profile [NAME]    choose the server, or list them
+#   status            "off", or "tun|proxy rule|global PROFILE"
+#   build             write mihomo's config; the service runs this before each start
 api=http://127.0.0.1:9090
 dir=$HOME/.config/mihomo
 
-# the API's secret (build makes it once, 0600): without one any web page could read and change mihomo over
-# 127.0.0.1, its CORS letting every origin in
+# call METHOD PATH [JSON]. The secret matters: without it any web page could drive mihomo.
 call() {
-	curl -fsS --max-time 2 -X "$1" -H "Authorization: Bearer $(cat "$dir/secret" 2>/dev/null)" "$api$2" \
-		${3:+-H 'Content-Type: application/json' -d "$3"}
+  curl -fsS --max-time 2 -X "$1" -H "Authorization: Bearer $(cat "$dir/secret" 2>/dev/null)" "$api$2" \
+    ${3:+-H 'Content-Type: application/json' -d "$3"}
 }
 
-# global_via_profile: the global mode goes through mihomo's built-in GLOBAL group, DIRECT unless told,
-# so it is pointed at PROXY, the group the profile is picked in
+# Global mode uses the GLOBAL group, DIRECT by default: point it at our PROXY group.
 global_via_profile() { call PUT /proxies/GLOBAL '{"name":"PROXY"}'; }
 
-# reroute: close the open connections, which keep the way they were opened on (a browser holds and reuses
-# them), so the apps reconnect by the new mode, profile or TUN
+# Open connections keep their old route; close them so apps reconnect on the new one.
 reroute() { call DELETE /connections; }
 
-# up: start the service and wait for its API, which the first start's geodata download can delay
-up() {
-	systemctl --user start mihomo.service || exit 1
-	for _ in $(seq 1 100); do call GET /version > /dev/null 2>&1 && { global_via_profile; return; }; sleep 0.2; done
-	echo "vpn-vless: mihomo's API did not come up, see journalctl --user -u mihomo" >&2
-	exit 1
+# The first start downloads geodata, so the API can take a while.
+start_service() {
+  systemctl --user start mihomo.service || exit 1
+  for _ in $(seq 1 100); do
+    if call GET /version > /dev/null 2>&1; then
+      global_via_profile
+      return
+    fi
+    sleep 0.2
+  done
+  echo "vpn-vless: mihomo's API did not come up, see journalctl --user -u mihomo" >&2
+  exit 1
 }
 
+# system_proxy on|off
 system_proxy() {
-	if [ "$1" = on ]; then
-		gsettings set org.gnome.system.proxy mode manual
-		for p in http https socks; do
-			gsettings set "org.gnome.system.proxy.$p" host 127.0.0.1
-			gsettings set "org.gnome.system.proxy.$p" port 7890
-		done
-	else
-		gsettings set org.gnome.system.proxy mode none
-	fi
+  if [ "$1" != on ]; then
+    gsettings set org.gnome.system.proxy mode none
+    return
+  fi
+  gsettings set org.gnome.system.proxy mode manual
+  for protocol in http https socks; do
+    gsettings set "org.gnome.system.proxy.$protocol" host 127.0.0.1
+    gsettings set "org.gnome.system.proxy.$protocol" port 7890
+  done
+}
+
+# The config holds keys: this user's eyes only. yq by full path, the service has no PATH for it.
+build() {
+  mkdir -p "$dir"
+  umask 077
+  [ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
+  SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all \
+    'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
+    "$HOME/dotfiles/config/mihomo/base.yaml" "$HOME/dotfiles/private/config/mihomo/desktop.yaml" \
+    > "$dir/config.yaml.new" && mv "$dir/config.yaml.new" "$dir/config.yaml"
+}
+
+tun_on() {
+  start_service
+  call PATCH /configs '{"tun":{"enable":true}}' || exit 1
+  # mihomo says yes even when the device did not come up.
+  if [ "$(call GET /configs | jq -r .tun.enable)" != true ]; then
+    # Off, rather than half-on.
+    systemctl --user stop mihomo.service
+    system_proxy off
+    echo "vpn-vless: TUN did not come up, so off. mihomo lacks cap_net_admin? Run:" >&2
+    echo "doas /usr/sbin/setcap cap_net_admin,cap_net_bind_service+ep ~/.local/bin/mihomo" >&2
+    exit 1
+  fi
+  system_proxy off
+  reroute
+}
+
+proxy_on() {
+  start_service
+  call PATCH /configs '{"tun":{"enable":false}}' && system_proxy on && reroute
+}
+
+status() {
+  configs=$(call GET /configs 2> /dev/null) || { echo off; exit 0; }
+  current=$(call GET /proxies/PROXY | jq -r .now)
+  jq -r --arg now "$current" \
+    '"\(if .tun.enable then "tun" else "proxy" end) \(.mode) \($now)"' <<< "$configs"
 }
 
 case "${1:-}" in
-build)
-	mkdir -p "$dir"
-	# the config holds the servers' keys and the API's secret: this user's alone
-	umask 077
-	[ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
-	# yq is install's (lib/install-vpn.sh), off the PATH systemd gives the service; the two files merge, then the
-	# secret goes in
-	SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all 'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
-		"$HOME/dotfiles/config/mihomo/base.yaml" "$HOME/dotfiles/private/config/mihomo/desktop.yaml" \
-		> "$dir/config.yaml.new" && mv "$dir/config.yaml.new" "$dir/config.yaml" ;;
-on)
-	case "${2:-}" in
-	tun)
-		up; call PATCH /configs '{"tun":{"enable":true}}' || exit 1
-		# mihomo takes the patch even when the TUN device fails to come up, so check it did
-		if [ "$(call GET /configs | jq -r .tun.enable)" != true ]; then
-			systemctl --user stop mihomo.service; system_proxy off   # back to off, not a half-on proxy
-			echo "vpn-vless: TUN did not come up, so off. mihomo lacks cap_net_admin? Run:" >&2
-			echo "doas /usr/sbin/setcap cap_net_admin,cap_net_bind_service+ep ~/.local/bin/mihomo" >&2
-			exit 1
-		fi
-		system_proxy off; reroute ;;
-	proxy) up; call PATCH /configs '{"tun":{"enable":false}}' && system_proxy on && reroute ;;
-	*)     echo "usage: vpn-vless on tun|proxy" >&2; exit 1 ;;
-	esac ;;
-off)
-	system_proxy off
-	systemctl --user stop mihomo.service ;;
-mode)
-	case "${2:-}" in
-	rule|global) global_via_profile && call PATCH /configs "{\"mode\":\"$2\"}" && reroute ;;
-	*) echo "usage: vpn-vless mode rule|global" >&2; exit 1 ;;
-	esac ;;
-profile)
-	if [ -n "${2:-}" ]; then
-		call PUT /proxies/PROXY "$(jq -nc --arg n "$2" '{name: $n}')" && reroute
-	else
-		call GET /proxies/PROXY | jq -r '.now as $now | ([$now] + (.all - [$now]))[]'
-	fi ;;
-status)
-	configs=$(call GET /configs 2> /dev/null) || { echo off; exit 0; }
-	now=$(call GET /proxies/PROXY | jq -r .now)
-	jq -r --arg now "$now" '"\(if .tun.enable then "tun" else "proxy" end) \(.mode) \($now)"' <<< "$configs" ;;
-*)
-	echo "usage: vpn-vless on tun|proxy | off | mode rule|global | profile [NAME] | status | build" >&2
-	exit 1 ;;
+  build) build ;;
+  on)
+    case "${2:-}" in
+      tun) tun_on ;;
+      proxy) proxy_on ;;
+      *) echo "usage: vpn-vless on tun|proxy" >&2; exit 1 ;;
+    esac ;;
+  off)
+    system_proxy off
+    systemctl --user stop mihomo.service ;;
+  mode)
+    case "${2:-}" in
+      rule|global) global_via_profile && call PATCH /configs "{\"mode\":\"$2\"}" && reroute ;;
+      *) echo "usage: vpn-vless mode rule|global" >&2; exit 1 ;;
+    esac ;;
+  profile)
+    if [ -n "${2:-}" ]; then
+      call PUT /proxies/PROXY "$(jq -nc --arg name "$2" '{name: $name}')" && reroute
+    else
+      # The current one first.
+      call GET /proxies/PROXY | jq -r '.now as $now | ([$now] + (.all - [$now]))[]'
+    fi ;;
+  status) status ;;
+  *)
+    echo "usage: vpn-vless on tun|proxy | off | mode rule|global | profile [NAME] | status | build" >&2
+    exit 1 ;;
 esac

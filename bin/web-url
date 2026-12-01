@@ -3,9 +3,9 @@
 text=$*
 [ -n "$text" ] || exit 1
 case $text in
-	# a scheme or a path
+	# A scheme or a path.
 	*://*|about:*|file:*|data:*|chrome:*|/*|./*|../*|~*) printf '%s\n' "$text" ;;
-	# a host with a dot or a port, no spaces
+	# Words are a search; a dot or a port without spaces is a host.
 	*[[:space:]]*) printf 'https://duckduckgo.com/?q=%s\n' "$(jq -rn --arg q "$text" '$q | @uri')" ;;
 	*.*|*:*[0-9]*) printf '%s\n' "$text" ;;
 	*) printf 'https://duckduckgo.com/?q=%s\n' "$(jq -rn --arg q "$text" '$q | @uri')" ;;

@@ -1,8 +1,7 @@
-# User SSH configuration shared by the thin hosts.
+# SSH on the hosts.
 # shellcheck shell=sh
 
-# The dotfiles' SSH settings are one Include on the first line of ~/.ssh/config; the rest
-# of that file stays the user's.
+# Our settings are one Include at the top of ~/.ssh/config; the rest stays yours.
 ssh_confirm_config() {
   ssh_config=$HOME/.ssh/config
   ssh_include='Include ~/.ssh/dotfiles-confirm.conf'
@@ -21,8 +20,7 @@ ssh_confirm_config() {
   replace_file "$ssh_tmp" "$ssh_config"
 }
 
-# ssh_agent_alive SOCKET: an agent answers there. ssh-add exits 1 for an agent without
-# keys and 2 when it cannot reach one.
+# ssh_agent_alive SOCKET. ssh-add exits 1 for an empty agent, 2 for none at all.
 ssh_agent_alive() {
   ssh_status=0
   SSH_AUTH_SOCK=$1 ssh-add -l >/dev/null 2>&1 || ssh_status=$?

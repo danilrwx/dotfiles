@@ -1,19 +1,19 @@
-highlight Normal guifg=#33322e guibg=#f7f7f7
+highlight Normal guifg=#33322e guibg=#ffffff
 highlight NonText guifg=#a8a396 guibg=NONE
-highlight EndOfBuffer guifg=#f7f7f7 guibg=NONE
+highlight EndOfBuffer guifg=#ffffff guibg=NONE
 highlight LineNr guifg=#a8a396 guibg=NONE
 highlight CursorLineNr guifg=#33322e guibg=NONE
 highlight CursorLine term=NONE cterm=NONE gui=NONE guibg=#e8e8e8
 highlight Visual guifg=NONE guibg=#d6d6d6
 highlight Search guifg=#33322e guibg=#d6d6d6
-highlight IncSearch guifg=#f7f7f7 guibg=#33322e
+highlight IncSearch guifg=#ffffff guibg=#33322e
 highlight MatchParen guifg=#33322e guibg=#d6d6d6 gui=bold
 highlight Pmenu guifg=#33322e guibg=#e8e8e8
-highlight PmenuSel guifg=#f7f7f7 guibg=#5b584f gui=bold
+highlight PmenuSel guifg=#ffffff guibg=#5b584f gui=bold
 highlight PmenuSbar guibg=#e8e8e8
 highlight PmenuThumb guibg=#a8a396
-highlight DocPopup guifg=#33322e guibg=#f7f7f7
-highlight DocBorder guifg=#a8a396 guibg=#f7f7f7
+highlight DocPopup guifg=#33322e guibg=#ffffff
+highlight DocBorder guifg=#a8a396 guibg=#ffffff
 highlight Comment guifg=#827c70 gui=NONE
 highlight Constant guifg=#5b584f gui=NONE
 highlight Identifier guifg=#33322e gui=NONE
@@ -29,10 +29,10 @@ highlight WarningMsg guifg=#5b584f guibg=NONE
 highlight Directory guifg=#33322e gui=bold
 highlight Title guifg=#33322e gui=bold
 highlight Folded guifg=#827c70 guibg=#e8e8e8
-highlight SignColumn guibg=#f7f7f7
+highlight SignColumn guibg=#ffffff
 highlight StatusLine guifg=#33322e guibg=#e2e2e2 gui=NONE
 highlight StatusLineNC guifg=#827c70 guibg=#e8e8e8 gui=NONE
-highlight VertSplit guifg=#a8a396 guibg=#f7f7f7 gui=NONE
+highlight VertSplit guifg=#a8a396 guibg=#ffffff gui=NONE
 highlight DiffAdd guifg=#33322e guibg=#ededed
 highlight DiffChange guifg=#33322e guibg=#f2f2f2
 highlight DiffDelete guifg=#a8a396 guibg=#e2e2e2
