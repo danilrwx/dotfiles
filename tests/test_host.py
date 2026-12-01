@@ -34,14 +34,20 @@ ssh_confirm_config
         return subprocess.run(["sh", "-ec", script], cwd=self.home / "dotfiles", env=self.env | env,
                               text=True, capture_output=True, check=True, timeout=10)
 
+    def checkout(self):
+        """A checkout of our own: the real one may or may not have the private submodule."""
+        repo = self.root / "repo"
+        if not repo.exists():
+            repo.mkdir()
+            for name in ("lib", "config", "bin"):
+                (repo / name).symlink_to(REPO / name)
+            (self.home / "dotfiles").unlink()
+            (self.home / "dotfiles").symlink_to(repo)
+        return repo
+
     def private_repo(self):
         """A checkout whose private submodule has VPN profiles."""
-        repo = self.root / "repo"
-        repo.mkdir()
-        for name in ("lib", "config", "bin"):
-            (repo / name).symlink_to(REPO / name)
-        (self.home / "dotfiles").unlink()
-        (self.home / "dotfiles").symlink_to(repo)
+        repo = self.checkout()
         vpn = repo / "private/config/openvpn"
         vpn.mkdir(parents=True)
         (vpn / "work.ovpn").write_text("client\nauth-user-pass\nremote vpn.example 1194\n")
@@ -96,6 +102,7 @@ vpn_binary() { echo "binary $1 $3 ${5##*/}"; }
 user_systemctl() { echo "systemctl $*"; }
 debian_vpn
 '''
+        self.checkout()
         self.assertEqual(self.shell(script).stdout, "")
 
         repo = self.private_repo()
