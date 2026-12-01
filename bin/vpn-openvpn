@@ -1,63 +1,83 @@
 #!/bin/sh
-# OpenVPN through the package's openvpn-client@NAME.service, one profile up at a time; the profiles are
-# private/config/openvpn/NAME.ovpn, which install turns into /etc/openvpn/client/NAME.conf with the login
-# from NAME.auth and the server's DNS for systemd-resolved. The units start and stop through doas, by the
-# rules install writes to /etc/doas.conf for each profile, without a password.
-# bin/x-ctl's openvpn calls it.
-#   vpn-openvpn on NAME   bring NAME up, the one up before down, and wait for the tunnel
-#   vpn-openvpn off       bring the one up down
-#   vpn-openvpn status    "off", or the profile up ("NAME"), or "NAME connecting"
-#   vpn-openvpn list      the profiles, the one up first
+# OpenVPN through openvpn-client@NAME.service, one profile at a time.
+#
+#   on NAME   connect, dropping the current one
+#   off
+#   status    "off", "NAME" or "NAME connecting"
+#   list      the profiles, the connected one first
+#
+# Profiles are private/config/openvpn/NAME.ovpn; ./install puts them in /etc/openvpn/client.
 profiles=$HOME/dotfiles/private/config/openvpn
 
-# up: the active openvpn-client unit's profile, if any
-up() {
-	systemctl list-units 'openvpn-client@*.service' --state=active,activating --no-legend --plain 2>/dev/null \
-		| awk '{print $1}' | sed -n 's/^openvpn-client@\(.*\)\.service$/\1/p' | head -1
+unit() { printf 'openvpn-client@%s.service' "$1"; }
+
+# The profile that is up or coming up.
+current() {
+  systemctl list-units 'openvpn-client@*.service' --state=active,activating --no-legend --plain 2>/dev/null |
+    awk '{print $1}' | sed -n 's/^openvpn-client@\(.*\)\.service$/\1/p' | head -1
 }
 
-# ready NAME: the tunnel is through, as openvpn tells systemd (Type=notify, its status text)
-ready() {
-	systemctl show -p StatusText --value "openvpn-client@$1.service" | grep -q 'Initialization Sequence Completed'
+# openvpn tells systemd how far it got.
+tunnel_up() {
+  systemctl show -p StatusText --value "$(unit "$1")" | grep -q 'Initialization Sequence Completed'
 }
+
+# Exactly as the doas rules spell it, so no password.
+start() { doas /usr/bin/systemctl start "$(unit "$1")"; }
+stop() { doas /usr/bin/systemctl stop "$(unit "$1")"; }
 
 list() {
-	current=$(up)
-	{ [ -n "$current" ] && echo "$current"
-	  find "$profiles" -maxdepth 1 -name '*.ovpn' -printf '%f\n' 2>/dev/null | sed 's/\.ovpn$//' | sort | grep -vxF "${current:-/}" || true; }
+  list_current=$(current)
+  [ -z "$list_current" ] || echo "$list_current"
+  find "$profiles" -maxdepth 1 -name '*.ovpn' -printf '%f\n' 2>/dev/null |
+    sed 's/\.ovpn$//' | sort | grep -vxF "${list_current:-/}" || true
+}
+
+connect() {
+  name=$1
+  if [ ! -f "$profiles/$name.ovpn" ]; then
+    echo "vpn-openvpn: no profile $profiles/$name.ovpn" >&2
+    exit 1
+  fi
+  # The directory may be root's only; check when we can see into it.
+  if [ ! -d /etc/openvpn/client ] ||
+    { [ -r /etc/openvpn/client ] && [ ! -e "/etc/openvpn/client/$name.conf" ]; }; then
+    echo "vpn-openvpn: $name is not in /etc/openvpn/client yet; run install" >&2
+    exit 1
+  fi
+
+  previous=$(current)
+  if [ -n "$previous" ] && [ "$previous" != "$name" ]; then stop "$previous"; fi
+  start "$name" || exit 1
+
+  # Thirty seconds for the tunnel.
+  for _ in $(seq 1 60); do
+    if tunnel_up "$name"; then exit 0; fi
+    systemctl is-active -q "$(unit "$name")" || break
+    sleep 0.5
+  done
+  echo "vpn-openvpn: $name did not connect: $(systemctl show -p StatusText --value "$(unit "$name")")" >&2
+  echo "see: journalctl -u $(unit "$name")" >&2
+  stop "$name"
+  exit 1
 }
 
 case "${1:-}" in
-on)
-	name=${2:?usage: vpn-openvpn on NAME}
-	[ -f "$profiles/$name.ovpn" ] || { echo "vpn-openvpn: no profile $profiles/$name.ovpn" >&2; exit 1; }
-	# the profile install put there (when the dir lets this user look: the package may keep it root's)
-	if [ ! -d /etc/openvpn/client ] || { [ -r /etc/openvpn/client ] && [ ! -e "/etc/openvpn/client/$name.conf" ]; }; then
-		echo "vpn-openvpn: $name is not in /etc/openvpn/client yet; run install" >&2
-		exit 1
-	fi
-	cur=$(up)
-	[ -n "$cur" ] && [ "$cur" != "$name" ] && doas /usr/bin/systemctl stop "openvpn-client@$cur.service"
-	doas /usr/bin/systemctl start "openvpn-client@$name.service" || exit 1
-	for _ in $(seq 1 60); do
-		ready "$name" && exit 0
-		systemctl is-active -q "openvpn-client@$name.service" || break
-		sleep 0.5
-	done
-	echo "vpn-openvpn: $name did not connect: $(systemctl show -p StatusText --value "openvpn-client@$name.service")" >&2
-	echo "see: journalctl -u openvpn-client@$name" >&2
-	doas /usr/bin/systemctl stop "openvpn-client@$name.service"
-	exit 1 ;;
-off)
-	cur=$(up)
-	[ -n "$cur" ] && doas /usr/bin/systemctl stop "openvpn-client@$cur.service" ;;
-status)
-	cur=$(up)
-	if [ -z "$cur" ]; then echo off
-	elif ready "$cur"; then echo "$cur"
-	else echo "$cur connecting"; fi ;;
-list) list ;;
-*)
-	echo "usage: vpn-openvpn on NAME | off | status | list" >&2
-	exit 1 ;;
+  on) connect "${2:?usage: vpn-openvpn on NAME}" ;;
+  off)
+    connected=$(current)
+    [ -z "$connected" ] || stop "$connected" ;;
+  status)
+    connected=$(current)
+    if [ -z "$connected" ]; then
+      echo off
+    elif tunnel_up "$connected"; then
+      echo "$connected"
+    else
+      echo "$connected connecting"
+    fi ;;
+  list) list ;;
+  *)
+    echo "usage: vpn-openvpn on NAME | off | status | list" >&2
+    exit 1 ;;
 esac

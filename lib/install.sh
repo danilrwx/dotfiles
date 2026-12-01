@@ -1,14 +1,13 @@
-# Helpers shared by every installer in lib/. POSIX sh has no local variables, so each
-# function prefixes its own with its name.
+# Helpers for every installer. sh has no locals, so variables carry their function's name.
 # shellcheck shell=sh
 
-# Where this run archives the files it replaces; backup() creates it on first use.
+# This run's archive; backup creates it on first use.
 BACKUP_DIR=
 
 log() { printf '\033[0;31m%s\033[0m\n' "$*"; }
 
-# fetch URL FILE CHECKSUM: download URL to FILE and keep it only when its SHA-256 matches
-# CHECKSUM (SHA-1 for a checksum written as sha1:...). Without a checksum nothing is downloaded.
+# fetch URL FILE SHA256: download, and keep the file only if the checksum matches.
+# "sha1:..." for SHA-1. No checksum, no download.
 fetch() {
   fetch_url=$1
   fetch_file=$2
@@ -27,7 +26,7 @@ fetch() {
     return 1
   fi
 
-  # Linux has sha256sum and sha1sum; macOS has shasum.
+  # Linux has sha256sum, macOS has shasum.
   if command -v "sha${fetch_bits}sum" >/dev/null; then
     fetch_sum=$("sha${fetch_bits}sum" "$fetch_file" | awk '{print $1}')
   else
@@ -40,8 +39,8 @@ fetch() {
   return 1
 }
 
-# unpack ARCHIVE DIRECTORY: extract a tar.gz, tar.xz or zip into DIRECTORY. An archive with
-# absolute paths or ".." in its names could write outside DIRECTORY and is refused.
+# unpack ARCHIVE DIRECTORY: tar.gz, tar.xz or zip. Archives that would write outside
+# DIRECTORY (absolute paths, "..") are refused.
 unpack() {
   unpack_archive=$1
   unpack_dir=$2
@@ -64,12 +63,11 @@ unpack() {
   esac
 }
 
-# present PATH: something is at PATH, a symlink to a missing target included.
+# Something is there, a dangling symlink included.
 present() { [ -e "$1" ] || [ -L "$1" ]; }
 
-# backup PATH [root]: move PATH into this run's archive, under its full original path, so
-# nothing the installer replaces is lost. With "root", for system files, PATH is copied
-# as root and stays in place.
+# backup PATH [root]: move PATH into the archive, keeping its full path, so nothing is
+# lost. "root" copies a system file instead and leaves it in place.
 backup() {
   backup_src=$1
   backup_mode=${2:-move}
@@ -83,7 +81,7 @@ backup() {
   backup_base=$BACKUP_DIR/${backup_src#/}
   backup_dst=$backup_base
 
-  # A path archived twice in one run gets a numbered name.
+  # Archived twice in one run: number it.
   while present "$backup_dst"; do
     backup_n=$((backup_n + 1))
     backup_dst=$backup_base.$backup_n
@@ -99,24 +97,22 @@ backup() {
   log "Archived $backup_src to $backup_dst"
 }
 
-# backup_existing PATH: archive whatever is at PATH; nothing to do when PATH is free.
+# Archive whatever is there, if anything.
 backup_existing() {
   if present "$1"; then backup "$1"; fi
 }
 
-# same_file NEW CURRENT: CURRENT is a file of its own, not a symlink, with NEW's contents.
+# same_file NEW CURRENT: CURRENT is a real file with the same contents.
 same_file() { [ ! -L "$2" ] && cmp -s "$1" "$2"; }
 
-# replace_file NEW PATH: move NEW to PATH, archiving what was there. NEW does not outlive
-# a failure.
+# replace_file NEW PATH: archive what was there, move NEW in. NEW never lingers.
 replace_file() {
   if backup_existing "$2" && mv "$1" "$2"; then return 0; fi
   rm -f "$1"
   return 1
 }
 
-# update_file NEW PATH: replace_file, unless PATH already has NEW's contents; NEW is
-# consumed either way. For files generated into a temporary file first.
+# update_file NEW PATH: replace_file, but only when the contents differ.
 update_file() {
   if same_file "$1" "$2"; then
     rm -f "$1"
@@ -125,9 +121,8 @@ update_file() {
   fi
 }
 
-# link SOURCE DESTINATION: make DESTINATION a symlink to SOURCE, a path in this repository
-# unless absolute. Whatever was at DESTINATION is archived first, and so is a
-# DESTINATION.bak left by older versions of this installer.
+# link SOURCE DESTINATION: symlink DESTINATION to SOURCE (a repository path unless
+# absolute). What was there is archived, an old DESTINATION.bak too.
 link() {
   link_src=$1
   link_dst=$2
@@ -139,14 +134,14 @@ link() {
 
   mkdir -p "$(dirname "$link_dst")" || return
   backup_existing "$link_dst" || return
-  # -h and -T replace DESTINATION itself rather than follow it when it is a directory.
+  # -h and -T: replace the destination itself, do not descend into a directory.
   case ${platform:-} in
     openbsd|macos) ln -sh -- "$link_src" "$link_dst" ;;
     *) ln -sT -- "$link_src" "$link_dst" ;;
   esac
 }
 
-# links_to LINK TARGET: LINK is a symlink to TARGET, directly or through other links.
+# links_to LINK TARGET: directly or through other links.
 links_to() {
   [ -L "$1" ] || return 1
   if [ "$(readlink "$1")" = "$2" ]; then return 0; fi
@@ -154,8 +149,8 @@ links_to() {
   [ -n "$links_to_end" ] && [ "$links_to_end" = "$(readlink -f "$2" 2>/dev/null)" ]
 }
 
-# put PATH [MODE] [SOURCE]: install a system file as root, by default from the same path
-# under etc/ in this repository. The file it replaces is copied to the archive.
+# put PATH [MODE] [SOURCE]: install a system file as root, by default from etc/ here.
+# The old one is copied to the archive.
 put() {
   put_src=${3:-etc/${1#/etc/}}
   put_dst=$1
@@ -175,14 +170,14 @@ put() {
   return 1
 }
 
-# systemctl --user needs the user's runtime directory; a shell without a session has none.
+# No runtime directory, no user systemd.
 user_systemctl() {
   [ -n "${XDG_RUNTIME_DIR:-}" ] || return
 
   systemctl --user "$@"
 }
 
-# Archives of earlier installer versions move into the current run's archive.
+# Archives from older installers join this run's.
 migrate_backups() {
   for old_archive in "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/retired" "$HOME/.local/state/dotfiles-x11"; do
     backup_existing "$old_archive" || return
@@ -191,8 +186,7 @@ migrate_backups() {
   return 0
 }
 
-# doas where it is the system's or already set up for this user (debian_doas writes
-# /etc/doas.conf on the first run, which sudo carries out); sudo on macOS.
+# Run as root: doas once it lets us in (debian_doas sets it up), sudo before that and on macOS.
 admin() {
   if [ "$(id -u)" -eq 0 ]; then "$@"
   elif [ "${platform:-}" = macos ]; then sudo "$@"

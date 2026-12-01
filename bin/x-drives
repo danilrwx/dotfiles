@@ -1,30 +1,39 @@
 #!/bin/bash
-# The removable drives in bin/x-menu (bin/x-ctl's drives, $mod+x): one not mounted is
-# mounted by udisksctl (under /media/$USER, no root), one mounted unmounted and its drive powered off to pull out.
-# a partition (or a whole stick with no table) of a removable or hot-plugged drive, with a filesystem
+# Removable drives menu: pick one to mount it (udisksctl, no root), or to unmount it
+# and power it off before pulling it out.
+
+# ACTION, DEVICE, SIZE, LABEL, MOUNTPOINT, DISK per filesystem on a removable drive.
 mapfile -t rows < <(lsblk -J -p -o NAME,PKNAME,TYPE,RM,HOTPLUG,SIZE,LABEL,FSTYPE,MOUNTPOINT | jq -r '
   [.blockdevices[] | ., (.children // [])[] ] | .[]
   | select((.rm or .hotplug) and .fstype != null and (.type == "part" or .type == "disk"))
   | [(if .mountpoint then "unmount" else "mount" end), .name, .size, (.label // "-"), (.mountpoint // ""), (.pkname // .name)]
   | @tsv')
-[ ${#rows[@]} -gt 0 ] || { notify-send -a drives "No drives" "nothing removable is plugged in"; exit 0; }
-pick=$(printf '%s\n' "${rows[@]}" | cut -f1-5 | tr '\t' ' ' | "$HOME/dotfiles/bin/x-menu" drives) || exit 0
-for r in "${rows[@]}"; do
-  IFS=$'\t' read -r act dev _ label _ disk <<< "$r"
-  [ "$pick" = "$(cut -f1-5 <<< "$r" | tr '\t' ' ')" ] || continue
-  if [ "$act" = mount ]; then
-    if out=$(udisksctl mount --no-user-interaction -b "$dev" 2>&1); then
-      notify-send -a drives "$label" "${out##* at }"
+if [ ${#rows[@]} -eq 0 ]; then
+  notify-send -a drives "No drives" "nothing removable is plugged in"
+  exit 0
+fi
+
+# A row as the menu shows it, without the disk.
+menu_line() { cut -f1-5 <<< "$1" | tr '\t' ' '; }
+
+pick=$(for row in "${rows[@]}"; do menu_line "$row"; done | "$HOME/dotfiles/bin/x-menu" drives) || exit 0
+
+for row in "${rows[@]}"; do
+  [ "$pick" = "$(menu_line "$row")" ] || continue
+  IFS=$'\t' read -r action device _ label _ disk <<< "$row"
+
+  if [ "$action" = mount ]; then
+    if output=$(udisksctl mount --no-user-interaction -b "$device" 2>&1); then
+      # "Mounted /dev/sdb1 at /media/user/LABEL"
+      notify-send -a drives "$label" "${output##* at }"
     else
-      notify-send -u critical -a drives "$label" "$out"
+      notify-send -u critical -a drives "$label" "$output"
     fi
+  elif output=$(udisksctl unmount --no-user-interaction -b "$device" 2>&1 &&
+    udisksctl power-off --no-user-interaction -b "$disk" 2>&1); then
+    notify-send -a drives "$label" "unmounted, can be pulled out"
   else
-    if out=$(udisksctl unmount --no-user-interaction -b "$dev" 2>&1 \
-      && udisksctl power-off --no-user-interaction -b "$disk" 2>&1); then
-      notify-send -a drives "$label" "unmounted, can be pulled out"
-    else
-      notify-send -u critical -a drives "$label" "$out"
-    fi
+    notify-send -u critical -a drives "$label" "$output"
   fi
   break
 done

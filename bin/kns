@@ -1,5 +1,5 @@
 #!/bin/sh
-
+# Pick the namespace for the current context.
 namespaces=$(kubectl get ns -o name) || exit $?
 [ -n "$namespaces" ] || { printf '%s\n' 'No Kubernetes namespaces found.' >&2; exit 1; }
 namespace=$(printf '%s\n' "$namespaces" | cut -d/ -f2 | fzf) || exit $?

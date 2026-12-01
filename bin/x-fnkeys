@@ -1,31 +1,48 @@
 #!/bin/sh
-# Media and brightness notifications.
-# wpctl prints 0.45; mawk under LC_NUMERIC=ru_RU reads that as 0
+# The volume, microphone and brightness keys; each shows the new level.
+
+# wpctl prints 0.45, which awk reads as 0 under a Russian locale.
 export LC_NUMERIC=C
 
-osd() { notify-send -a fnkeys -r 9912 -t 1500 "$1" "${2:-}"; }
-bar() { notify-send -a fnkeys -r 9913 -t 1000 -h "int:value:$1" "$1%"; }
-# "Volume: 0.45 [MUTED]" -> 45, or 0 while muted
-level() { wpctl get-volume "$1" | awk '{print /MUTED/ ? 0 : int($2 * 100 + 0.5)}'; }
-# a level key unmutes first, so the card shows the kept level, not 0
-vol() { wpctl set-mute "$1" 0 && wpctl set-volume -l 1.0 "$1" "$2" && bar "$(level "$1")"; }
-mute() {
-	wpctl set-mute "$1" toggle
-	if wpctl get-volume "$1" | grep -q MUTED; then osd "$2" "muted"; else osd "$2" "on"; bar "$(level "$1")"; fi
-}
-light() { brightnessctl -q set "$1" && bar "$(brightnessctl -m | cut -d, -f4 | tr -d %)"; }
+speakers=@DEFAULT_AUDIO_SINK@
+microphone=@DEFAULT_AUDIO_SOURCE@
 
-SINK=@DEFAULT_AUDIO_SINK@ SOURCE=@DEFAULT_AUDIO_SOURCE@
+card() { notify-send -a fnkeys -r 9912 -t 1500 "$1" "${2:-}"; }
+bar() { notify-send -a fnkeys -r 9913 -t 1000 -h "int:value:$1" "$1%"; }
+
+# "Volume: 0.45 [MUTED]" -> 45, or 0 while muted.
+level() { wpctl get-volume "$1" | awk '{print /MUTED/ ? 0 : int($2 * 100 + 0.5)}'; }
+
+# Unmute first, so the card shows the level and not 0.
+volume() {
+  wpctl set-mute "$1" 0 && wpctl set-volume -l 1.0 "$1" "$2" && bar "$(level "$1")"
+}
+
+mute() {
+  wpctl set-mute "$1" toggle
+  if wpctl get-volume "$1" | grep -q MUTED; then
+    card "$2" "muted"
+  else
+    card "$2" "on"
+    bar "$(level "$1")"
+  fi
+}
+
+# brightnessctl -m prints "device,class,value,45%,max".
+brightness() {
+  brightnessctl -q set "$1" && bar "$(brightnessctl -m | cut -d, -f4 | tr -d %)"
+}
+
 case ${1:-} in
-vol-up)      vol $SINK 2%+ ;;
-vol-down)    vol $SINK 2%- ;;
-vol-mute)    mute $SINK "Volume" ;;
-mic-up)      vol $SOURCE 2%+ ;;
-mic-down)    vol $SOURCE 2%- ;;
-mic)         mute $SOURCE "Microphone" ;;
-bright-up)   light 2%+ ;;
-bright-down) light 2%- ;;
-*)
-	echo "usage: x-fnkeys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down" >&2
-	exit 1 ;;
+  vol-up) volume "$speakers" 2%+ ;;
+  vol-down) volume "$speakers" 2%- ;;
+  vol-mute) mute "$speakers" "Volume" ;;
+  mic-up) volume "$microphone" 2%+ ;;
+  mic-down) volume "$microphone" 2%- ;;
+  mic) mute "$microphone" "Microphone" ;;
+  bright-up) brightness 2%+ ;;
+  bright-down) brightness 2%- ;;
+  *)
+    echo "usage: x-fnkeys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down" >&2
+    exit 1 ;;
 esac

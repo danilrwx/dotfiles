@@ -1,5 +1,5 @@
-# The VPN clients of the Debian host, for the profiles in the private submodule: mihomo for
-# bin/vpn-vless, OpenVPN for bin/vpn-openvpn. Without the profiles, nothing is installed.
+# VPN clients on the Debian host: mihomo (bin/vpn-vless) and OpenVPN (bin/vpn-openvpn).
+# Only for profiles found in the private submodule.
 # shellcheck shell=sh
 
 debian_vpn() {
@@ -11,7 +11,7 @@ debian_vpn() {
   done
 }
 
-# mihomo and yq, which merges its config (bin/vpn-vless build), into ~/.local/bin.
+# mihomo, and yq to merge its config.
 vpn_vless() {
   vpn_arch=$(dpkg --print-architecture) || return
   case $vpn_arch in
@@ -26,7 +26,7 @@ vpn_vless() {
     vpn_binary yq --version v4.54.3 "$vpn_yq_sha" \
       "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_$vpn_arch" || return
 
-  # The TUN mode needs the capability; a replaced binary loses it.
+  # TUN needs the capability, and a new binary loses it.
   if ! /usr/sbin/getcap "$HOME/.local/bin/mihomo" | grep -q cap_net_admin; then
     admin /usr/sbin/setcap cap_net_admin,cap_net_bind_service+ep "$HOME/.local/bin/mihomo" || return
   fi
@@ -34,7 +34,7 @@ vpn_vless() {
     user_systemctl daemon-reload
 }
 
-# vpn_binary NAME VERSION-FLAG VERSION SHA256 URL: a release binary, gzipped or not.
+# vpn_binary NAME VERSION-FLAG VERSION SHA256 URL: a release binary into ~/.local/bin.
 vpn_binary() {
   vpn_bin=$HOME/.local/bin/$1
   if "$vpn_bin" "$2" 2>/dev/null | grep -qwF -- "$3"; then return 0; fi
@@ -54,9 +54,8 @@ vpn_binary() {
   return 1
 }
 
-# private/config/openvpn/NAME.ovpn becomes /etc/openvpn/client/NAME.conf for the package's
-# openvpn-client@NAME.service, with the login (NAME.auth) or key passphrase (NAME.pass) beside it.
-# debian_doas lets bin/vpn-openvpn start and stop these units.
+# NAME.ovpn becomes /etc/openvpn/client/NAME.conf, with NAME.auth (login) or NAME.pass
+# (key passphrase) beside it.
 vpn_openvpn() {
   admin apt-get install -y --no-install-recommends openvpn openvpn-systemd-resolved || return
   for vpn_ovpn in private/config/openvpn/*.ovpn; do

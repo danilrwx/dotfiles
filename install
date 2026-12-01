@@ -11,7 +11,6 @@ Usage: ./install [--configs | --private | --remove-agent]
 USAGE
 }
 
-# One option at most.
 case "$#:${1:-}:${2:-}" in
   0::) mode=host ;;
   1:-h:|1:--help:) usage; exit 0 ;;
@@ -34,7 +33,7 @@ case $(uname -s) in
   *) platform=other ;;
 esac
 
-# Refuse what this platform cannot do before anything changes.
+# Say no before anything changes.
 case $mode:$platform in
   host:debian)
     if [ "${VERSION_CODENAME:-}" != trixie ]; then
@@ -52,8 +51,7 @@ esac
 
 migrate_backups || exit 1
 
-# --configs: relink the user configs and reload what is running. The desktop's configs
-# only where this installer set the desktop up.
+# --configs: relink and reload. The desktop only where we set it up.
 install_configs() {
   . ./lib/install-session.sh
   base_configs || return
@@ -75,7 +73,7 @@ install_macos() {
   macos_host && base_configs && install_lima && install_kitty
 }
 
-# Lima's provisioning marks the development VM with /etc/dotfiles/dev-vm (vm/lima.yaml).
+# /etc/dotfiles/dev-vm marks the development VM (vm/lima.yaml).
 install_debian() {
   . ./lib/install-base.sh
   if [ -f /etc/dotfiles/dev-vm ]; then

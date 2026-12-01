@@ -1,6 +1,5 @@
 #!/bin/sh
-# shot [N]: the paths of the latest N (default 1) images copied on the Mac, screenshots included, newest first.
-# bin/clip-watch saves them to ~/vm-exchange/screenshots, /mnt/exchange/screenshots in the VM.
+# shot [N]: paths of the latest N images copied on the host (default 1), newest first.
 dir=/mnt/exchange/screenshots
 [ -d "$dir" ] || dir=$HOME/vm-exchange/screenshots
 [ -d "$dir" ] || { printf 'shot: no screenshots directory\n' >&2; exit 1; }

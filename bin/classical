@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Classical music through mpv as a user service: the local library, a radio stream,
+# or a URL. The running player is driven over its IPC socket.
 set -eu
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -10,6 +12,7 @@ radio=https://stream.srg-ssr.ch/srgssr/rsc_de/aac/192
 shuffle=no
 loop=no
 
+# control now|pause|next|first: talk to the running player.
 control() (
   action=$1
   timeout=2

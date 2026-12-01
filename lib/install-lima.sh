@@ -25,8 +25,7 @@ install_lima() (
   mv "$lima_tmp/lima" "$lima_dir"
 )
 
-# Lima on a Debian host runs the VM with QEMU and KVM: the emulator for this architecture,
-# its firmware, and the kvm group (it applies from the next login).
+# On Debian the VM runs on QEMU with KVM; the kvm group applies from the next login.
 debian_lima() {
   case $(dpkg --print-architecture) in
     amd64) lima_qemu='qemu-system-x86' ;;

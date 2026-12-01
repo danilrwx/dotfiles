@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# the launcher (Super+D in Labwc), in bin/x-menu: the apps by their names (the
-# .desktop entries, excluding hidden entries).
-# Typed commands run through the shell; other input is ignored.
+# The launcher on Super+D: apps by name, or a typed command.
 
-# the entries by id, the user's over the system's
+# .desktop entries by id; the user's win over the system's.
 declare -A app seen
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 export XDG_DATA_DIRS="$data_home/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
@@ -15,7 +13,7 @@ for d in "$data_home" "${data_dirs[@]}"; do
     id=${f##*/}
     [ -n "${seen[$id]}" ] && continue
     seen[$id]=1
-    # the [Desktop Entry] group's Name, unless the entry is hidden or not an app
+    # Its Name, unless it is hidden or not an app.
     name=$(awk -F= '/^\[/ {g = ($0 == "[Desktop Entry]")} g && /^Name=/ && !n {n = $2}
       g && /^(NoDisplay|Hidden)=true/ {h = 1} g && /^Type=/ && $2 != "Application" {h = 1}
       END {if (!h) print n}' "$f")

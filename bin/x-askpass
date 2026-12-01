@@ -1,6 +1,5 @@
 #!/bin/sh
-# ssh's askpass (SSH_ASKPASS: config/environment.d, ssh-agent's drop-in): the key's passphrase, or a yes to use a
-# key (SSH_ASKPASS_PROMPT=confirm), asked by OpenSSH's GTK3 askpass.
+# SSH's askpass: a dialog for the key's passphrase, or a yes/no to use a loaded key.
 
 askpass_os=$(uname -s)
 if [ "$askpass_os" = Darwin ]; then
@@ -26,6 +25,7 @@ end run
 APPLESCRIPT
 fi
 
+# The agent may have started before the desktop: find its Wayland socket.
 if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
 	for wayland_socket in "$XDG_RUNTIME_DIR"/wayland-*; do
 		[ -S "$wayland_socket" ] || continue
@@ -41,7 +41,7 @@ if [ "$askpass_os" = OpenBSD ]; then
 	exec zenity --entry --hide-text --timeout=15 --text="$*"
 fi
 
-# Record unexpected SSH prompts for later inspection.
+# Keep a log: an unexpected prompt is worth a look later.
 log="${XDG_STATE_HOME:-$HOME/.local/state}/askpass.log"
 mkdir -p "${log%/*}"
 printf '%s %s %s\n' "$(date '+%F %T')" "${SSH_ASKPASS_PROMPT:-passphrase}" "$*" >> "$log"

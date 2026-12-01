@@ -1,7 +1,6 @@
 #!/bin/sh
-# clip-image-save: wl-paste --watch (config/systemd/clip-watch.service) runs this on every
-# clipboard change. An image, Print screenshots included, goes to ~/vm-exchange/screenshots,
-# where the development VM finds it (bin/shot there). bin/clip-watch does the same on macOS.
+# Runs on every clipboard change (wl-paste --watch): images, screenshots included, are
+# saved to ~/vm-exchange/screenshots for the VM. bin/clip-watch is the macOS twin.
 cat >/dev/null
 wl-paste --list-types 2>/dev/null | grep -qx image/png || exit 0
 dir=$HOME/vm-exchange/screenshots

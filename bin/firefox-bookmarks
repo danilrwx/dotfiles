@@ -1,11 +1,10 @@
 #!/bin/sh
-# firefox-bookmarks [tab|window]: Firefox's own bookmarks (Ctrl+D, folders and all) in bin/x-menu, opened at once: a
-# new tab (SUPER+B), a new window (SUPER+SHIFT+B, `window`). The source is bookmarks.html, which
-# browser.bookmarks.autoExportHTML (the policy, etc/firefox/policies/policies.json) rewrites on every change, so the
-# list is current. A line matching no bookmark goes to the browser as an address, a bang ("!yt") or a search
-# (bin/web-url). Renaming and deleting stay in Firefox's bookmark manager.
+# firefox-bookmarks [tab|window|copy]: Firefox bookmarks in the menu (Super+B).
+# Firefox exports bookmarks.html on every change (a policy), so the list is current.
+# Anything typed that is not a bookmark goes to the browser as an address or a search.
 mode=${1:-tab}
-# the profile: Firefox names its directory itself, so the one that has an exported bookmarks.html is it
+
+# Firefox names the profile directory itself: take the one with an export.
 src=
 for moz in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "${MOZILLA_HOME:-$HOME/.mozilla}/firefox"; do
   for f in "$moz"/*/bookmarks.html; do [ -f "$f" ] && src=$f && break; done
@@ -13,8 +12,8 @@ for moz in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "${MOZILLA_HOME:-
 done
 [ -n "$src" ] || { notify-send -a firefox "Bookmarks" "no bookmarks yet"; exit 0; }
 
-# bookmarks.html is Netscape's: <DT><H3>folder</H3> then the <DL><p> it names, a </DL><p> closing a level, and a
-# <DT><A HREF="url">title</A> per bookmark inside one. The folder is the stack of open levels, the root one nameless
+# URL, title and folder per bookmark. In the file a <H3> names the <DL> that follows it,
+# so the folder is the stack of open <DL> levels.
 list=$(awk '
   function decode(text) {
     gsub(/&quot;/, "\"", text)
@@ -46,13 +45,13 @@ list=$(awk '
     print url "\t" title "\t" folder
   }' "$src")
 [ -n "$list" ] || { notify-send -a firefox "Bookmarks" "no bookmarks yet"; exit 0; }
-# title, or "folder / title", over the URL
+# "folder / title<tab>URL", one line per URL.
 menu=$(printf '%s\n' "$list" |
 	awk -F '\t' '!seen[$1]++ { t = ($2 == "" ? $1 : $2); print ($3 == "" ? t : $3 " / " t) "\t" $1 }' | sort -f)
 
 line=$(printf '%s\n' "$menu" | "$HOME/dotfiles/bin/x-menu" 'Bookmark:' 15) || exit 0
 url=$(printf '%s\n' "$menu" | LINE="$line" awk -F '\t' 'BEGIN { l = ENVIRON["LINE"] } $0 == l { print $2; exit }')
-# no bookmark matches what was typed: the browser gets it as an address, a bang or a search
+# Not a bookmark: an address, a !bang or a search.
 if [ -z "$url" ]; then
 	url=$("$HOME/dotfiles/bin/web-url" "$line") || exit 0
 fi
