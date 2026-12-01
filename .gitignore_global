@@ -1,18 +1,10 @@
-.aider*
-.pi
 .claude
 .claude-collective
-.cursor
-.taskmaster
 .aid
-.opencode
-.opencode.old
 .agents
-.auto-claude
 tags
 CLAUDE.md
 AGENTS.md
 AGENTS-RU.md
-AugmentChatHistory
 Session.vim
 

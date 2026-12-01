@@ -32,20 +32,15 @@ foot_configs() {
     fi
     mv "$foot_tmp" "$foot_config" || { rm -f "$foot_tmp"; return 1; }
   fi
-  retire_link .config/foot/terminus.ini config/foot/terminus.ini
 }
 
 labwc_configs() {
   labwc_dir=$HOME/.config/labwc
   if [ -L "$labwc_dir" ]; then backup "$labwc_dir" || return; fi
-  retire_link .config/labwc/kanshi.conf config/labwc/kanshi.conf || return
   for labwc_file in rc.xml autostart shutdown; do
     link "config/labwc/$labwc_file" "$labwc_dir/$labwc_file" || return
   done
   link config/labwc/environment "$labwc_dir/environment" || return
-  retire_link .cwmrc config/cwm/cwmrc || return
-  retire_link .xinitrc config/cwm/session || return
-  retire_link .xsession config/cwm/session || return
 }
 
 desktop_configs() {
@@ -62,10 +57,6 @@ desktop_configs() {
     link config/firefox/chrome/userChrome.css "$profile/chrome/userChrome.css" || return
     link config/firefox/chrome/userContent.css "$profile/chrome/userContent.css" || return
   done
-
-  retire_link .config/dunst config/dunst || return
-  retire_link .local/share/applications/info.desktop config/applications/info.desktop || return
-  retire_link .local/share/applications/yad-icon-browser.desktop config/applications/yad-icon-browser.desktop || return
   link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return
   link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf" || return
   link "$HOME/.config/dotfiles/theme/labwc-themerc" "$HOME/.local/share/themes/Dotfiles/openbox-3/themerc" || return
@@ -75,9 +66,6 @@ desktop_configs() {
     link "$HOME/.config/dotfiles/theme/settings.ini" "$HOME/.config/$g/settings.ini" || return
   done
   link config/fontconfig/fonts.conf "$HOME/.config/fontconfig/fonts.conf" || return
-
-  retire_link .config/environment.d/hidpi.conf config/environment.d/hidpi.conf || return
-  retire_link .config/environment.d/no-at-bridge.conf config/environment.d/no-at-bridge.conf || return
   [ "$platform" = debian ] || return 0
   link config/xdg-desktop-portal/labwc-portals.conf "$HOME/.config/xdg-desktop-portal/labwc-portals.conf" || return
   link config/environment.d/ssh-askpass.conf "$HOME/.config/environment.d/ssh-askpass.conf" || return

@@ -1,17 +1,11 @@
 # Vim without LSP
 
-The dotfiles configuration for recent Vim 9.1/9.2, focused on C and Zig, with occasional
+The only editor here: the root [`.vimrc`](../../.vimrc), linked to `~/.vimrc` by
+`./install`, for recent Vim 9.1/9.2, focused on C and Zig, with occasional
 Go reading. No ALE, plugin manager, external plugins or language servers.
 
-Run from a project directory:
-
-```sh
-vim -u ~/dotfiles/experiments/vim/vimrc
-```
-
-Open files after startup; options are applied to their native Vim filetypes.
-The standalone configuration uses fd for file search and ugrep for text search,
-with a grep fallback.
+Options are applied to the native Vim filetypes of the files you open. File
+search uses fd and text search uses ugrep, with a grep fallback.
 
 ## OpenBSD
 
@@ -48,11 +42,11 @@ among matching names. `:ScipTagsReferences` puts indexed references in quickfix.
 For Go, `gd` also jumps to the indexed definition. When there is no SCIP match
 and `godef` is installed, Vim can query `godef` with the current buffer contents.
 
-To install godef, build it with `experiments/vim/godef/go.mod`, which updates the analysis
+To install godef, build it with `config/vim/godef/go.mod`, which updates the analysis
 dependency for Go 1.27 without changing upstream source:
 
 ```sh
-cd ~/dotfiles/experiments/vim/godef
+cd ~/dotfiles/config/vim/godef
 mkdir -p ~/.local/bin
 GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/godef
 ```

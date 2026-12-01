@@ -3,8 +3,6 @@
 
 base_configs() {
   log "Linking configs"
-
-  retire_link .vimrc experiments/vim/vimrc || return
   for f in .gitconfig .gitignore_global .vimrc .tmux.conf; do
     link "$f" "$HOME/$f" || return
   done
@@ -18,12 +16,6 @@ base_configs() {
   for f in .profile .bash_profile .bashrc; do
     link "$f" "$HOME/$f" || return
   done
-  retire_link .zprofile .zprofile || return
-  retire_link .zshrc .zshrc || return
-  retire_link .config/maki config/maki || return
-
-  retire_link .config/htop config/htop || return
-  retire_link .config/nvim config/nvim || return
   link config/ctags "$HOME/.config/ctags" || return
   if [ -f /etc/dotfiles/dev-vm ]; then link config/k9s "$HOME/.config/k9s" || return; fi
 

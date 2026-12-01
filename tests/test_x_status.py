@@ -64,7 +64,6 @@ case "$*" in
   *) echo '2: wlan0 inet 192.0.2.2/24 scope global wlan0' ;;
 esac
 ''',
-            'iwctl': "#!/bin/sh\nprintf '    Connected network    Home & <WiFi>                                        \n    RSSI    -64 dBm\n'\n",
             'free': "#!/bin/sh\necho 'Mem: 32768 8192 4096 0 20480 24576'\n",
             'df': "#!/bin/sh\nprintf 'Avail\n666G\n'\n",
             'uptime': "#!/bin/sh\necho 'up 1 day, 2 hours'\n",
@@ -110,7 +109,7 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
         self.assertIn('<b>Audio</b>\nSpeaker · 60%', body)
         self.assertNotIn('Core Ultra', body)
         self.assertIn('<b>Microphone</b>\nBuilt-in Microphone · off', body)
-        self.assertIn('Home &amp; &lt;WiFi&gt; · -64 dBm', body)
+        self.assertIn('<b>Interface</b>\nwlan0', body)
         self.assertIn('192.0.2.2', body)
         self.assertIn('8.0 / 32.0 GiB', body)
         self.assertIn('666G free', body)
@@ -118,7 +117,7 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
         self.assertNotIn('hours', body)
         headings = re.findall(r'^<b>([^<]+)</b>$', body, re.M)
         self.assertEqual([h for h in headings if h not in ('Battery', 'Brightness')],
-                         ['Audio', 'Microphone', 'Headphones', 'Wi-Fi', 'IPv4',
+                         ['Audio', 'Microphone', 'Headphones', 'Interface', 'IPv4',
                           'Memory', 'Disk', 'Uptime'])
         self.assertIn('\n\n<b>', body)
 

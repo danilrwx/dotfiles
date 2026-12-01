@@ -49,7 +49,6 @@ If you already maintain that file, add new signing keys there as needed.
 - `vm/`: the development VM launcher, its host backends and image.
 - `bin/`: scripts on `PATH` everywhere.
 - `config/`, `etc/`: user and system configuration.
-- `experiments/`: configurations under trial.
 - `private/`: the private submodule.
 
 ## macOS
@@ -93,7 +92,8 @@ Firefox ESR from the Debian archive.
 The shared terminal palette is [`config/foot/pastel.ini`](config/foot/pastel.ini).
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
 Color Emoji as a fallback. New Foot windows pick up the selected theme.
-The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins.
+The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins
+([notes](config/vim/README.md)).
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 
 On a Debian machine with ACPI platform profiles and no power-profile daemon, an

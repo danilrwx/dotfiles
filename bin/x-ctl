@@ -1,6 +1,6 @@
 #!/bin/sh
-# $mod+x: pick Wi-Fi, Bluetooth, the removable drives (bin/x-drives), the sound output or input, the headset mode or
-# the power profile. Wi-Fi uses bin/wifi over iwctl; Bluetooth uses the picker in bin/bt;
+# $mod+x: pick Bluetooth, the removable drives (bin/x-drives), the sound output or input, the headset mode or
+# the power profile. Bluetooth uses the picker in bin/bt;
 # output, input and power are a second pick, the current one first: PipeWire's sinks or
 # sources by wpctl, or the machine's power profiles. headset flips the Bluetooth headset between headphones
 # (A2DP, the good sound, no mic) and handsfree (HFP, with the mic). vless drives bin/vpn-vless: on through TUN or as the
@@ -104,7 +104,6 @@ openvpn() {
 }
 power="$HOME/dotfiles/bin/x-power"
 choice=$({
-	if command -v iwctl >/dev/null && systemctl -q is-active iwd 2>/dev/null; then printf 'wifi\n'; fi
 	command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
 	command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
 	if command -v mpv >/dev/null && command -v systemd-run >/dev/null; then printf 'music\n'; fi
@@ -138,7 +137,6 @@ power)
 			exit 1
 		fi
 	' sh "$power" "$profile" ;;
-wifi)      exec "$HOME/dotfiles/bin/wifi" ;;
 drives)    exec "$HOME/dotfiles/bin/x-drives" ;;
 bluetooth) exec "$HOME/dotfiles/bin/bt" ;;
 output)    sound Sink output ;;
