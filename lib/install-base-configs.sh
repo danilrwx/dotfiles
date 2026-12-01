@@ -1,4 +1,4 @@
-# Configs every machine gets: Git, Vim, tmux, the shell, and Kitty on macOS.
+# Configs every machine gets: Git, Vim, tmux, the shell; Kitty on macOS; Firefox where it runs.
 # shellcheck shell=sh
 
 base_configs() {
@@ -9,7 +9,7 @@ base_configs() {
   git_allowed_signers || return
   ssh_known_github || return
   if [ "${platform:-}" = macos ]; then
-    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs
+    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs && firefox_configs
     return
   fi
 
@@ -95,4 +95,24 @@ init_private() {
   if ! git -C private symbolic-ref -q HEAD >/dev/null; then
     git -C private checkout -q master || return
   fi
+}
+
+# The Firefox profiles that have been opened at least once.
+firefox_profiles() {
+  for firefox_profile in "$HOME"/.config/mozilla/firefox/* "$HOME"/.mozilla/firefox/* \
+    "$HOME/Library/Application Support/Firefox/Profiles"/*; do
+    [ ! -f "$firefox_profile/prefs.js" ] || printf '%s\n' "$firefox_profile"
+  done
+}
+
+# Our preferences and theme in every profile.
+firefox_configs() {
+  while IFS= read -r firefox_profile; do
+    [ -n "$firefox_profile" ] || continue
+    link config/firefox/user.js "$firefox_profile/user.js" || return
+    link config/firefox/chrome/userChrome.css "$firefox_profile/chrome/userChrome.css" || return
+    link config/firefox/chrome/userContent.css "$firefox_profile/chrome/userContent.css" || return
+  done <<PROFILES
+$(firefox_profiles)
+PROFILES
 }

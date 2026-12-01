@@ -48,12 +48,7 @@ desktop_configs() {
   labwc_configs || return
   foot_configs || return
 
-  for profile in "$HOME"/.config/mozilla/firefox/* "$HOME"/.mozilla/firefox/*; do
-    [ -f "$profile/prefs.js" ] || continue
-    link config/firefox/user.js "$profile/user.js" || return
-    link config/firefox/chrome/userChrome.css "$profile/chrome/userChrome.css" || return
-    link config/firefox/chrome/userContent.css "$profile/chrome/userContent.css" || return
-  done
+  firefox_configs || return
   link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return
   link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf" || return
   link "$HOME/.config/dotfiles/theme/labwc-themerc" "$HOME/.local/share/themes/Dotfiles/openbox-3/themerc" || return
