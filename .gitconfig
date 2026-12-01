@@ -57,8 +57,9 @@
 [mergetool "vimdiff"]
     cmd = "vim -d \"$LOCAL\" \"$REMOTE\" \"$MERGED\" -c 'wincmd w' -c 'wincmd J'"
 
-[includeIf "gitdir:~/w/"]
-    path = ~/dotfiles/private/work.gitconfig
+# Work repositories live in ~/w/deckhouse; the rest of ~/w is personal.
+[includeIf "gitdir:~/w/deckhouse/"]
+    path = ~/dotfiles/config/git/work.gitconfig
 
 # [url "ssh://git@fox.flant.com/"]
 # 	insteadOf = https://fox.flant.com/
