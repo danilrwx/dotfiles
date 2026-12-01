@@ -1,0 +1,34 @@
+name: checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    # The tests expect Debian, as the development VM is.
+    container: debian:13
+    steps:
+      - name: Install the tools the tests and scripts use
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git python3 shellcheck bash jq openssh-client procps file unzip vim
+      - uses: actions/checkout@v4
+      - name: Tests
+        # As a regular user: the installer behaves differently for root.
+        run: |
+          useradd --create-home ci
+          chown -R ci .
+          runuser -u ci -- python3 -m unittest discover -s tests -v
+      - name: Shell syntax
+        run: |
+          for script in install lib/install*.sh vm/lima; do sh -n "$script" || exit; done
+      - name: ShellCheck
+        run: |
+          shellcheck -x -S warning install vm/vm lib/install*.sh config/themes/build
+          shellcheck -S warning $(grep -lE '^#!.*\b(sh|bash)\b' bin/*)
+      - name: Theme files are up to date
+        run: config/themes/build --check
