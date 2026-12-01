@@ -95,14 +95,6 @@ link() {
   esac
 }
 
-retire_link() {
-  retired_dst=$HOME/$1
-  retired_src=$HOME/dotfiles/$2
-  [ -L "$retired_dst" ] && [ "$(readlink "$retired_dst")" = "$retired_src" ] || return 0
-
-  backup "$retired_dst"
-}
-
 put() {
   put_src=${3:-etc/${1#/etc/}}
   put_dst=$1

@@ -127,53 +127,21 @@ class InstallerTest(unittest.TestCase):
         config = config_dir / "foot.ini"
         old = "include=~/.config/foot/terminus.ini\n"
         config.write_text(old)
-        font = config_dir / "terminus.ini"
-        target = self.home / "dotfiles/config/foot/terminus.ini"
-        font.symlink_to(target)
 
         self.run_install("--configs")
 
         self.assertIn("font=Iosevka:pixelsize=16,Noto Color Emoji:pixelsize=18\n", config.read_text())
         self.assertNotIn("terminus.ini", config.read_text())
-        self.assertFalse(font.is_symlink())
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         self.assertEqual((archive / str(config).lstrip("/")).read_text(), old)
-        self.assertEqual((archive / str(font).lstrip("/")).readlink(), target)
 
-    def test_retired_menu_override_preserves_user_files(self):
-        self.managed_labwc()
-        apps = self.home / ".local/share/applications"
-        apps.mkdir(parents=True)
-        managed = apps / "info.desktop"
-        target = self.home / "dotfiles/config/applications/info.desktop"
-        managed.symlink_to(target)
-        custom = apps / "yad-icon-browser.desktop"
-        custom.write_text("[Desktop Entry]\nName=My Icon Browser\n")
-
-        self.run_install("--configs")
-
-        self.assertFalse(managed.is_symlink())
-        self.assertEqual(custom.read_text(), "[Desktop Entry]\nName=My Icon Browser\n")
-        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
-        self.assertEqual((archive / str(managed).lstrip("/")).readlink(), target)
-        before = snapshot(self.home)
-        self.run_install("--configs")
-        self.assertEqual(snapshot(self.home), before)
-
-    def test_retired_environment_links_and_askpass_export(self):
+    def test_profile_exports_askpass(self):
         self.managed_labwc()
         definitions = self.home / ".config/environment.d"
         definitions.mkdir(parents=True)
-        sources = self.home / "dotfiles/config/environment.d"
-        for name in ("hidpi.conf", "no-at-bridge.conf", "ssh-askpass.conf"):
-            (definitions / name).symlink_to(sources / name)
-
+        (definitions / "ssh-askpass.conf").symlink_to(
+            self.home / "dotfiles/config/environment.d/ssh-askpass.conf")
         self.run_install("--configs")
-        archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
-        for name in ("hidpi.conf", "no-at-bridge.conf"):
-            link = definitions / name
-            self.assertFalse(link.is_symlink())
-            self.assertEqual((archive / str(link).lstrip("/")).readlink(), sources / name)
 
         script = r'''
 . "$HOME/.profile"
@@ -227,10 +195,6 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         (self.home / ".bashrc").write_text("old bash config\n")
         (self.home / ".bashrc.bak").write_text("older bash config\n")
         (self.home / ".vimrc").write_text("old Vim config\n")
-        retired = self.home / ".config/nvim"
-        retired.parent.mkdir()
-        retired.symlink_to(self.home / "dotfiles/config/nvim")
-        (self.home / ".config/htop").symlink_to("missing-htop-config")
         self.run_install("--configs")
         runs = list((self.home / ".local/state/dotfiles/backups").iterdir())
         self.assertEqual(len(runs), 1)
@@ -239,9 +203,6 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.assertEqual((archive / ".bashrc.bak").read_text(), "older bash config\n")
         self.assertEqual((archive / ".vimrc").read_text(), "old Vim config\n")
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
-        self.assertFalse(retired.is_symlink())
-        self.assertEqual((archive / ".config/nvim").readlink(), self.home / "dotfiles/config/nvim")
-        self.assertEqual(os.readlink(self.home / ".config/htop"), "missing-htop-config")
         first = snapshot(runs[0])
         (self.home / ".bashrc").unlink()
         (self.home / ".bashrc").write_text("second generation\n")

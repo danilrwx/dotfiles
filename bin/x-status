@@ -52,15 +52,10 @@ headphones() {
 }
 
 network() {
-  local device info address
+  local device address
   device=$(ip -4 route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
   if [ -z "$device" ]; then row 'Connection' 'offline'; return; fi
-  info=$(timeout 2 iwctl station "$device" show 2>/dev/null | awk '
-    /^[[:space:]]*Connected network[[:space:]]/ {sub(/^[[:space:]]*Connected network[[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); name=$0}
-    /^[[:space:]]*RSSI[[:space:]]/ {signal=$2 " " $3}
-    END {if (name!="") {printf "%s", name; if (signal!="") printf " · %s", signal}}')
-  if [ -n "$info" ]; then row 'Wi-Fi' "$info"
-  else row 'Interface' "$device"; fi
+  row 'Interface' "$device"
   address=$(ip -4 -o addr show dev "$device" scope global | awk 'NR==1 {sub(/\/.*/, "", $4); print $4}')
   [ -z "$address" ] || row 'IPv4' "$address"
 }
