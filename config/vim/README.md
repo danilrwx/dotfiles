@@ -57,6 +57,8 @@ Dark is the default, using the terminal palette. `:ThemeLight` switches to an
 e-ink-style light theme: a white background, grayscale syntax and bold
 keywords. `:ThemeDark` restores the dark theme locally. Space u t toggles the
 whole desktop using x-theme. Open Vim sessions follow desktop theme changes within a second.
+Without a desktop theme (the development VM, SSH) Vim asks the terminal for its
+background color at startup and whenever it regains focus, and picks the theme to match.
 The light theme uses true color in Foot.
 
 ## Keys and workflow

@@ -72,13 +72,35 @@ function! s:Theme(background) abort
 endfunction
 command! ThemeDark call s:Theme('dark')
 command! ThemeLight call s:Theme('light')
+" No desktop theme here (the VM, SSH): the terminal knows. Ask for its background;
+" the answer lands in v:termrbgresp, as "rgb:ffff/ffff/ffff".
+let s:theme_file = expand('~/.config/dotfiles/theme/name')
+let s:ask_terminal = !has('macunix') && !filereadable(s:theme_file) && &term =~# '^\(xterm\|tmux\|foot\)'
+if s:ask_terminal
+  " Vim reads the answer only when it knows the question.
+  let &t_RB = "\e]11;?\e\\"
+endif
+function! s:AskTerminal() abort
+  if s:ask_terminal
+    call echoraw(&t_RB)
+  endif
+endfunction
+function! s:TerminalTheme() abort
+  let rgb = matchlist(v:termrbgresp, 'rgb:\(\x\x\)\x*/\(\x\x\)\x*/\(\x\x\)')
+  if empty(rgb)
+    return get(s:, 'global_theme', 'dark')
+  endif
+  let [red, green, blue] = map(rgb[1:3], {_, channel -> str2nr(channel, 16)})
+  return 299 * red + 587 * green + 114 * blue > 127500 ? 'light' : 'dark'
+endfunction
 function! s:SyncTheme() abort
   if has('macunix')
     let appearance = system('/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null')
     let mode = trim(appearance) ==# 'Dark' ? 'dark' : 'light'
+  elseif filereadable(s:theme_file)
+    let mode = get(readfile(s:theme_file), 0, 'dark')
   else
-    let path = expand('~/.config/dotfiles/theme/name')
-    let mode = filereadable(path) ? get(readfile(path), 0, 'dark') : 'dark'
+    let mode = s:TerminalTheme()
   endif
   if mode !=# get(s:, 'global_theme', '')
     let s:global_theme = mode
@@ -271,7 +293,8 @@ command! -nargs=* GoDoc call GoDoc(<q-args>)
 augroup native_config
   autocmd!
   autocmd ColorScheme * call s:Colors()
-  autocmd FocusGained * call s:SyncTheme()
+  autocmd FocusGained * call s:AskTerminal() | call s:SyncTheme()
+  autocmd TermResponseAll background call s:SyncTheme()
   autocmd BufReadPost * call RestorePosition()
   autocmd TextYankPost * call OnYank()
   autocmd BufRead,BufNewFile *.yaml,*.tpl setlocal filetype=helm
