@@ -54,8 +54,13 @@ If you already maintain that file, add new signing keys there as needed.
 ## macOS
 
 The macOS installer uses the system SSH client, agent and clipboard tools, and
-installs Kitty (in `~/Applications`) and Lima (in `~/.local/opt/lima`) from
-their release archives when they are missing. Kitty uses Iosevka, Option as
+installs Kitty, Firefox ESR and [Type](https://gigatype.app) (in `~/Applications`) and Lima (in
+`~/.local/opt/lima`) from their release archives when they are missing.
+Firefox gets the same policies, preferences and theme as on Debian; its
+profile appears on first launch, so run `./install --configs` once after that.
+Type is dictation in Russian that stays on the machine; turn off its Dock icon
+in its settings to keep it out of Command-Tab.
+Kitty uses Iosevka, Option as
 Alt, and follows the system appearance with themes generated from the Foot
 palettes ([`pastel.ini`](config/foot/pastel.ini) and
 [`light/foot.ini`](config/themes/light/foot.ini)). Re-run `./install --configs`
@@ -76,7 +81,9 @@ Two settings are left to do by hand in System Settings:
 
 Debian uses greetd with tuigreet and the package's Labwc session. Reboot after
 the first desktop installation. The installer applies Firefox policies to
-Firefox ESR from the Debian archive.
+Firefox ESR from the Debian archive. On amd64 it also installs
+[Type](https://gigatype.app) for dictation; its package lets the logged-in user
+read the keyboards (for the push-to-talk key) and type through ydotool.
 
 - **Super+Return** opens Foot. **Super+D** opens the launcher.
 - **Super+1…5** switches workspaces. Add **Shift** to move a window.

@@ -67,8 +67,8 @@ install_configs() {
 install_macos() {
   . ./lib/install-host-macos.sh
   . ./lib/install-lima.sh
-  . ./lib/install-kitty.sh
-  macos_host && base_configs && install_lima && install_kitty
+  . ./lib/install-apps-macos.sh
+  macos_host && base_configs && install_lima && install_kitty && install_firefox && install_type
 }
 
 # /etc/dotfiles/dev-vm marks the development VM (vm/lima.yaml).
@@ -85,7 +85,7 @@ install_debian() {
   . ./lib/install-lima.sh
   . ./lib/install-vpn.sh
   debian_base && base_configs && debian_desktop && debian_doas persist && desktop_configs &&
-    debian_host && debian_lima && debian_vpn
+    debian_host && debian_type && debian_lima && debian_vpn
 }
 
 install_openbsd() {

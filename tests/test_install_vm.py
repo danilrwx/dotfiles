@@ -23,8 +23,49 @@ class VMInstallTest(unittest.TestCase):
         kitty.parent.mkdir(parents=True)
         kitty.write_text("#!/bin/sh\nexit 0\n")
         kitty.chmod(0o755)
-        self.shell(". ./lib/install.sh; . ./lib/install-lima.sh; . ./lib/install-kitty.sh; install_lima; install_kitty")
+        self.shell(". ./lib/install.sh; . ./lib/install-lima.sh; . ./lib/install-apps-macos.sh; install_lima; install_kitty")
         self.assertFalse(self.calls.exists())
+
+    def test_firefox_on_macos_gets_the_policies_and_its_profiles_our_settings(self):
+        app = self.home / "Applications/Firefox.app"
+        app.mkdir(parents=True)
+        profile = self.home / "Library/Application Support/Firefox/Profiles/abc.default"
+        profile.mkdir(parents=True)
+        (profile / "prefs.js").write_text("")
+        fresh = profile.with_name("fresh.default")
+        fresh.mkdir()
+        script = ". ./lib/install.sh; . ./lib/install-base-configs.sh; . ./lib/install-apps-macos.sh; install_firefox"
+        self.shell(script)
+        self.shell(script)
+
+        self.assertFalse(self.calls.exists())
+        policies = app / "Contents/Resources/distribution/policies.json"
+        self.assertEqual(policies.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
+        dotfiles = self.home / "dotfiles/config/firefox"
+        self.assertEqual((profile / "user.js").readlink(), dotfiles / "user.js")
+        self.assertEqual((profile / "chrome/userChrome.css").readlink(), dotfiles / "chrome/userChrome.css")
+        self.assertFalse((fresh / "user.js").exists())
+
+    def test_type_is_installed_on_amd64_once(self):
+        self.tool("dpkg-query", 'printf %s "$TYPE_NOW"')
+        script = r'''
+. ./lib/install.sh
+. ./lib/install-host-debian.sh
+dpkg() { echo "$ARCH"; }
+fetch() { echo "fetch ${1##*/}"; : > "$2"; }
+admin() { echo "admin $1 $2 $3 $4 ${5##*/}"; }
+debian_type
+'''
+        for arch, now, expected in (
+            ("arm64", "", []),
+            ("amd64", "4.0.0", []),
+            ("amd64", "", ["fetch Type-3.1.1-linux-amd64.deb",
+                           "admin apt-get install -y --no-install-recommends gigatype.deb"]),
+        ):
+            with self.subTest(arch=arch, now=now):
+                self.env.update(ARCH=arch, TYPE_NOW=now)
+                calls = [line for line in self.shell(script).stdout.splitlines() if not line.startswith("\x1b")]
+                self.assertEqual(calls, expected)
 
     def test_debian_host_gets_qemu_for_its_architecture_and_the_kvm_group(self):
         script = r'''

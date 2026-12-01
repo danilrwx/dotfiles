@@ -1,18 +1,23 @@
 /* From config/themes/templates: edit there, then run config/themes/build. */
-/* The compositor draws the outer frame; suppress Firefox's GTK decorations. */
 :root[windowtype="navigator:browser"] {
-  appearance: none !important;
-  box-shadow: none !important;
   font-family: Iosevka, monospace !important;
 }
-:root[windowtype="navigator:browser"] > body {
-  border-radius: 0 !important;
-}
 
-/* Match the laptop's curved screen corners when maximized. */
-:root[windowtype="navigator:browser"][sizemode="maximized"] > body {
-  border-radius: 12px !important;
-  overflow: clip !important;
+/* On Labwc the compositor draws the outer frame; suppress Firefox's GTK decorations. */
+@media (-moz-platform: linux) {
+  :root[windowtype="navigator:browser"] {
+    appearance: none !important;
+    box-shadow: none !important;
+  }
+  :root[windowtype="navigator:browser"] > body {
+    border-radius: 0 !important;
+  }
+
+  /* Match the laptop's curved screen corners when maximized. */
+  :root[windowtype="navigator:browser"][sizemode="maximized"] > body {
+    border-radius: 12px !important;
+    overflow: clip !important;
+  }
 }
 
 /* Light palette; dark-mode colors remain Firefox defaults. */
