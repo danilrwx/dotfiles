@@ -1,8 +1,0 @@
-[Unit]
-Description=Save clipboard images for the development VM
-PartOf=graphical-session.target
-ConditionEnvironment=WAYLAND_DISPLAY
-
-[Service]
-ExecStart=/usr/bin/wl-paste --watch %h/dotfiles/bin/clip-image-save
-Restart=on-failure

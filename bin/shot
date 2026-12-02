@@ -1,7 +1,0 @@
-#!/bin/sh
-# shot [N]: paths of the latest N images copied on the host (default 1), newest first.
-dir=/mnt/exchange/screenshots
-[ -d "$dir" ] || dir=$HOME/vm-exchange/screenshots
-[ -d "$dir" ] || { printf 'shot: no screenshots directory\n' >&2; exit 1; }
-# shellcheck disable=SC2012 # names are macOS's own: "Screenshot <date> at <time>.png"
-ls -t "$dir"/*.png 2>/dev/null | head -n "${1:-1}" | grep . || { printf 'shot: no screenshots yet\n' >&2; exit 1; }

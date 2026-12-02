@@ -68,10 +68,7 @@ the key. It stays usable without manual steps:
   to `clip`. It reaches the host clipboard through the terminal (OSC 52),
   which Kitty and foot accept, also through a tmux on the host.
 - **Screenshots and images into the VM:** a screenshot goes to the clipboard
-  as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on Labwc. Every image
-  that lands on the clipboard is also saved to `~/vm-exchange/screenshots`,
-  which the VM sees as `/mnt/exchange/screenshots`: by a launchd agent on the
-  Mac ([`bin/clip-watch`](../bin/clip-watch)) and by `wl-paste --watch` on
-  Debian ([`bin/clip-image-save`](../bin/clip-image-save)). In the VM, `shot` prints the latest one's path
-  (`shot 3` the last three); hand it to the agent, or ask it to look at the
-  latest screenshot there.
+  as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on Labwc. With the VM
+  open through [`box`](https://github.com/danilrwx/box), Ctrl+V in an agent
+  there pastes it: box hands the image on the host clipboard to the program
+  that asks. Nothing is saved on the way.
