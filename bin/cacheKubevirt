@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: $(basename "$0") [repo-root|werf.inc.yaml]" >&2
+}
+
+if [[ $# -gt 1 ]]; then
+  usage
+  exit 2
+fi
+
+input="${1:-.}"
+if [[ -d "$input" ]]; then
+  target="$input/images/virt-artifact/werf.inc.yaml"
+else
+  target="$input"
+fi
+
+if [[ ! -f "$target" ]]; then
+  echo "File not found: $target" >&2
+  exit 1
+fi
+
+python3 - "$target" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+
+cache_line = '  installCacheVersion: "{{ now | date "Mon Jan 2 15:04:05 MST 2006" }}"'
+echo_line = '    echo "$date"'
+
+if cache_line in text and echo_line in text:
+    print(f"Already patched: {path}")
+    raise SystemExit(0)
+
+if cache_line not in text:
+    marker = "shell:\n  install:\n"
+    if marker not in text:
+        raise SystemExit(f"Cannot find install block marker in {path}")
+    text = text.replace(marker, f"shell:\n{cache_line}\n  install:\n", 1)
+
+if echo_line not in text:
+    marker = "  install:\n  - |\n"
+    if marker not in text:
+        raise SystemExit(f"Cannot find shell script marker in {path}")
+    text = text.replace(marker, f"  install:\n  - |\n{echo_line}\n", 1)
+
+path.write_text(text)
+print(f"Patched: {path}")
+PY

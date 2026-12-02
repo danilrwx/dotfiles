@@ -1,0 +1,11 @@
+#!/bin/sh
+# mpo [TAG|PR]: the image tag of the virtualization ModulePullOverride. Without an
+# argument, print it; with one, set it. A bare number is a pull request: 1234 is pr1234.
+if [ $# -lt 1 ]; then
+  exec kubectl get mpo virtualization -o jsonpath='{.spec.imageTag}{"\n"}'
+fi
+case $1 in
+  *[!0-9]*) tag=$1 ;;
+  *) tag=pr$1 ;;
+esac
+exec kubectl patch mpo virtualization --type merge -p "{\"spec\":{\"imageTag\":\"$tag\"}}"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Logs of virt-handler on a node picked with fzf. Arguments go to kubectl logs (-f, --tail).
+node=$(kubectl get node -o name | cut -d/ -f2 | fzf) || exit $?
+pod=$(kubectl get pod -n d8-virtualization --field-selector "spec.nodeName=$node" -o name | grep /virt-handler- | head -1)
+[ -n "$pod" ] || { printf 'No virt-handler on %s.\n' "$node" >&2; exit 1; }
+exec kubectl logs -n d8-virtualization "$pod" "$@"
