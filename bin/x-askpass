@@ -38,8 +38,10 @@ askers() {
 
 # The agent's question names the key and nothing else. Say who wants it.
 askpass_text=$*
-case ${SSH_ASKPASS_PROMPT:-}:$askpass_text in
-	confirm:'Allow use of key'*)
+# Not on macOS yet: the dialog stopped appearing there with this on.
+case $askpass_os:${SSH_ASKPASS_PROMPT:-}:$askpass_text in
+	Darwin:*) ;;
+	*:confirm:'Allow use of key'*)
 		askpass_who=$(askers)
 		if [ -n "$askpass_who" ]; then
 			askpass_text="$askpass_text

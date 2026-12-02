@@ -172,6 +172,7 @@ esac
                                        "X_ASKPASS_DIALOG": str(self.stubs / "dialog")})
         return shown.read_text()
 
+    @unittest.skip("off on macOS until the dialog is seen to appear there with it")
     def test_askpass_says_who_asks_for_the_key_on_macos(self):
         # The script holds what it inherited from the agent: the listening socket and two accepted ones. Their other
         # ends belong to an ssh that git started and to the shared connection to the VM. Input and output do not count.
