@@ -152,6 +152,60 @@ macos_host
         self.assertIn('if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128', script.read_text())
         self.assertIn("with hidden answer", script.read_text())
 
+    def asked(self, system, sockets, prompt="Allow use of key danil@mac?\nKey fingerprint SHA256:abc."):
+        """What the dialog is given when the agent asks, with these sockets open on the machine."""
+        self.tool("uname", f"echo {system}")
+        self.tool("lsof", sockets)
+        self.tool("ss", sockets)
+        self.tool("ps", r'''
+case "$*" in
+  *" 700") echo "ssh git@github.com git-receive-pack 'danilrwx/box.git'" ;;
+  *" 800") echo "ssh: /Users/danil/.lima/default/ssh.sock [mux]" ;;
+  *" 900") echo "some other program" ;;
+esac
+''')
+        shown = self.root / "shown"
+        self.tool("osascript", 'cat > /dev/null; printf "%s" "$3" > "$SHOWN"; echo yes')
+        self.tool("dialog", 'printf "%s" "$1" > "$SHOWN"')
+        subprocess.run([test_host.REPO / "bin/x-askpass", prompt], check=True, capture_output=True, text=True,
+                       env=self.env | {"SHOWN": str(shown), "SSH_ASKPASS_PROMPT": "confirm",
+                                       "X_ASKPASS_DIALOG": str(self.stubs / "dialog")})
+        return shown.read_text()
+
+    def test_askpass_says_who_asks_for_the_key_on_macos(self):
+        # The script holds what it inherited from the agent: the listening socket and two accepted ones. Their other
+        # ends belong to an ssh that git started and to the shared connection to the VM. Input and output do not count.
+        shown = self.asked("Darwin", r'''cat <<EOF
+COMMAND   PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+sh        $X_ASKPASS_PID danil    1u  unix 0xaaa1      0t0      ->0xccc9
+sh        $X_ASKPASS_PID danil    3u  unix 0xaaa3      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+sh        $X_ASKPASS_PID danil    5u  unix 0xaaa5      0t0      ->0xbbb7
+sh        $X_ASKPASS_PID danil    6u  unix 0xaaa6      0t0      ->0xbbb8
+ssh       700 danil    3u  unix 0xbbb7      0t0      ->0xaaa5
+ssh       800 danil    9u  unix 0xbbb8      0t0      ->0xaaa6
+other     900 danil    4u  unix 0xccc9      0t0      ->0xaaa1
+other     900 danil    7u  unix 0xddd1      0t0      ->0xddd2
+EOF''')
+        self.assertEqual(shown.splitlines(), [
+            "Allow use of key danil@mac?", "Key fingerprint SHA256:abc.", "", "Asked by:",
+            "ssh git@github.com git-receive-pack 'danilrwx/box.git'",
+            "ssh: /Users/danil/.lima/default/ssh.sock [mux], for a program on that machine"])
+
+    def test_askpass_says_who_asks_for_the_key_on_linux(self):
+        shown = self.asked("Linux", r'''cat <<EOF
+u_str LISTEN 0 128 /run/user/1000/openssh_agent 5000 * 0 users:(("ss",pid=41,fd=3),("x-askpass",pid=$X_ASKPASS_PID,fd=3))
+u_str ESTAB 0 0 /run/user/1000/openssh_agent 5001 * 6001 users:(("ss",pid=41,fd=4),("x-askpass",pid=$X_ASKPASS_PID,fd=4))
+u_str ESTAB 0 0 * 6001 * 5001 users:(("ssh",pid=700,fd=3))
+u_str ESTAB 0 0 * 5002 * 6002 users:(("x-askpass",pid=$X_ASKPASS_PID,fd=1))
+u_str ESTAB 0 0 * 6002 * 5002 users:(("other",pid=900,fd=4))
+EOF''')
+        self.assertEqual(shown.splitlines()[2:], ["", "Asked by:", "ssh git@github.com git-receive-pack 'danilrwx/box.git'"])
+
+    def test_askpass_adds_nothing_when_it_cannot_tell_or_was_not_asked_that(self):
+        question = "Allow use of key danil@mac?\nKey fingerprint SHA256:abc."
+        self.assertEqual(self.asked("Darwin", "exit 1"), question)
+        self.assertEqual(self.asked("Linux", "true"), question)
+
     def test_kitty_uses_foot_palettes_for_both_appearances(self):
         self.tool("uname", "echo Darwin")
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
