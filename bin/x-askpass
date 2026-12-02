@@ -32,10 +32,51 @@ askers() {
 		[ "$asker_pid" != "$PPID" ] || continue
 		asker=$(ps -o args= -p "$asker_pid" 2>/dev/null | cut -c1-160)
 		[ -n "$asker" ] || continue
-		# A shared connection to a machine: the key is wanted by a program there.
-		case $asker in *'[mux]'*) asker="$asker, for a program on that machine" ;; esac
-		printf '%s\n' "$asker"
+		case $asker in
+			'ssh: '*' [mux]'*)
+				# A shared connection to a machine: the key is wanted by a program there, and
+				# the machine can say which.
+				asker=${asker#ssh: }
+				asker=${asker%% \[mux\]*}
+				asker_there=$(there "$asker")
+				case $asker in "$HOME"/*) asker="~${asker#"$HOME"}" ;; esac
+				printf '%s\n' "${asker_there:-a program}" "  on the machine behind $asker" ;;
+			*) printf '%s\n' "$asker" ;;
+		esac
 	done
+}
+
+# What a machine is asked: the commands of whoever has a connection open to an agent
+# socket that sshd made there for forwarding (/tmp/ssh-XXXXXXXXXX/agent.N).
+there_ask=$(cat <<'THERE'
+ss -Hxp 2>/dev/null | awk '
+  match($0, /pid=[0-9]+/) { owner[$6] = substr($0, RSTART + 4, RLENGTH - 4) }
+  $2 == "ESTAB" && $5 ~ /\/ssh-[A-Za-z0-9]+\/agent\.[0-9]+$/ { peer[$8] = 1 }
+  END { for (p in peer) if (p in owner) print owner[p] }' | sort -un | head -3 | while read -r p; do ps -o args= -p "$p" | cut -c1-160; done
+THERE
+)
+
+# there CONTROL: ask the machine behind this shared connection. It goes over the
+# connection that is already open, so nothing is asked of the agent for it; two seconds
+# at most, and no answer is an answer too.
+there() {
+	there_out=$(mktemp) || return 0
+	# In the background and watched: whatever the connection does, the question is not held up.
+	{
+		ssh -S "$1" -O check machine > /dev/null 2>&1 &&
+			ssh -S "$1" -o BatchMode=yes machine "$there_ask" > "$there_out" 2>/dev/null
+	} < /dev/null &
+	there_pid=$!
+	there_wait=0
+	while kill -0 "$there_pid" 2>/dev/null && [ "$there_wait" -lt 20 ]; do
+		sleep 0.1
+		there_wait=$((there_wait + 1))
+	done
+	# The ssh it may have left running as well.
+	pkill -P "$there_pid" 2>/dev/null
+	kill "$there_pid" 2>/dev/null
+	cat "$there_out"
+	rm -f "$there_out"
 }
 
 # The agent's question names the key and nothing else. Say who wants it.

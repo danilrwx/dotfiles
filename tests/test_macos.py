@@ -3,6 +3,7 @@ import plistlib
 import shlex
 import shutil
 import subprocess
+import time
 import unittest
 
 import test_host
@@ -152,7 +153,7 @@ macos_host
         self.assertIn('if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128', script.read_text())
         self.assertIn("with hidden answer", script.read_text())
 
-    def asked(self, system, sockets, prompt="Allow use of key danil@mac?\nKey fingerprint SHA256:abc."):
+    def asked(self, system, sockets, prompt="Allow use of key danil@mac?\nKey fingerprint SHA256:abc.", **env):
         """What the dialog is given when the agent asks, with these sockets open on the machine."""
         self.tool("uname", f"echo {system}")
         self.tool("lsof", sockets)
@@ -161,10 +162,23 @@ macos_host
         script.write_text((test_host.REPO / "bin/x-askpass").read_text().replace("/usr/sbin/lsof", str(self.stubs / "lsof")))
         script.chmod(0o755)
         self.tool("ss", sockets)
+        # The shared connection is alive, and the machine behind it answers what it is asked.
+        self.tool("ssh", r'''
+[ "$1 $2" = "-S /Users/danil/.lima/default/ssh.sock" ] || [ "$1 $2" = "-S $HOME/.ssh/box-server-abc" ] || exit 1
+case "$3" in
+  -O) exit 0 ;;
+  -o) case "${THERE:-knows}" in
+        knows) [ "$4 $5" = "BatchMode=yes machine" ] && case $6 in *"ss -Hxp"*) echo "git push origin master" ;; esac ;;
+        silent) ;;
+        hangs) sleep 30 ;;
+      esac ;;
+esac
+''')
         self.tool("ps", r'''
 case "$*" in
   *" 700") echo "ssh git@github.com git-receive-pack 'danilrwx/box.git'" ;;
-  *" 800") echo "ssh: /Users/danil/.lima/default/ssh.sock [mux]" ;;
+  *" 800") echo "ssh: /Users/danil/.lima/default/ssh.sock [mux]                          " ;;
+  *" 801") echo "ssh: $HOME/.ssh/box-server-abc [mux]" ;;
   *" 900") echo "some other program" ;;
 esac
 ''')
@@ -173,7 +187,7 @@ esac
         self.tool("dialog", 'printf "%s" "$1" > "$SHOWN"')
         subprocess.run([script, prompt], check=True, capture_output=True, text=True,
                        env=self.env | {"SHOWN": str(shown), "SSH_ASKPASS_PROMPT": "confirm",
-                                       "X_ASKPASS_DIALOG": str(self.stubs / "dialog")})
+                                       "X_ASKPASS_DIALOG": str(self.stubs / "dialog")} | env)
         return shown.read_text()
 
     def test_askpass_says_who_asks_for_the_key_on_macos(self):
@@ -196,7 +210,7 @@ EOF''')
         self.assertEqual(shown.splitlines(), [
             "Allow use of key danil@mac?", "Key fingerprint SHA256:abc.", "", "Asked by:",
             "ssh git@github.com git-receive-pack 'danilrwx/box.git'",
-            "ssh: /Users/danil/.lima/default/ssh.sock [mux], for a program on that machine"])
+            "git push origin master", "  on the machine behind /Users/danil/.lima/default/ssh.sock"])
 
     def test_askpass_says_who_asks_for_the_key_on_linux(self):
         shown = self.asked("Linux", r'''cat <<EOF
@@ -207,6 +221,20 @@ u_str ESTAB 0 0 * 5002 * 6002 users:(("x-askpass",pid=$X_ASKPASS_PID,fd=1))
 u_str ESTAB 0 0 * 6002 * 5002 users:(("other",pid=900,fd=4))
 EOF''')
         self.assertEqual(shown.splitlines()[2:], ["", "Asked by:", "ssh git@github.com git-receive-pack 'danilrwx/box.git'"])
+
+    MUX = r'''cat <<EOF
+u_str ESTAB 0 0 /run/user/1000/openssh_agent 5001 * 6001 users:(("x-askpass",pid=$X_ASKPASS_PID,fd=4))
+u_str ESTAB 0 0 * 6001 * 5001 users:(("ssh",pid=801,fd=3))
+EOF'''
+
+    def test_askpass_asks_the_machine_which_program_wants_the_key(self):
+        behind = "  on the machine behind ~/.ssh/box-server-abc"
+        self.assertEqual(self.asked("Linux", self.MUX).splitlines()[3:], ["Asked by:", "git push origin master", behind])
+        # A machine that cannot say, or does not answer in time, is still named, and the question is not held up.
+        self.assertEqual(self.asked("Linux", self.MUX, THERE="silent").splitlines()[4:], ["a program", behind])
+        began = time.monotonic()
+        self.assertEqual(self.asked("Linux", self.MUX, THERE="hangs").splitlines()[4:], ["a program", behind])
+        self.assertLess(time.monotonic() - began, 6)
 
     def test_askpass_adds_nothing_when_it_cannot_tell_or_was_not_asked_that(self):
         question = "Allow use of key danil@mac?\nKey fingerprint SHA256:abc."
