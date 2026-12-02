@@ -1,6 +1,6 @@
-# mihomo, the VLESS client behind bin/vpn-vless: the public part of its config. bin/vpn-vless build merges the host's
-# own part over it (~/.config/dotfiles/vpn/mihomo/desktop.yaml: the servers under proxies, the subscriptions under
-# proxy-providers) into ~/.config/mihomo/config.yaml, which mihomo.service runs.
+# mihomo, the VLESS client behind bin/vpn-vless: the public part of its config. bin/vpn-vless build merges the
+# machine's own part over it (~/.config/dotfiles/vpn/mihomo/servers.yaml: the servers under proxies, the subscriptions
+# under proxy-providers) into $XDG_RUNTIME_DIR/mihomo/config.yaml, which mihomo.service runs.
 #
 # Started with TUN off and the global mode (everything through the profile); bin/vpn-vless turns TUN on or off
 # and switches rule/global at run time through the API below, no restart.

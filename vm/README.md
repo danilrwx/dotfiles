@@ -74,6 +74,34 @@ raise its version in [`lib/install-vm.sh`](../lib/install-vm.sh) and rerun
 
 Keep repositories under `~/w`.
 
+## Proxy
+
+The VM has mihomo and the same [`vpn-vless`](../bin/vpn-vless) as the Debian
+host. Only the servers are missing: they hold keys, so box brings them from the
+password store for the length of a session. In the target on the host:
+
+```yaml
+    secrets:
+      - path: ~/.config/dotfiles/vpn/mihomo/servers.yaml
+        command: gopass show -n vpn/mihomo/servers.yaml
+```
+
+Then, in the VM:
+
+```sh
+vpn-vless on proxy       # programs started from the shells here go through it
+vpn-vless profile        # the servers; vpn-vless profile NAME chooses one
+vpn-vless mode rule      # Russia and the local networks direct; global: everything
+vpn-vless status
+vpn-vless off
+```
+
+A shell learns of the proxy before its next prompt, so in another pane press
+Enter once. A program that is already running keeps what it started with:
+start the agent after `on`. mihomo itself keeps running when the session ends,
+with the keys in its memory, so that agents left working stay connected; it
+cannot be started again until the next session brings the servers.
+
 ## SSH agent
 
 The VM uses the host agent: Git signs commits and talks to GitHub with the key

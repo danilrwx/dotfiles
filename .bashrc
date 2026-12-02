@@ -67,6 +67,25 @@ declare -F __start_kubectl >/dev/null && complete -o default -F __start_kubectl 
 
 export GPG_TTY
 GPG_TTY=$(tty)
+# The proxy bin/vpn-vless turns on: programs started from this shell go through it, and
+# stop when it is off. Looked at before each prompt, so another pane learns of a change
+# with its next prompt.
+_proxy_env() {
+  local rc=$? now=
+  [ -r "${XDG_RUNTIME_DIR:-/nonexistent}/mihomo/proxy.env" ] && now=on
+  if [ "$now" != "${_proxy_env_seen-}" ]; then
+    if [ -n "$now" ]; then
+      # shellcheck source=/dev/null
+      . "$XDG_RUNTIME_DIR/mihomo/proxy.env"
+    else
+      unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
+    fi
+    _proxy_env_seen=$now
+  fi
+  return "$rc"
+}
+PROMPT_COMMAND="_proxy_env; $PROMPT_COMMAND"
+
 # Variables box brings for a session (API keys): here while it is open, gone after.
 if command -v box-env >/dev/null; then eval "$(box-env --hook)"; fi
 # Keep successful interactive startup successful when no private config exists.

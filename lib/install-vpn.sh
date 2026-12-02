@@ -4,7 +4,7 @@
 # shellcheck shell=sh
 
 # Where the profiles are on the host: openvpn/NAME.ovpn with NAME.auth or NAME.pass
-# beside it, and mihomo/desktop.yaml.
+# beside it, and mihomo/servers.yaml.
 vpn_dir=${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn
 
 # The directory is a copy of the store's vpn/ tree: vpn/openvpn/work.ovpn there is
@@ -36,7 +36,7 @@ vpn_profiles() {
 }
 
 debian_vpn() {
-  if [ -f "$vpn_dir/mihomo/desktop.yaml" ]; then vpn_vless || return; fi
+  if [ -f "$vpn_dir/mihomo/servers.yaml" ]; then vpn_vless || return; fi
   for vpn_ovpn in "$vpn_dir"/openvpn/*.ovpn; do
     [ -f "$vpn_ovpn" ] || continue
     vpn_openvpn

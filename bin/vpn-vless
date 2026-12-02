@@ -1,7 +1,8 @@
 #!/bin/bash
 # VLESS through mihomo, a user service driven over its local API.
 #
-#   on tun|proxy      everything through TUN, or a proxy on 127.0.0.1:7890 (GTK apps)
+#   on tun|proxy      everything through TUN, or a proxy on 127.0.0.1:7890 that the shells
+#                     here hand to the programs they start (and GTK apps on a desktop)
 #   off
 #   mode rule|global  rule keeps Russia and local networks direct
 #   profile [NAME]    choose the server, or list them
@@ -9,6 +10,11 @@
 #   build             write mihomo's config; the service runs this before each start
 api=http://127.0.0.1:9090
 dir=$HOME/.config/mihomo
+# The servers, with their keys: on a host ./install copies the file out of the password
+# store, on a machine we work on box brings it for the length of a session.
+servers=${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn/mihomo/servers.yaml
+# What is built from them is kept in memory, never on the disk; the unit knows this path as %t/mihomo.
+run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/mihomo
 
 # call METHOD PATH [JSON]. The secret matters: without it any web page could drive mihomo.
 call() {
@@ -36,12 +42,22 @@ start_service() {
   exit 1
 }
 
-# system_proxy on|off
+# system_proxy on|off: tell programs about the proxy, or that it is gone. Shells read
+# proxy.env before their next prompt (.bashrc) and export it to what they start; it is
+# beside the config, so it cannot outlive a reboot, and the unit removes it when mihomo
+# stops. On a desktop GTK programs are told through gsettings as well.
 system_proxy() {
   if [ "$1" != on ]; then
-    gsettings set org.gnome.system.proxy mode none
-    return
+    rm -f "$run/proxy.env"
+    if command -v gsettings >/dev/null; then gsettings set org.gnome.system.proxy mode none; fi
+    return 0
   fi
+  (umask 077; mkdir -p "$run") || return
+  local proxy=http://127.0.0.1:7890 direct=localhost,127.0.0.0/8,::1
+  printf 'export %s\n' "HTTP_PROXY=$proxy" "HTTPS_PROXY=$proxy" "ALL_PROXY=$proxy" "NO_PROXY=$direct" \
+    "http_proxy=$proxy" "https_proxy=$proxy" "all_proxy=$proxy" "no_proxy=$direct" > "$run/proxy.env.new" &&
+    mv "$run/proxy.env.new" "$run/proxy.env" || return
+  command -v gsettings >/dev/null || return 0
   gsettings set org.gnome.system.proxy mode manual
   for protocol in http https socks; do
     gsettings set "org.gnome.system.proxy.$protocol" host 127.0.0.1
@@ -49,15 +65,21 @@ system_proxy() {
   done
 }
 
-# The config holds keys: this user's eyes only. yq by full path, the service has no PATH for it.
+# The config holds keys: this user's eyes only, and in memory. yq by full path, the service
+# has no PATH for it.
 build() {
+  if [ ! -r "$servers" ]; then
+    echo "vpn-vless: no servers at $servers" >&2
+    exit 1
+  fi
   mkdir -p "$dir"
   umask 077
+  mkdir -p "$run"
   [ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
   SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all \
     'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
-    "$HOME/dotfiles/config/mihomo/base.yaml" "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn/mihomo/desktop.yaml" \
-    > "$dir/config.yaml.new" && mv "$dir/config.yaml.new" "$dir/config.yaml"
+    "$HOME/dotfiles/config/mihomo/base.yaml" "$servers" \
+    > "$run/config.yaml.new" && mv "$run/config.yaml.new" "$run/config.yaml"
 }
 
 tun_on() {
