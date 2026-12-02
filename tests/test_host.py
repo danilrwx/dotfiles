@@ -1,3 +1,4 @@
+import stat
 import subprocess
 import unittest
 
@@ -24,11 +25,30 @@ ssh_confirm_config
         for _ in range(2):
             subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
                            text=True, capture_output=True, check=True)
-        self.assertEqual(config.read_text(), "Include ~/.ssh/dotfiles-confirm.conf\n" + previous)
+        ours = "Include ~/.ssh/dotfiles-confirm.conf\nInclude ~/.ssh/config.d/*.conf\n"
+        self.assertEqual(config.read_text(), ours + previous)
+        self.assertEqual(stat.S_IMODE((config.parent / "config.d").stat().st_mode), 0o700)
         self.assertEqual((config.parent / "dotfiles-confirm.conf").read_text(), "AddKeysToAgent confirm\n")
         backups = list((self.home / ".local/state/dotfiles/backups").glob("*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / str(config).lstrip("/")).read_text(), previous)
+
+    def test_ssh_config_from_before_config_d_gets_the_line_in_its_place(self):
+        config = self.home / ".ssh/config"
+        config.parent.mkdir()
+        rest = "Include ~/.ssh/other\nHost workstation\n    HostName workstation.example\n"
+        config.write_text("Include ~/.ssh/dotfiles-confirm.conf\n" + rest)
+        script = '. ./lib/install.sh; . ./lib/install-host-ssh.sh; ssh_confirm_config'
+        subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, text=True, capture_output=True, check=True)
+        ours = "Include ~/.ssh/dotfiles-confirm.conf\nInclude ~/.ssh/config.d/*.conf\n"
+        self.assertEqual(config.read_text(), ours + rest)
+
+    def test_the_vm_reads_config_d_and_nothing_else_of_ours(self):
+        script = '. ./lib/install.sh; . ./lib/install-host-ssh.sh; ssh_vm_config; ssh_vm_config'
+        subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, text=True, capture_output=True, check=True)
+        self.assertEqual((self.home / ".ssh/config").read_text(), "Include ~/.ssh/config.d/*.conf\n")
+        self.assertFalse((self.home / ".ssh/dotfiles-confirm.conf").exists())
+        self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
     def shell(self, script, **env):
         return subprocess.run(["sh", "-ec", script], cwd=self.home / "dotfiles", env=self.env | env,

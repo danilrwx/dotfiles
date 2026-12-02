@@ -59,6 +59,21 @@ the key. It stays usable without manual steps:
   `~/.local/state/dotfiles/ssh-agent/forwarded.sock` at the live forwarded
   socket, and every shell uses that link.
 
+## SSH hosts
+
+`./install` opens `~/.ssh/config` with `Include ~/.ssh/config.d/*.conf`, on the
+host and in the VM. A list of hosts that a tool writes goes there as a file of
+its own, and nothing else in the configuration changes. To have the same hosts
+in the VM, let box bring the file:
+
+```yaml
+targets:
+  vm:
+    type: lima
+    sync:
+      - ~/.ssh/config.d/work.conf
+```
+
 ## Files and clipboard
 
 `~/vm-exchange` on the host is `/mnt/exchange` in the VM.

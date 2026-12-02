@@ -13,6 +13,7 @@ vm_guest() {
       kubectl gh glab ripgrep shellcheck python3 nodejs npm bubblewrap foot-terminfo opendoas || return
   debian_doas nopass || return
   base_configs &&
+    ssh_vm_config &&
     mkdir -p "$HOME/w" &&
     vm_go_tools &&
     install_scip_tags &&
