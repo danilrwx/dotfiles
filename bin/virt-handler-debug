@@ -1,0 +1,6 @@
+#!/bin/sh
+# Forward the debugger port (2345) of virt-handler on a node picked with fzf.
+node=$(kubectl get node -o name | cut -d/ -f2 | fzf) || exit $?
+pod=$(kubectl get pod -n d8-virtualization --field-selector "spec.nodeName=$node" -o name | grep /virt-handler- | head -1)
+[ -n "$pod" ] || { printf 'No virt-handler on %s.\n' "$node" >&2; exit 1; }
+exec kubectl port-forward -n d8-virtualization "$pod" 2345:2345
