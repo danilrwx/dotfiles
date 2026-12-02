@@ -97,6 +97,7 @@ base_configs() { echo configs; }
 ssh_vm_config() { echo ssh; }
 debian_doas() { echo "doas.conf $*"; }
 install_scip_tags() { echo scip; }
+install_d8() { echo d8; }
 go() {
   case $1 in
     install) printf 'go install %s\n' "$2" ;;
@@ -125,6 +126,45 @@ vm_guest
         ])
         self.assertTrue((self.home / "w").is_dir())
         self.assertFalse(self.calls.exists())
+
+    D8 = r'''
+. ./lib/install.sh
+. ./lib/install-vm.sh
+dpkg() { echo "$ARCH"; }
+fetch() { echo "fetch ${1##*/} $3"; mkdir -p "$HOME/pack/linux-amd64/bin"; printf '#!/bin/sh\necho "d8 version %s"\n' "$SERVED" > "$HOME/pack/linux-amd64/bin/d8"; chmod +x "$HOME/pack/linux-amd64/bin/d8"; tar -C "$HOME/pack" -czf "$2" linux-amd64; }
+git() { echo "git $*"; [ "$BUILD" = works ] && mkdir -p "$8"; }
+go() { echo "go $1 $(printf '%s ' "$@" | grep -o 'Version=[^ ]*')"; [ "$BUILD" = works ] && printf '#!/bin/sh\necho "d8 version v0.34.11"\n' > "$3" && chmod +x "$3"; }
+install_d8
+'''
+
+    def test_d8_comes_from_its_release_where_there_is_one(self):
+        self.env |= {"ARCH": "amd64", "SERVED": "v0.34.11", "BUILD": "no"}
+        out = self.shell(self.D8).stdout
+        self.assertIn("fetch d8-v0.34.11-linux-amd64.tar.gz 6ab06a5c625288a15ce11983326f8ad328b6bd713dce29207f2bf5e92c834c9b\n", out)
+        d8 = self.home / ".local/bin/d8"
+        self.assertIn("v0.34.11", subprocess.run([d8, "--version"], capture_output=True, text=True).stdout)
+        self.assertEqual([p.name for p in d8.parent.iterdir()], ["d8"])
+        # Installed at this version: nothing is fetched again.
+        self.assertNotIn("fetch", self.shell(self.D8).stdout)
+        # An archive that holds another version is refused.
+        d8.unlink()
+        self.env["SERVED"] = "v0.1.0"
+        self.assertNotEqual(self.shell(self.D8, check=False).returncode, 0)
+        self.assertFalse(d8.exists())
+
+    def test_d8_is_built_where_there_is_no_release_and_left_out_when_it_cannot_be(self):
+        self.env |= {"ARCH": "arm64", "SERVED": "", "BUILD": "works"}
+        out = self.shell(self.D8).stdout
+        self.assertIn("git clone -q --depth 1 --branch v0.34.11 https://github.com/deckhouse/deckhouse-cli", out)
+        self.assertIn("go build Version=v0.34.11", out)
+        d8 = self.home / ".local/bin/d8"
+        self.assertTrue(d8.exists())
+        d8.unlink()
+        self.env["BUILD"] = "fails"
+        result = self.shell(self.D8)
+        self.assertIn("left out", result.stdout)
+        self.assertFalse(d8.exists())
+        self.assertEqual(list(d8.parent.iterdir()), [])
 
     def test_guest_skips_tools_already_at_the_pinned_version(self):
         bin_dir = self.home / "go/bin"

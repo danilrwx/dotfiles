@@ -17,6 +17,7 @@ vm_guest() {
     mkdir -p "$HOME/w" &&
     vm_go_tools &&
     install_scip_tags &&
+    install_d8 &&
     vm_agents
 }
 
@@ -66,4 +67,36 @@ install_scip_tags() (
   GOBIN="$scip_bin" go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10 || return
   scip_cache=$(go env GOMODCACHE) || return
   install -m 644 "$scip_cache/$scip_tags_module@$scip_tags_version/vim/scip-tags.vim" "$scip_plugin/scip-tags.vim"
+)
+
+# d8, the Deckhouse CLI, into ~/.local/bin. It is released for amd64 only; elsewhere it is
+# built from the same tag. The build needs modules that are not public, so it works where
+# the private part has set up access to them, and where it does not, d8 is left out and
+# the rest goes on.
+install_d8() (
+  d8_version=v0.34.11
+  d8_bin=$HOME/.local/bin/d8
+  case $("$d8_bin" --version 2>/dev/null) in *"$d8_version"*) return 0 ;; esac
+  log "Installing d8 $d8_version"
+  mkdir -p "$HOME/.local/bin" || return
+  d8_tmp=$(mktemp -d "$HOME/.local/bin/.d8.XXXXXXXX") || return
+  trap 'rm -rf "$d8_tmp"' 0
+
+  if [ "$(dpkg --print-architecture)" = amd64 ]; then
+    fetch "https://github.com/deckhouse/deckhouse-cli/releases/download/$d8_version/d8-$d8_version-linux-amd64.tar.gz" \
+      "$d8_tmp/d8.tar.gz" 6ab06a5c625288a15ce11983326f8ad328b6bd713dce29207f2bf5e92c834c9b &&
+      unpack "$d8_tmp/d8.tar.gz" "$d8_tmp/d8" &&
+      mv -f "$d8_tmp/d8/linux-amd64/bin/d8" "$d8_tmp/built" || return
+  elif ! {
+    git clone -q --depth 1 --branch "$d8_version" https://github.com/deckhouse/deckhouse-cli "$d8_tmp/src" &&
+      (cd "$d8_tmp/src" && CGO_ENABLED=0 GOTOOLCHAIN=auto go build -o "$d8_tmp/built" \
+        -ldflags "-s -w -X github.com/deckhouse/deckhouse-cli/internal/version.Version=$d8_version" \
+        -tags 'clionly dfrunsecurity dfrunnetwork dfrunmount dfssh containers_image_openpgp' ./cmd/d8/)
+  }; then
+    log "d8 has no release for this architecture and did not build from source; left out."
+    return 0
+  fi
+
+  case $("$d8_tmp/built" --version) in *"$d8_version"*) ;; *) return 1 ;; esac
+  mv -f "$d8_tmp/built" "$d8_bin"
 )
