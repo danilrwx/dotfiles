@@ -79,7 +79,9 @@ install_debian() {
   . ./lib/install-box.sh
   if [ -f /etc/dotfiles/dev-vm ]; then
     . ./lib/install-vm.sh
-    vm_guest && install_box
+    . ./lib/install-vpn.sh
+    # mihomo always: its servers come with a box session, not at install time.
+    vm_guest && install_box && vpn_vless
     return
   fi
   . ./lib/install-desktop-debian.sh

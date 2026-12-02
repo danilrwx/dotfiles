@@ -126,7 +126,7 @@ Lima's own scripts use it; at the prompt `sudo` only points to `doas`.
 `./install` on the Debian host also sets up the VPN clients behind **Super+X**,
 for the profiles the host has in `~/.config/dotfiles/vpn`:
 
-- **VLESS** ([`bin/vpn-vless`](bin/vpn-vless)), when `mihomo/desktop.yaml` is
+- **VLESS** ([`bin/vpn-vless`](bin/vpn-vless)), when `mihomo/servers.yaml` is
   there: pinned mihomo and yq in `~/.local/bin`, the capability for the TUN
   mode, and the user service.
 - **OpenVPN** ([`bin/vpn-openvpn`](bin/vpn-openvpn)), for each
@@ -142,12 +142,20 @@ into that directory, and removes what the store no longer has.
 ```sh
 gopass insert -m vpn/openvpn/work.ovpn < work.ovpn
 gopass insert -m vpn/openvpn/work.auth        # login, Enter, password, Ctrl+D
-gopass insert -m vpn/mihomo/desktop.yaml < desktop.yaml
+gopass insert -m vpn/mihomo/servers.yaml < servers.yaml
 ./install
 ```
 
 With nothing under `vpn/` in the store the directory is left alone, for
 profiles put there by hand.
+
+`vpn-vless on proxy` starts a proxy on `127.0.0.1:7890`; shells pick its address
+up before their next prompt and hand it to the programs they start, and
+`vpn-vless off` takes it back. `on tun` sends everything through instead.
+`profile` lists the servers or chooses one, `mode rule` keeps Russia and the
+local networks direct. The config mihomo runs with holds the servers' keys and
+is built in memory, not on the disk. The development VM has the same command;
+see [its README](vm/README.md#proxy).
 
 ## Secrets
 

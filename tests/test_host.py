@@ -142,10 +142,10 @@ esac
     def test_vpn_profiles_are_a_copy_of_the_store(self):
         self.checkout()
         self.store({"vpn/openvpn/work.ovpn": "client\n", "vpn/openvpn/work.auth": "user\nsecret\n",
-                    "vpn/mihomo/desktop.yaml": "proxies: []\n", "api/other": "not a profile\n"})
+                    "vpn/mihomo/servers.yaml": "proxies: []\n", "api/other": "not a profile\n"})
         self.shell(self.PROFILES)
         self.assertEqual(self.profiles(), {"openvpn/work.ovpn": "client\n", "openvpn/work.auth": "user\nsecret\n",
-                                           "mihomo/desktop.yaml": "proxies: []\n"})
+                                           "mihomo/servers.yaml": "proxies: []\n"})
         for path in self.vpn_dir().rglob("*"):
             self.assertEqual(path.stat().st_mode & 0o077, 0, path)
 
@@ -202,7 +202,7 @@ debian_vpn
         self.assertNotIn("mihomo", calls)
 
         (self.vpn_dir() / "mihomo").mkdir()
-        (self.vpn_dir() / "mihomo/desktop.yaml").write_text("proxies: []\n")
+        (self.vpn_dir() / "mihomo/servers.yaml").write_text("proxies: []\n")
         calls = self.shell(script, CONF="").stdout.splitlines()
         self.assertEqual(calls[:2], ["binary mihomo v1.19.32 mihomo-linux-arm64-v1.19.32.gz",
                                      "binary yq v4.54.3 yq_linux_arm64"])

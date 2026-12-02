@@ -27,8 +27,10 @@ class DesktopScriptsTest(unittest.TestCase):
                         CALLS=str(self.calls), STATE=str(self.root / "state"),
                         XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-test")
         # The scripts look under the test home, whatever the shell running the tests has set.
-        for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
+        for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
             self.env.pop(name, None)
+        self.run_dir = self.root / "run"
+        self.env["XDG_RUNTIME_DIR"] = str(self.run_dir)
         self.stub("notify-send")
 
     def stub(self, name, body=""):
@@ -202,6 +204,11 @@ esac
         self.assertEqual(calls[0], "systemctl --user start mihomo.service")
         self.assertIn("gsettings set org.gnome.system.proxy mode manual", calls)
         self.assertIn("gsettings set org.gnome.system.proxy.socks port 7890", calls)
+        # Shells learn of the proxy from this file, and a program started from one uses it.
+        proxy_env = self.run_dir / "mihomo/proxy.env"
+        told = subprocess.run(["sh", "-c", '. "$1"; echo "$HTTPS_PROXY $https_proxy $ALL_PROXY $NO_PROXY"', "sh", str(proxy_env)],
+                              text=True, capture_output=True, check=True).stdout
+        self.assertEqual(told, "http://127.0.0.1:7890 http://127.0.0.1:7890 http://127.0.0.1:7890 localhost,127.0.0.0/8,::1\n")
         self.assertTrue(any("-X DELETE" in line and line.endswith("/connections") for line in calls))
         self.calls.unlink()
         failed = self.vless("on", "tun")
@@ -212,19 +219,56 @@ esac
         self.assertEqual(self.vless("off").returncode, 0)
         self.assertEqual(self.trace(), ["gsettings set org.gnome.system.proxy mode none",
                                         "systemctl --user stop mihomo.service"])
+        self.assertFalse(proxy_env.exists())
 
-    def test_vless_build_merges_the_hosts_servers_and_keeps_the_config_private(self):
+    def test_vless_proxy_needs_no_desktop(self):
+        """In the VM there is no gsettings: the file for the shells is the whole of it."""
+        self.vless("status")
+        (self.stubs / "gsettings").unlink()
+        self.assertEqual(self.run_script("vpn-vless", "on", "proxy").returncode, 0)
+        proxy_env = self.run_dir / "mihomo/proxy.env"
+        self.assertIn("export HTTPS_PROXY=http://127.0.0.1:7890\n", proxy_env.read_text())
+        self.assertEqual(self.run_script("vpn-vless", "off").returncode, 0)
+        self.assertFalse(proxy_env.exists())
+        self.assertFalse(any("gsettings" in line for line in self.trace()))
+
+    def test_bashrc_follows_the_proxy_file(self):
+        hook = (REPO / ".bashrc").read_text()
+        hook = hook[hook.index("_proxy_env() {"):hook.index('PROMPT_COMMAND="_proxy_env;')]
+        proxy_env = self.run_dir / "mihomo/proxy.env"
+        proxy_env.parent.mkdir(parents=True)
+        script = hook + f'''
+show() {{ echo "${{HTTPS_PROXY-none}} ${{no_proxy-none}}"; }}
+_proxy_env; show
+echo "export HTTPS_PROXY=http://127.0.0.1:7890 no_proxy=localhost" > "{proxy_env}"
+_proxy_env; show
+false; _proxy_env; echo "rc=$?"
+rm "{proxy_env}"
+_proxy_env; show
+'''
+        out = subprocess.run(["bash", "-c", script], env=self.env, text=True, capture_output=True, check=True).stdout
+        self.assertEqual(out.splitlines(), ["none none", "http://127.0.0.1:7890 localhost", "rc=1", "none none"])
+
+    def test_vless_build_merges_the_machines_servers_and_keeps_the_config_in_memory(self):
         yq = self.home / ".local/bin/yq"
         yq.parent.mkdir(parents=True)
         yq.write_text('#!/bin/sh\nprintf "secret: %s\\nfiles: %s %s\\n" "$SECRET" "$3" "$4"\n')
         yq.chmod(0o755)
+        # Without servers there is nothing to run, and that is said.
+        missing = self.run_script("vpn-vless", "build")
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("no servers at", missing.stderr)
+        servers = self.home / ".config/dotfiles/vpn/mihomo/servers.yaml"
+        servers.parent.mkdir(parents=True)
+        servers.write_text("proxies: []\n")
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
-        config = self.home / ".config/mihomo/config.yaml"
+        config = self.run_dir / "mihomo/config.yaml"
+        self.assertFalse((self.home / ".config/mihomo/config.yaml").exists())
         secret = (self.home / ".config/mihomo/secret").read_text().strip()
         self.assertGreaterEqual(len(secret), 32)
         self.assertEqual(config.read_text().splitlines(), [
             f"secret: {secret}",
-            f"files: {self.home}/dotfiles/config/mihomo/base.yaml {self.home}/.config/dotfiles/vpn/mihomo/desktop.yaml"])
+            f"files: {self.home}/dotfiles/config/mihomo/base.yaml {self.home}/.config/dotfiles/vpn/mihomo/servers.yaml"])
         self.assertEqual(config.stat().st_mode & 0o077, 0)
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
         self.assertEqual((self.home / ".config/mihomo/secret").read_text().strip(), secret)
