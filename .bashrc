@@ -68,5 +68,7 @@ declare -F __start_kubectl >/dev/null && complete -o default -F __start_kubectl 
 [ -f "$HOME/dotfiles/private/.bashrc" ] && . "$HOME/dotfiles/private/.bashrc"
 export GPG_TTY
 GPG_TTY=$(tty)
+# Variables box brings for a session (API keys): here while it is open, gone after.
+if command -v box-env >/dev/null; then eval "$(box-env --hook)"; fi
 # Keep successful interactive startup successful when no private config exists.
 true
