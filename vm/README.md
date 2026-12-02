@@ -6,11 +6,43 @@ two things from the host: the exchange directory and the SSH agent.
 
 ```sh
 ./vm/vm setup   # create the VM, copy the dotfiles into it, run ./install there
-./vm/vm work    # tmux session "work" in ~/w
-./vm/vm shell   # plain login shell
+box             # work in it: tmux session "work" in ~/w
 ./vm/vm stop    # stop it; the disk stays
 ./vm/vm rm      # remove the VM and its disk, home included
 ```
+
+## Getting in
+
+[box](https://github.com/danilrwx/box) opens the session, and for its length
+connects the VM to the host: what is copied in the VM lands on the host
+clipboard, Ctrl+V in an agent pastes the image that is on it, and the files,
+variables and secrets named below are in the VM. The target is described once,
+on the host, in `~/.config/box/config.yaml`:
+
+```yaml
+targets:
+  vm:
+    type: lima
+    dir: ~/w
+    sync:                                   # kept the same in the VM
+      - ~/.ssh/config.d/work.conf
+    env:                                    # in the VM's shells while the session is open
+      - name: EXAMPLE_API_KEY
+        command: gopass show -o api/example
+      - name: EXAMPLE_URL
+        value: https://example.org
+    secrets:                                # a file in the VM's memory, gone with the session
+      - path: ~/.netrc
+        command: gopass show -n work/netrc
+```
+
+The first `box` of the day asks for the password store's passphrase; see
+[Secrets](../README.md#secrets). In the VM, `.bashrc` loads the variables
+before each command and drops them once the session is gone. A program that
+was already running keeps the copy it started with.
+
+`./vm/vm work` and `./vm/vm shell` still open a session without box: the VM
+then has no clipboard images, no variables and no secrets.
 
 [Lima](https://lima-vm.io) runs the VM from [`lima.yaml`](lima.yaml): Debian's
 cloud image with Debian's kernel, eight CPUs, 10 GiB of memory and a 100 GiB
@@ -64,15 +96,8 @@ the key. It stays usable without manual steps:
 `./install` opens `~/.ssh/config` with `Include ~/.ssh/config.d/*.conf`, on the
 host and in the VM. A list of hosts that a tool writes goes there as a file of
 its own, and nothing else in the configuration changes. To have the same hosts
-in the VM, let box bring the file:
-
-```yaml
-targets:
-  vm:
-    type: lima
-    sync:
-      - ~/.ssh/config.d/work.conf
-```
+in the VM, list the file under `sync` in the box target
+([Getting in](#getting-in)).
 
 ## Files and clipboard
 

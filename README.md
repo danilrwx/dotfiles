@@ -22,9 +22,11 @@ From a fresh machine:
 4. Open a new terminal (Kitty on macOS). It loads the key into the agent and
    asks for its passphrase once; macOS keeps it in the Keychain.
 5. `./install --private` for the private submodule.
-6. `./vm/vm setup`, then `./vm/vm work`. In the VM, sign in to the agents and
-   CLIs (`claude`, `codex login`, `gh auth login`, `glab auth login`) and clone
-   repositories into `~/w`.
+6. `./vm/vm setup` creates the VM. Name it in `~/.config/box/config.yaml`
+   ([the VM's README](vm/README.md#getting-in) has the file) and enter with
+   `box`. In the VM, sign in to the agents and CLIs (`claude`, `codex login`,
+   `gh auth login`, `glab auth login`) and clone repositories into `~/w`.
+7. Set up the [password store](#secrets) for the keys the VM needs.
 
 `./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
 the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
@@ -131,6 +133,43 @@ up the VPN clients behind **Super+X**:
   `private/config/openvpn/NAME.ovpn`: the packages, the profile in
   `/etc/openvpn/client`, and `doas` rules that start and stop its unit without
   a password.
+
+## Secrets
+
+Keys and tokens live in [gopass](https://www.gopass.pw) on the hosts, encrypted
+with age, and nowhere else: not in a repository in the clear, not in the VM.
+[box](https://github.com/danilrwx/box) asks gopass for them when a session opens
+and takes them away from the machine when it ends. `./install` puts both
+programs in `~/.local/bin`; the VM does not get gopass.
+
+The first host:
+
+```sh
+gopass setup --crypto age              # a key and its passphrase; the remote is a private repository
+gopass config age.agent-enabled true   # ask for the passphrase once, not for every secret
+gopass config age.agent-timeout 28800  # and again after eight idle hours
+gopass insert api/example              # asks for the value; nothing is echoed
+gopass sync
+```
+
+Copy `~/.config/gopass/age/identities` somewhere off the machine. That file
+and the passphrase open the store, also with plain `age` if gopass is ever
+gone; neither does without the other, and the passphrase is kept nowhere.
+
+Another host gets a key of its own, and a host that already reads the store
+lets it in:
+
+```sh
+gopass age identities keygen                    # on the new host: prints its age1... key
+gopass clone --crypto age git@github.com:USER/STORE.git
+gopass recipients add age1...                   # on the old host, then: gopass sync
+gopass sync                                     # on the new host: it can read now
+```
+
+A secret reaches a machine through the target's `env` (a variable) or
+`secrets` (a file) in `~/.config/box/config.yaml`, with gopass as the command;
+see [the VM's README](vm/README.md#getting-in). That file names secrets and
+holds none, but it exists on the host only: keep a copy.
 
 ## Backups and restore
 
