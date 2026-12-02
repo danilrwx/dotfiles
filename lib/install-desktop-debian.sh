@@ -12,6 +12,9 @@ debian_desktop() {
   install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" || return
   put /etc/greetd/config.toml 644 etc/greetd/debian.toml || return
   admin systemctl enable --force greetd || return
+  # greetd is started by the graphical target and by nothing else. A system installed
+  # without a desktop boots to the multi-user one, and would stop at a console.
+  admin systemctl set-default graphical.target || return
 
   jq -e . etc/firefox/policies/policies.json >/dev/null || return
   put /etc/firefox/policies/policies.json || return
