@@ -94,6 +94,7 @@ debian_lima
 id() { echo 1000; }
 admin() { printf 'admin %s\n' "$*"; }
 base_configs() { echo configs; }
+ssh_vm_config() { echo ssh; }
 debian_doas() { echo "doas.conf $*"; }
 install_scip_tags() { echo scip; }
 go() {
@@ -113,7 +114,7 @@ vm_guest
         self.assertTrue({"golang-go", "kubectl", "gh", "glab", "bpftool", "foot-terminfo"}.issubset(packages))
         self.assertNotIn("yq", packages)
         self.assertIn("opendoas", packages)
-        self.assertEqual(calls[3:5], ["doas.conf nopass", "configs"])
+        self.assertEqual(calls[3:6], ["doas.conf nopass", "configs", "ssh"])
         installs = [line.split()[-1] for line in calls if line.startswith("go install")]
         self.assertIn("helm.sh/helm/v3/cmd/helm@v3.22.1", installs)
         self.assertTrue(all("@v" in tool for tool in installs))
