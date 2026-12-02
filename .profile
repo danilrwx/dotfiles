@@ -62,6 +62,7 @@ if [ -e "$HOME/.config/environment.d/ssh-askpass.conf" ]; then
   export SSH_ASKPASS SSH_ASKPASS_REQUIRE
 fi
 
-# The private submodule's own: the keys and tokens the CLI tools read, flint through trdl. Shared with all login shells,
-# so greetd's /bin/sh gets them too and the whole session inherits them.
+# The private submodule's own: its scripts on PATH and the tools it activates. Shared with all login shells, so
+# greetd's /bin/sh gets them too and the whole session inherits them. Keys and tokens are not there: they live in
+# the password store on the host, and box brings them to a machine for the length of a session.
 [ -f "$HOME/dotfiles/private/.profile" ] && . "$HOME/dotfiles/private/.profile"

@@ -65,7 +65,6 @@ codex() {
 }
 declare -F __start_kubectl >/dev/null && complete -o default -F __start_kubectl k
 
-[ -f "$HOME/dotfiles/private/.bashrc" ] && . "$HOME/dotfiles/private/.bashrc"
 export GPG_TTY
 GPG_TTY=$(tty)
 # Variables box brings for a session (API keys): here while it is open, gone after.
