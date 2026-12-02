@@ -172,20 +172,22 @@ esac
                                        "X_ASKPASS_DIALOG": str(self.stubs / "dialog")})
         return shown.read_text()
 
-    @unittest.skip("off on macOS until the dialog is seen to appear there with it")
     def test_askpass_says_who_asks_for_the_key_on_macos(self):
-        # The script holds what it inherited from the agent: the listening socket and two accepted ones. Their other
-        # ends belong to an ssh that git started and to the shared connection to the VM. Input and output do not count.
+        # As lsof prints it on a Mac. The script holds what it inherited from the agent: the listening socket and two
+        # accepted ones, all under the socket's path. An ssh that git started and the shared connection to the VM
+        # point at the accepted ones. What the script has as its output, and sockets between others, do not count.
         shown = self.asked("Darwin", r'''cat <<EOF
-COMMAND   PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-sh        $X_ASKPASS_PID danil    1u  unix 0xaaa1      0t0      ->0xccc9
-sh        $X_ASKPASS_PID danil    3u  unix 0xaaa3      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-sh        $X_ASKPASS_PID danil    5u  unix 0xaaa5      0t0      ->0xbbb7
-sh        $X_ASKPASS_PID danil    6u  unix 0xaaa6      0t0      ->0xbbb8
-ssh       700 danil    3u  unix 0xbbb7      0t0      ->0xaaa5
-ssh       800 danil    9u  unix 0xbbb8      0t0      ->0xaaa6
-other     900 danil    4u  unix 0xccc9      0t0      ->0xaaa1
-other     900 danil    7u  unix 0xddd1      0t0      ->0xddd2
+COMMAND     PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+ssh-agent   600 danil    3u  unix 0x9a103d002a5d0775      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+ssh-agent   600 danil    4u  unix 0x4cf994427074e40e      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+bash      $X_ASKPASS_PID danil    1u  unix 0xaaa1000000000001      0t0      ->0xccc9000000000009
+bash      $X_ASKPASS_PID danil    3u  unix 0x9a103d002a5d0775      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+bash      $X_ASKPASS_PID danil    4u  unix 0x4cf994427074e40e      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+bash      $X_ASKPASS_PID danil    5u  unix 0x5df994427074e40f      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
+ssh         700 danil    3u  unix 0xc9ab516407c65504      0t0      ->0x4cf994427074e40e
+ssh         800 danil    9u  unix 0xd9ab516407c65505      0t0      ->0x5df994427074e40f
+other       900 danil    4u  unix 0xccc9000000000009      0t0      ->0xaaa1000000000001
+other       900 danil    7u  unix 0xddd1000000000001      0t0      ->0xddd2000000000002
 EOF''')
         self.assertEqual(shown.splitlines(), [
             "Allow use of key danil@mac?", "Key fingerprint SHA256:abc.", "", "Asked by:",
