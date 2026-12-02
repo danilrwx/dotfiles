@@ -6,18 +6,19 @@ askpass_os=$(uname -s)
 # askers: the commands of whoever is talking to the agent right now, one a line. The
 # agent runs us and waits, so whoever asked for the key still has a connection to it
 # open. The agent hides its own files from other programs, but we inherited them: a
-# connected socket that this script holds is the agent's end, and each end names the
-# other, by a kernel address in lsof on macOS and by an inode in ss on Linux.
+# socket that this script holds is the agent's end, and the other end names it: by a
+# kernel address in lsof on macOS, by an inode in ss on Linux.
 askers() {
 	# For the tools below to tell us from themselves, should they want to.
 	export X_ASKPASS_PID=$$
 	case $askpass_os in
 		Darwin)
 			lsof -U 2>/dev/null | awk -v self="$$" '
-				{ owner[$6] = $2 }
-				# Not what we were started with as input and output: only what the agent accepted.
-				$2 == self && $4 !~ /^[012][a-z]/ && $NF ~ /^->0x/ { peer[substr($NF, 3)] = 1 }
-				END { for (p in peer) if (p in owner) print owner[p] }' ;;
+				# Ours, apart from what we were started with as input and output: what the agent
+				# accepted. The other end of each names it as its target.
+				$2 == self && $4 !~ /^[012][a-z]/ { mine[$6] = 1 }
+				$NF ~ /^->0x/ { target[NR] = substr($NF, 3); holder[NR] = $2 }
+				END { for (i in target) if (target[i] in mine && holder[i] != self) print holder[i] }' ;;
 		Linux)
 			ss -Hxp 2>/dev/null | awk -v self="$$" '
 				match($0, /pid=[0-9]+/) {
@@ -38,10 +39,8 @@ askers() {
 
 # The agent's question names the key and nothing else. Say who wants it.
 askpass_text=$*
-# Not on macOS yet: the dialog stopped appearing there with this on.
-case $askpass_os:${SSH_ASKPASS_PROMPT:-}:$askpass_text in
-	Darwin:*) ;;
-	*:confirm:'Allow use of key'*)
+case ${SSH_ASKPASS_PROMPT:-}:$askpass_text in
+	confirm:'Allow use of key'*)
 		askpass_who=$(askers)
 		if [ -n "$askpass_who" ]; then
 			askpass_text="$askpass_text
