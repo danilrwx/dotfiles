@@ -1,6 +1,7 @@
 """Exercise the actual install dispatcher in an isolated HOME, without a session."""
 import hashlib
 import os
+import re
 from pathlib import Path
 import stat
 import subprocess
@@ -180,6 +181,12 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.env["INSTALL_CALLS"] = str(calls)
         self.run_install("--remove-agent", expected=1)
         self.assertFalse(calls.exists())
+        # box is already there at the pinned version: nothing is downloaded.
+        version = re.search(r"box_version=(\S+)", (REPO / "lib/install-box.sh").read_text()).group(1)
+        box = self.home / ".local/bin/box"
+        box.parent.mkdir(parents=True)
+        box.write_text(f"#!/bin/sh\necho 'box v{version}'\n")
+        box.chmod(0o755)
         self.run_install()
         self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
