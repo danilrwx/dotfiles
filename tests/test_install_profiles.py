@@ -70,6 +70,8 @@ debian_base && debian_desktop
                         .isdisjoint(result.stdout.split()))
         self.assertIn("/etc/greetd/config.toml 644 etc/greetd/debian.toml", calls)
         self.assertIn("systemctl enable --force greetd", calls)
+        # Enabled is not enough: without this a system installed with no desktop boots to a console.
+        self.assertIn("systemctl set-default graphical.target", calls)
 
     def test_posix_syntax(self):
         for script in [REPO / "install", *sorted((REPO / "lib").glob("install*.sh"))]:
