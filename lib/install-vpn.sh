@@ -1,10 +1,43 @@
 # VPN clients on the Debian host: mihomo (bin/vpn-vless) and OpenVPN (bin/vpn-openvpn).
-# Only for profiles found in the private submodule.
+# Only for the profiles the host has. They hold keys and passwords, so they are in no
+# repository: vpn_profiles copies them out of the password store.
 # shellcheck shell=sh
 
+# Where the profiles are on the host: openvpn/NAME.ovpn with NAME.auth or NAME.pass
+# beside it, and mihomo/desktop.yaml.
+vpn_dir=${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn
+
+# The directory is a copy of the store's vpn/ tree: vpn/openvpn/work.ovpn there is
+# openvpn/work.ovpn here, and what the store no longer has is removed. Without gopass,
+# without a store or without anything under vpn/ the directory is left as it is, for
+# profiles put there by hand.
+vpn_profiles() {
+  vpn_gopass=$HOME/.local/bin/gopass
+  [ -x "$vpn_gopass" ] || return 0
+  # gopass says "not found" in words and still exits with 0.
+  vpn_entries=$("$vpn_gopass" ls --flat vpn 2>/dev/null | grep '^vpn/[A-Za-z0-9_.-][A-Za-z0-9_./-]*$' | grep -v '\.\.') || return 0
+
+  log 'Copying the VPN profiles out of the password store'
+  for vpn_entry in $vpn_entries; do
+    vpn_file=$vpn_dir/${vpn_entry#vpn/}
+    (umask 077; mkdir -p "${vpn_file%/*}") || return
+    vpn_new=$(mktemp "$vpn_file.XXXXXXXX") || return
+    if ! "$vpn_gopass" show -n "$vpn_entry" > "$vpn_new" || [ ! -s "$vpn_new" ]; then
+      rm -f "$vpn_new"
+      log "The password store did not give $vpn_entry; the profiles here stay as they were."
+      return 0
+    fi
+    if cmp -s "$vpn_new" "$vpn_file"; then rm -f "$vpn_new"; else mv -f "$vpn_new" "$vpn_file" || return; fi
+  done
+  # Only after every entry came: a store that could not be read removes nothing.
+  find "$vpn_dir" -type f | while IFS= read -r vpn_file; do
+    printf '%s\n' "$vpn_entries" | grep -qxF "vpn/${vpn_file#"$vpn_dir"/}" || rm -f "$vpn_file"
+  done
+}
+
 debian_vpn() {
-  if [ -f private/config/mihomo/desktop.yaml ]; then vpn_vless || return; fi
-  for vpn_ovpn in private/config/openvpn/*.ovpn; do
+  if [ -f "$vpn_dir/mihomo/desktop.yaml" ]; then vpn_vless || return; fi
+  for vpn_ovpn in "$vpn_dir"/openvpn/*.ovpn; do
     [ -f "$vpn_ovpn" ] || continue
     vpn_openvpn
     return
@@ -58,7 +91,7 @@ vpn_binary() {
 # (key passphrase) beside it.
 vpn_openvpn() {
   admin apt-get install -y --no-install-recommends openvpn openvpn-systemd-resolved || return
-  for vpn_ovpn in private/config/openvpn/*.ovpn; do
+  for vpn_ovpn in "$vpn_dir"/openvpn/*.ovpn; do
     [ -f "$vpn_ovpn" ] || continue
     vpn_name=${vpn_ovpn##*/}
     vpn_name=${vpn_name%.ovpn}
@@ -70,7 +103,7 @@ vpn_openvpn() {
       grep -vE '^[[:space:]]*(auth-user-pass|askpass)([[:space:]]|$)' "$vpn_ovpn" || [ "$?" = 1 ]
     } > "$vpn_conf"; then rm -f "$vpn_conf"; return 1; fi
     for vpn_secret in auth:auth-user-pass pass:askpass; do
-      vpn_file=private/config/openvpn/$vpn_name.${vpn_secret%%:*}
+      vpn_file=$vpn_dir/openvpn/$vpn_name.${vpn_secret%%:*}
       [ -f "$vpn_file" ] || continue
       if ! admin install -D -m 600 "$vpn_file" "/etc/openvpn/client/${vpn_file##*/}"; then
         rm -f "$vpn_conf"

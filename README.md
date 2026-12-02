@@ -123,16 +123,31 @@ Lima's own scripts use it; at the prompt `sudo` only points to `doas`.
 
 ### VPN
 
-With the private submodule in place, `./install` on the Debian host also sets
-up the VPN clients behind **Super+X**:
+`./install` on the Debian host also sets up the VPN clients behind **Super+X**,
+for the profiles the host has in `~/.config/dotfiles/vpn`:
 
-- **VLESS** ([`bin/vpn-vless`](bin/vpn-vless)), when
-  `private/config/mihomo/desktop.yaml` exists: pinned mihomo and yq in
-  `~/.local/bin`, the capability for the TUN mode, and the user service.
+- **VLESS** ([`bin/vpn-vless`](bin/vpn-vless)), when `mihomo/desktop.yaml` is
+  there: pinned mihomo and yq in `~/.local/bin`, the capability for the TUN
+  mode, and the user service.
 - **OpenVPN** ([`bin/vpn-openvpn`](bin/vpn-openvpn)), for each
-  `private/config/openvpn/NAME.ovpn`: the packages, the profile in
+  `openvpn/NAME.ovpn`, with `NAME.auth` (login and password) or `NAME.pass`
+  (the key's passphrase) beside it: the packages, the profile in
   `/etc/openvpn/client`, and `doas` rules that start and stop its unit without
   a password.
+
+The profiles hold keys and passwords, so they come from the
+[password store](#secrets): `./install` copies everything under `vpn/` there
+into that directory, and removes what the store no longer has.
+
+```sh
+gopass insert -m vpn/openvpn/work.ovpn < work.ovpn
+gopass insert -m vpn/openvpn/work.auth        # login, Enter, password, Ctrl+D
+gopass insert -m vpn/mihomo/desktop.yaml < desktop.yaml
+./install
+```
+
+With nothing under `vpn/` in the store the directory is left alone, for
+profiles put there by hand.
 
 ## Secrets
 

@@ -6,8 +6,9 @@
 #   status    "off", "NAME" or "NAME connecting"
 #   list      the profiles, the connected one first
 #
-# Profiles are private/config/openvpn/NAME.ovpn; ./install puts them in /etc/openvpn/client.
-profiles=$HOME/dotfiles/private/config/openvpn
+# Profiles are ~/.config/dotfiles/vpn/openvpn/NAME.ovpn, which ./install copies out of
+# the password store and puts in /etc/openvpn/client.
+profiles=${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn/openvpn
 installed=${OPENVPN_CLIENT_DIR:-/etc/openvpn/client}
 
 unit() { printf 'openvpn-client@%s.service' "$1"; }
