@@ -181,12 +181,16 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.env["INSTALL_CALLS"] = str(calls)
         self.run_install("--remove-agent", expected=1)
         self.assertFalse(calls.exists())
-        # box is already there at the pinned version: nothing is downloaded.
+        # box and gopass are already there at the pinned versions: nothing is downloaded.
         version = re.search(r"box_version=(\S+)", (REPO / "lib/install-box.sh").read_text()).group(1)
         box = self.home / ".local/bin/box"
         box.parent.mkdir(parents=True)
         box.write_text(f"#!/bin/sh\necho 'box v{version}'\n")
         box.chmod(0o755)
+        version = re.search(r"gopass_version=(\S+)", (REPO / "lib/install-gopass.sh").read_text()).group(1)
+        gopass = self.home / ".local/bin/gopass"
+        gopass.write_text(f"#!/bin/sh\necho 'gopass {version} (abc) go1.26.0 openbsd amd64'\n")
+        gopass.chmod(0o755)
         self.run_install()
         self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")

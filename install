@@ -69,7 +69,8 @@ install_macos() {
   . ./lib/install-lima.sh
   . ./lib/install-apps-macos.sh
   . ./lib/install-box.sh
-  macos_host && base_configs && install_lima && install_box && install_kitty && install_firefox && install_type
+  . ./lib/install-gopass.sh
+  macos_host && base_configs && install_lima && install_box && install_gopass && install_kitty && install_firefox && install_type
 }
 
 # /etc/dotfiles/dev-vm marks the development VM (vm/lima.yaml).
@@ -86,14 +87,16 @@ install_debian() {
   . ./lib/install-session.sh
   . ./lib/install-lima.sh
   . ./lib/install-vpn.sh
+  . ./lib/install-gopass.sh
   debian_base && base_configs && debian_desktop && debian_doas persist vpn && desktop_configs &&
-    debian_host && debian_type && debian_lima && install_box && debian_vpn
+    debian_host && debian_type && debian_lima && install_box && install_gopass && debian_vpn
 }
 
 install_openbsd() {
   . ./lib/install-base.sh
   . ./lib/install-box.sh
-  openbsd_base && base_configs && install_box
+  . ./lib/install-gopass.sh
+  openbsd_base && base_configs && install_box && install_gopass
 }
 
 if [ "$mode" = remove_agent ]; then
