@@ -66,7 +66,9 @@ system_proxy() {
 }
 
 # The config holds keys: this user's eyes only, and in memory. yq by full path, the service
-# has no PATH for it.
+# has no PATH for it. Of the machine's file only the servers are taken (proxies,
+# proxy-providers), so a whole client config, as a VPN's own tool writes it, will do: its
+# groups, rules and ports would replace ours.
 build() {
   if [ ! -r "$servers" ]; then
     echo "vpn-vless: no servers at $servers" >&2
@@ -77,7 +79,7 @@ build() {
   mkdir -p "$run"
   [ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
   SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all \
-    'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
+    'select(fileIndex == 0) * (select(fileIndex == 1) | with_entries(select(.key == "proxies" or .key == "proxy-providers"))) | .secret = strenv(SECRET)' \
     "$HOME/dotfiles/config/mihomo/base.yaml" "$servers" \
     > "$run/config.yaml.new" && mv "$run/config.yaml.new" "$run/config.yaml"
 }
