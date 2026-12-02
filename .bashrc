@@ -47,6 +47,11 @@ alias k=kubectl
 alias kaf='kubectl apply -f'
 alias kad='kubectl delete -f'
 
+# In the VM sudo is Lima's own tool; at the prompt it is doas.
+if [ -f /etc/dotfiles/dev-vm ]; then
+  sudo() { echo 'sudo is for Lima here: use doas.' >&2; return 1; }
+fi
+
 # tmux decides how to encode terminal output before reading its config.
 tmux() { command tmux -u "$@"; }
 

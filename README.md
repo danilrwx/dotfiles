@@ -114,8 +114,10 @@ permit danil as root cmd /usr/bin/tee args /sys/firmware/acpi/platform_profile
 ```
 
 The installer writes `/etc/doas.conf` for your user and uses `doas` from then
-on; `sudo` is needed only for the first run, before that file exists. An
-existing `/etc/doas.conf` is archived first.
+on; on the host `sudo` is needed only for the first run, before that file
+exists. An existing `/etc/doas.conf` is archived first. The VM has `doas` from
+its first boot, and nothing here calls `sudo` in it. The package stays because
+Lima's own scripts use it; at the prompt `sudo` only points to `doas`.
 
 ### VPN
 

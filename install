@@ -84,7 +84,7 @@ install_debian() {
   . ./lib/install-session.sh
   . ./lib/install-lima.sh
   . ./lib/install-vpn.sh
-  debian_base && base_configs && debian_desktop && debian_doas persist && desktop_configs &&
+  debian_base && base_configs && debian_desktop && debian_doas persist vpn && desktop_configs &&
     debian_host && debian_type && debian_lima && debian_vpn
 }
 
