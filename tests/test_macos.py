@@ -156,6 +156,10 @@ macos_host
         """What the dialog is given when the agent asks, with these sockets open on the machine."""
         self.tool("uname", f"echo {system}")
         self.tool("lsof", sockets)
+        # The script calls lsof by its full path on macOS; here that path is the stand-in.
+        script = self.root / "x-askpass"
+        script.write_text((test_host.REPO / "bin/x-askpass").read_text().replace("/usr/sbin/lsof", str(self.stubs / "lsof")))
+        script.chmod(0o755)
         self.tool("ss", sockets)
         self.tool("ps", r'''
 case "$*" in
@@ -167,7 +171,7 @@ esac
         shown = self.root / "shown"
         self.tool("osascript", 'cat > /dev/null; printf "%s" "$3" > "$SHOWN"; echo yes')
         self.tool("dialog", 'printf "%s" "$1" > "$SHOWN"')
-        subprocess.run([test_host.REPO / "bin/x-askpass", prompt], check=True, capture_output=True, text=True,
+        subprocess.run([script, prompt], check=True, capture_output=True, text=True,
                        env=self.env | {"SHOWN": str(shown), "SSH_ASKPASS_PROMPT": "confirm",
                                        "X_ASKPASS_DIALOG": str(self.stubs / "dialog")})
         return shown.read_text()

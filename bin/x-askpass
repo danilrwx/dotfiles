@@ -13,7 +13,8 @@ askers() {
 	export X_ASKPASS_PID=$$
 	case $askpass_os in
 		Darwin)
-			lsof -U 2>/dev/null | awk -v self="$$" '
+			# By its full path: the agent runs under launchd, whose PATH may not have it.
+			/usr/sbin/lsof -U 2>/dev/null | awk -v self="$$" '
 				# Ours, apart from what we were started with as input and output: what the agent
 				# accepted. The other end of each names it as its target.
 				$2 == self && $4 !~ /^[012][a-z]/ { mine[$6] = 1 }
