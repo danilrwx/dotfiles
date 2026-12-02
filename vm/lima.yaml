@@ -35,3 +35,12 @@ provision:
     # /tmp on the disk, not a tmpfs of half the memory: large builds and tests link there.
     systemctl mask tmp.mount
     if findmnt -n -t tmpfs /tmp >/dev/null; then umount -l /tmp; fi
+    # doas from the first boot, so ./install never reaches for sudo here.
+    # The same file debian_doas writes.
+    if ! command -v doas >/dev/null; then
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends opendoas
+    fi
+    if [ ! -e /etc/doas.conf ]; then
+      printf '%s\n' '# Written by ~/dotfiles/install (debian_doas).' "permit nopass $LIMA_CIDATA_USER" > /etc/doas.conf
+    fi

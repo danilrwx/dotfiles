@@ -75,9 +75,9 @@ admin apt-get update
 id() { echo danil; }
 doas() { [ "$1" = -C ] && [ -s "$2" ]; }
 put() { echo "put $1 $2"; cat "$3"; }
-debian_doas "$MODE"
+debian_doas $MODE
 '''
-        host = self.shell(script, MODE="persist").stdout.splitlines()
+        host = self.shell(script, MODE="persist vpn").stdout.splitlines()
         self.assertEqual(host[0], "put /etc/doas.conf 644")
         self.assertEqual(host[2:], [
             "permit persist danil",

@@ -11,16 +11,16 @@ openbsd_base() {
   admin pkg_add bash git vim-- fzf
 }
 
-# debian_doas persist|nopass: write /etc/doas.conf. persist (the host) asks for the
-# password once per terminal and lets the menu run the OpenVPN units without one.
-# nopass (the VM) matches the sudo Lima already gives.
+# debian_doas persist|nopass [vpn]: write /etc/doas.conf. persist asks for the password
+# once per terminal; vpn (the desktop) also lets the menu run the OpenVPN units without
+# one. nopass is for the VM, which vm/lima.yaml already gave this very file.
 debian_doas() {
   doas_user=$(id -un) || return
   doas_tmp=$(mktemp) || return
   if ! {
     printf '# Written by ~/dotfiles/install (debian_doas).\n' &&
       printf 'permit %s %s\n' "$1" "$doas_user" &&
-      { [ "$1" = nopass ] || doas_openvpn_rules "$doas_user"; }
+      { [ "${2:-}" != vpn ] || doas_openvpn_rules "$doas_user"; }
   } > "$doas_tmp" || ! doas -C "$doas_tmp"; then
     rm -f "$doas_tmp"
     log 'Could not write a valid doas.conf.'
