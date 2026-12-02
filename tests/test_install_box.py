@@ -40,17 +40,17 @@ install_box
 
     def test_the_pinned_release_replaces_an_older_box(self):
         installed = self.home / ".local/bin/box"
-        self.program(installed, "0.1.1")
-        self.release("0.2.0")
+        self.program(installed, "0.2.0")
+        self.release("0.2.1")
         result = self.shell(self.INSTALL)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertRegex(result.stdout, r"^fetch https://github.com/danilrwx/box/releases/download/v0\.2\.0/box_\w+\.tar\.gz\n$")
-        self.assertEqual(installed.read_text(), BOX % "0.2.0")
+        self.assertRegex(result.stdout, r"^fetch https://github.com/danilrwx/box/releases/download/v0\.2\.1/box_\w+\.tar\.gz\n$")
+        self.assertEqual(installed.read_text(), BOX % "0.2.1")
         self.assertEqual([p.name for p in installed.parent.iterdir()], ["box"])
 
     def test_box_at_the_pinned_version_is_kept(self):
-        self.program(self.home / ".local/bin/box", "0.2.0")
-        self.release("0.2.0")
+        self.program(self.home / ".local/bin/box", "0.2.1")
+        self.release("0.2.1")
         self.assertEqual(self.shell(self.INSTALL).stdout, "")
 
     def test_an_archive_with_another_version_is_refused(self):
