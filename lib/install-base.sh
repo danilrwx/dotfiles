@@ -34,7 +34,7 @@ debian_doas() {
 
 # doas matches arguments exactly, hence a start and a stop rule per profile.
 doas_openvpn_rules() {
-  for doas_ovpn in private/config/openvpn/*.ovpn; do
+  for doas_ovpn in "${XDG_CONFIG_HOME:-$HOME/.config}"/dotfiles/vpn/openvpn/*.ovpn; do
     [ -f "$doas_ovpn" ] || continue
     doas_name=${doas_ovpn##*/}
     doas_name=${doas_name%.ovpn}

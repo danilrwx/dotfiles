@@ -56,7 +56,7 @@ build() {
   [ -s "$dir/secret" ] || head -c 24 /dev/urandom | base64 > "$dir/secret"
   SECRET=$(cat "$dir/secret") "$HOME/.local/bin/yq" eval-all \
     'select(fileIndex == 0) * select(fileIndex == 1) | .secret = strenv(SECRET)' \
-    "$HOME/dotfiles/config/mihomo/base.yaml" "$HOME/dotfiles/private/config/mihomo/desktop.yaml" \
+    "$HOME/dotfiles/config/mihomo/base.yaml" "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/vpn/mihomo/desktop.yaml" \
     > "$dir/config.yaml.new" && mv "$dir/config.yaml.new" "$dir/config.yaml"
 }
 

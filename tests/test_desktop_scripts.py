@@ -26,6 +26,9 @@ class DesktopScriptsTest(unittest.TestCase):
         self.env = dict(os.environ, HOME=str(self.home), PATH=f"{self.stubs}:/usr/bin:/bin",
                         CALLS=str(self.calls), STATE=str(self.root / "state"),
                         XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-test")
+        # The scripts look under the test home, whatever the shell running the tests has set.
+        for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
+            self.env.pop(name, None)
         self.stub("notify-send")
 
     def stub(self, name, body=""):
@@ -137,7 +140,7 @@ esac
 
     def openvpn(self, *args):
         """openvpn-client units as a file holding the connected profile's name."""
-        profiles = self.home / "dotfiles/private/config/openvpn"
+        profiles = self.home / ".config/dotfiles/vpn/openvpn"
         profiles.mkdir(parents=True, exist_ok=True)
         installed = self.root / "client"
         installed.mkdir(exist_ok=True)
@@ -210,7 +213,7 @@ esac
         self.assertEqual(self.trace(), ["gsettings set org.gnome.system.proxy mode none",
                                         "systemctl --user stop mihomo.service"])
 
-    def test_vless_build_merges_the_private_config_and_keeps_it_private(self):
+    def test_vless_build_merges_the_hosts_servers_and_keeps_the_config_private(self):
         yq = self.home / ".local/bin/yq"
         yq.parent.mkdir(parents=True)
         yq.write_text('#!/bin/sh\nprintf "secret: %s\\nfiles: %s %s\\n" "$SECRET" "$3" "$4"\n')
@@ -221,7 +224,7 @@ esac
         self.assertGreaterEqual(len(secret), 32)
         self.assertEqual(config.read_text().splitlines(), [
             f"secret: {secret}",
-            f"files: {self.home}/dotfiles/config/mihomo/base.yaml {self.home}/dotfiles/private/config/mihomo/desktop.yaml"])
+            f"files: {self.home}/dotfiles/config/mihomo/base.yaml {self.home}/.config/dotfiles/vpn/mihomo/desktop.yaml"])
         self.assertEqual(config.stat().st_mode & 0o077, 0)
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
         self.assertEqual((self.home / ".config/mihomo/secret").read_text().strip(), secret)
