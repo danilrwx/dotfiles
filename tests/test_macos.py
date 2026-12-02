@@ -134,11 +134,10 @@ esac
 ssh_confirm_config() { echo ssh; }
 macos_agent() { echo agent; }
 macos_defaults() { echo defaults; }
-macos_clip_watch() { echo clip-watch; }
 install_iosevka() { echo font; }
 macos_host
 '''
-        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "clip-watch", "font"])
+        self.assertEqual(self.shell(command).stdout.splitlines(), ["ssh", "agent", "defaults", "font"])
 
     def test_askpass_passes_prompt_to_osascript_and_preserves_denial(self):
         self.tool("uname", "echo Darwin")

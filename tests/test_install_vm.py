@@ -87,22 +87,6 @@ debian_lima
                 calls = [line for line in self.shell(script).stdout.splitlines() if not line.startswith("\x1b")]
                 self.assertEqual(calls, expected)
 
-    def test_clipboard_images_are_saved_for_the_vm(self):
-        self.tool("wl-paste", r'''
-case "$*" in
-  --list-types) printf '%s\n' $CLIP_TYPES ;;
-  "--no-newline --type image/png") printf 'PNG' ;;
-esac
-''')
-        shots = self.home / "vm-exchange/screenshots"
-        save = [str(REPO / "bin/clip-image-save")]
-        subprocess.run(save, input="text", env=self.env | {"CLIP_TYPES": "text/plain"}, text=True, check=True)
-        self.assertFalse(shots.exists())
-        subprocess.run(save, input="", env=self.env | {"CLIP_TYPES": "image/png text/plain"}, text=True, check=True)
-        saved, = shots.iterdir()
-        self.assertRegex(saved.name, r"^clip-\d{8}-\d{6}\.png$")
-        self.assertEqual(saved.read_text(), "PNG")
-
     GUEST = r'''
 . ./lib/install.sh
 . ./lib/install-base.sh

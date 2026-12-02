@@ -1,4 +1,4 @@
-# macOS: the SSH agent, screenshots for the VM, preferences.
+# macOS: the SSH agent, preferences.
 # shellcheck shell=sh
 
 # The SSH agent on a fixed socket, the same path as on Debian, so shells, tmux and the
@@ -45,32 +45,6 @@ macos_agent() {
   return 1
 }
 
-# bin/clip-watch under launchd: copied images, screenshots included, reach the VM.
-macos_clip_watch() {
-  watch_label=com.dotfiles.clip-watch
-  watch_agents=$HOME/Library/LaunchAgents
-  watch_plist=$watch_agents/$watch_label.plist
-  mkdir -p "$watch_agents" || return
-
-  watch_tmp=$(mktemp "$watch_agents/.clip-watch.XXXXXXXX") || return
-  if ! cp lib/clip-watch-macos.plist.in "$watch_tmp" ||
-    ! plutil -replace ProgramArguments.3 -string "$HOME/dotfiles/bin/clip-watch" "$watch_tmp" ||
-    ! plutil -lint "$watch_tmp" >/dev/null; then
-    rm -f "$watch_tmp"
-    return 1
-  fi
-
-  # Unchanged and loaded: done.
-  if same_file "$watch_tmp" "$watch_plist"; then
-    rm -f "$watch_tmp"
-    if launchctl print "gui/$(id -u)/$watch_label" >/dev/null 2>&1; then return 0; fi
-  else
-    replace_file "$watch_tmp" "$watch_plist" || return
-  fi
-  launchctl bootout "gui/$(id -u)/$watch_label" 2>/dev/null || true
-  launchctl bootstrap "gui/$(id -u)" "$watch_plist"
-}
-
 # ./install --remove-agent
 macos_remove_agent() {
   mac_label=com.openssh.ssh-agent-fixed
@@ -81,7 +55,7 @@ macos_remove_agent() {
 
 # Preferences. Only crash reporting and Spotlight need sudo.
 macos_defaults() {
-  # Screenshots go to the clipboard; clip-watch saves them for the VM.
+  # Screenshots go to the clipboard; box pastes them into the machine we work on.
   defaults write com.apple.screencapture target-screenshot -string clipboard &&
   defaults write com.apple.screencapture show-thumbnail -bool false &&
   defaults write com.apple.screencapture disable-shadow -bool true &&
@@ -162,6 +136,5 @@ macos_host() {
   ssh_confirm_config &&
     macos_agent &&
     macos_defaults &&
-    macos_clip_watch &&
     install_iosevka "$HOME/Library/Fonts"
 }

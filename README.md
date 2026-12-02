@@ -91,8 +91,8 @@ read the keyboards (for the push-to-talk key) and type through ydotool.
 - **Super+I** shows the status card and calendar.
 - **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).
-- **Print** or **Super+Shift+S** copies a selected screenshot. Images on the
-  clipboard are also saved for the [development VM](vm/README.md).
+- **Print** or **Super+Shift+S** copies a selected screenshot. Ctrl+V pastes it
+  into an agent in the [development VM](vm/README.md).
 - **Super+Shift+T** toggles the light and dark themes. The selection survives
   logout, including Labwc's solid background.
 

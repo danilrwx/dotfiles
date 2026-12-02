@@ -11,7 +11,6 @@ if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/
     systemctl --user restart dunst.service
     systemctl --user --no-block restart xdg-desktop-portal.service
     systemctl --user start x-battery.timer x-battery.service
-    systemctl --user restart clip-watch.service
 else
     dunst &
 fi
