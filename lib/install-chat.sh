@@ -39,7 +39,7 @@ latest_release() (
   done
 )
 
-# Telegram keeps its session on the disk, so it is for the computers one sits at.
+# Telegram signs in by a QR code and keeps its session on the disk of the machine.
 install_telega() { latest_release telega telega; }
 
 # Loop takes its server and token from the environment, so it works in a box too.
