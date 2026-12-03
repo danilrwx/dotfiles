@@ -273,38 +273,63 @@ _proxy_env; show
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
         self.assertEqual((self.home / ".config/mihomo/secret").read_text().strip(), secret)
 
-    def test_the_status_line_counts_what_running_messengers_have_unread(self):
+    def chat(self, *args, **env):
+        return self.run_script("tmux-chat", *args, XDG_RUNTIME_DIR=str(self.root / "run"), **env)
+
+    def messengers(self):
+        for name in "telega", "loop":
+            program = self.home / ".local/bin" / name
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.write_text("#!/bin/sh\n")
+            program.chmod(0o755)
+
+    def test_the_status_line_counts_what_the_messengers_have_unread(self):
         chat = self.root / "run/chat"
         chat.mkdir(parents=True)
-        status = lambda: self.run_script("tmux-chat", "status", XDG_RUNTIME_DIR=str(self.root / "run")).stdout
+        status = lambda: self.chat("status").stdout
+        # Not installed: not a word. Installed and not running: a question.
         self.assertEqual(status(), "")
+        self.messengers()
+        self.assertEqual(status(), " tg ? loop ?")
         (chat / "telega").write_text("3 1\n")
         (chat / "loop").write_text("5 0\n")
-        self.assertEqual(status(), "tg 3@1 loop 5 ")
+        self.assertEqual(status(), " tg 3 #[blink]@1#[noblink] loop 5")
         (chat / "loop").write_text("0 0\n")
-        self.assertEqual(status(), "tg 3@1 ")
+        self.assertEqual(status(), " tg 3 #[blink]@1#[noblink]")
         # A file nobody writes any more is a program that is gone.
         old = (chat / "telega").stat().st_mtime - 600
         os.utime(chat / "telega", (old, old))
-        self.assertEqual(status(), "")
+        self.assertEqual(status(), " tg ?")
 
-    def test_a_messenger_gets_a_window_and_the_key_goes_there_and_back(self):
+    def test_the_messengers_run_in_a_session_of_their_own_and_a_key_shows_them(self):
         self.stub("tmux", '''case $1 in
-  display-message) echo "$CURRENT" ;;
-  list-windows) echo "bash @1"; echo "$WINDOWS" ;;
+  has-session) [ -n "$WINDOWS" ] ;;
+  list-windows) printf '%s\\n' $WINDOWS ;;
+  display-message) echo /tmp/socket ;;
 esac''')
-        program = self.home / ".local/bin/telega"
-        program.parent.mkdir(parents=True, exist_ok=True)
-        program.write_text("#!/bin/sh\n")
-        program.chmod(0o755)
+        self.messengers()
         run = self.root / "run"
-        env = dict(XDG_RUNTIME_DIR=str(run))
-        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="bash", WINDOWS="", **env).returncode, 0)
-        self.assertIn(f"tmux new-window -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega {program}", self.trace())
-        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="bash", WINDOWS="telega @7", **env).returncode, 0)
-        self.assertEqual(self.trace()[-1], "tmux select-window -t @7")
-        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="telega", WINDOWS="telega @7", **env).returncode, 0)
-        self.assertEqual(self.trace()[-1], "tmux last-window")
+        self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
+        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega {self.home}/.local/bin/telega",
+                      self.trace())
+        self.assertIn("tmux set-option -t =chat status off", self.trace())
+        # Only what is missing is started.
+        self.calls.unlink()
+        self.assertEqual(self.chat("start", WINDOWS="telega").returncode, 0)
+        self.assertEqual([line for line in self.trace() if "new-" in line],
+                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop {self.home}/.local/bin/loop"])
+
+        both = dict(WINDOWS="telega loop")
+        # From anywhere else: a popup on that client, attached to the session.
+        self.assertEqual(self.chat("toggle", "loop", "main", "vim", "/dev/pts/1", **both).returncode, 0)
+        self.assertEqual(self.trace()[-2:], [
+            "tmux select-window -t =chat:loop",
+            "tmux display-popup -c /dev/pts/1 -E -w 90% -h 90% env -u TMUX tmux -S '/tmp/socket' attach-session -t '=chat'"])
+        # In the popup: the other key changes the program, the same one puts it away.
+        self.assertEqual(self.chat("toggle", "telega", "chat", "loop", "/dev/pts/2", **both).returncode, 0)
+        self.assertEqual(self.trace()[-1], "tmux select-window -t =chat:telega")
+        self.assertEqual(self.chat("toggle", "telega", "chat", "telega", "/dev/pts/2", **both).returncode, 0)
+        self.assertEqual(self.trace()[-1], "tmux detach-client -t /dev/pts/2")
 
     def bookmarks(self, *args, **env):
         self.stub("wmenu")
