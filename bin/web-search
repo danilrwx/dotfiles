@@ -1,5 +1,5 @@
 #!/bin/sh
-# firefox-search [WORDS]: open a search or an address in Firefox; asks in the menu
+# web-search [WORDS]: open a search or an address in the default browser; asks in the menu
 # when there are no WORDS.
 if [ $# -gt 0 ]; then
 	text=$*
@@ -8,4 +8,4 @@ else
 fi
 [ -n "$text" ] || exit 0
 url=$("$HOME/dotfiles/bin/web-url" "$text") || exit 0
-(firefox "$url" > /dev/null 2>&1 &)
+(xdg-open "$url" > /dev/null 2>&1 &)

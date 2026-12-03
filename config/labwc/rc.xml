@@ -37,13 +37,16 @@
       <action name="Execute" command="x-run" />
     </keybind>
     <keybind key="W-b">
-      <action name="Execute" command="firefox-bookmarks" />
+      <action name="Execute" command="bookmarks" />
     </keybind>
     <keybind key="W-S-b">
-      <action name="Execute" command="firefox-bookmarks window" />
+      <action name="Execute" command="bookmarks window" />
+    </keybind>
+    <keybind key="W-C-b">
+      <action name="Execute" command="bookmarks add" />
     </keybind>
     <keybind key="W-s">
-      <action name="Execute" command="firefox-search" />
+      <action name="Execute" command="web-search" />
     </keybind>
     <keybind key="W-x">
       <action name="Execute" command="x-ctl" />

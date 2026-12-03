@@ -1,0 +1,259 @@
+#!/bin/sh
+# bookmarks [tab|window]: bookmarks from a file of your own, not from a browser (Super+B).
+#
+# The file is ~/dotfiles/private/bookmarks, a line per bookmark, yours to edit:
+#
+#   https://man.openbsd.org/style.9   OpenBSD style(9) #openbsd
+#
+# an address, then whatever you want to find it by. Lines that start with # and empty
+# lines are skipped. The list comes up in the menu, or in fzf where there is no desktop;
+# what is chosen opens in the default browser, and anything typed that is not a bookmark
+# goes there as an address or a search.
+#
+#   bookmarks add [URL [TITLE]]  a new one: the address from the clipboard and the title
+#                                asked for, unless given (Super+Ctrl+B)
+#   bookmarks edit               the file in $EDITOR
+#   bookmarks import             once: what Firefox has, from its bookmarks.html
+#   bookmarks sync               commit the file, pull and push the repository it is in
+#   bookmarks spotlight          macOS: a link per bookmark in ~/Bookmarks, for Spotlight
+#                                to find; add, edit and import do this by themselves
+set -u
+
+file=${BOOKMARKS:-$HOME/dotfiles/private/bookmarks}
+bin=$HOME/dotfiles/bin
+tab=$(printf '\t')
+
+note() {
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
+    notify-send -a bookmarks 'Bookmarks' "$*"
+  else
+    printf 'bookmarks: %s\n' "$*" >&2
+  fi
+}
+desktop() { [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wmenu >/dev/null 2>&1; }
+
+# "what to find it by<tab>URL", one line per address.
+listing() {
+  [ -f "$file" ] || return 0
+  awk -v tab="$tab" '
+    /^[[:space:]]*(#|$)/ { next }
+    {
+      url = $1
+      if (seen[url]++) next
+      rest = $0
+      sub(/^[[:space:]]*[^[:space:]]+[[:space:]]*/, "", rest)
+      gsub(/\t/, " ", rest)
+      print (rest == "" ? url : rest) tab url
+    }' "$file" | sort -f
+}
+
+show() {
+  case $(uname -s) in
+    Darwin) open "$1"; return ;;
+  esac
+  if [ "$2" = window ]; then
+    # A window of its own is the browser's business; Firefox is the one we know how to ask.
+    browser=$(xdg-settings get default-web-browser 2>/dev/null) || browser=
+    case $browser in
+      firefox*.desktop) ("${browser%.desktop}" --new-window "$1" > /dev/null 2>&1 &); return ;;
+    esac
+  fi
+  (xdg-open "$1" > /dev/null 2>&1 &)
+}
+
+choose() {
+  menu=$(listing)
+  if desktop; then
+    line=$(printf '%s\n' "$menu" | "$bin/x-menu" 'Bookmark:' 15) || exit 0
+  elif command -v fzf >/dev/null 2>&1; then
+    # The query too: with nothing chosen, what was typed is what is wanted.
+    found=$(printf '%s\n' "$menu" | fzf --print-query --delimiter "$tab" --with-nth 1 --prompt 'Bookmark: ') || true
+    line=$(printf '%s\n' "$found" | sed -n 2p)
+    [ -n "$line" ] || line=$(printf '%s\n' "$found" | sed -n 1p)
+  else
+    note 'no menu here: neither wmenu nor fzf'
+    exit 1
+  fi
+  [ -n "$line" ] || exit 0
+  url=$(printf '%s\n' "$menu" | LINE="$line" awk -F '\t' 'BEGIN { l = ENVIRON["LINE"] } $0 == l { print $2; exit }')
+  # Not a bookmark: an address, a !bang or a search.
+  if [ -z "$url" ]; then
+    url=$("$bin/web-url" "$line") || exit 0
+  fi
+  show "$url" "$1"
+}
+
+clipboard() {
+  if command -v pbpaste >/dev/null 2>&1; then pbpaste
+  elif command -v wl-paste >/dev/null 2>&1; then wl-paste -n 2>/dev/null
+  fi
+}
+
+add() {
+  url=${1:-}
+  [ $# -eq 0 ] || shift
+  [ -n "$url" ] || url=$(clipboard | head -1)
+  case $url in
+    *[[:space:]]*|'') note 'no address given, and none in the clipboard'; exit 1 ;;
+    *://*) ;;
+    *) note "not an address: $url"; exit 1 ;;
+  esac
+  if [ -f "$file" ] && URL="$url" awk 'BEGIN { u = ENVIRON["URL"] } $1 == u { found = 1 } END { exit !found }' "$file"; then
+    note "already there: $url"
+    exit 0
+  fi
+  title=$*
+  if [ -z "$title" ]; then
+    if desktop; then
+      title=$("$bin/x-menu" "Title for $url:" < /dev/null) || exit 0
+    elif [ -t 0 ]; then
+      printf 'Title: '
+      IFS= read -r title || exit 0
+    fi
+  fi
+  mkdir -p "$(dirname "$file")"
+  # After a last line that has no end, a new one would run into it.
+  if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then printf '\n' >> "$file"; fi
+  printf '%s\t%s\n' "$url" "$title" >> "$file"
+  note "added: ${title:-$url}"
+  links
+}
+
+# What Firefox exports as bookmarks.html: every address the file does not have yet, its
+# folders as tags.
+import() {
+  src=
+  for moz in "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "${MOZILLA_HOME:-$HOME/.mozilla}/firefox" \
+    "$HOME/Library/Application Support/Firefox/Profiles"; do
+    for f in "$moz"/*/bookmarks.html; do [ -f "$f" ] && src=$f && break; done
+    [ -z "$src" ] || break
+  done
+  [ -n "${1:-}" ] && src=$1
+  [ -n "$src" ] && [ -f "$src" ] || { note 'no bookmarks.html of Firefox found; name it: bookmarks import FILE'; exit 1; }
+  mkdir -p "$(dirname "$file")"
+  [ -f "$file" ] || : > "$file"
+  if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then printf '\n' >> "$file"; fi
+  # In the export a <H3> names the <DL> that follows it, so the folder is the stack of
+  # open <DL> levels.
+  new=$(awk -v tab="$tab" '
+    function decode(text) {
+      gsub(/&quot;/, "\"", text)
+      gsub(/&(apos|#39|#x27);/, sprintf("%c", 39), text)
+      gsub(/&lt;/, "<", text)
+      gsub(/&gt;/, ">", text)
+      gsub(/&nbsp;/, " ", text)
+      gsub(/&amp;/, "\\&", text)
+      return text
+    }
+    function tag(name) {
+      name = tolower(name)
+      gsub(/[[:space:]]+/, "-", name)
+      gsub(/#/, "", name)
+      return name
+    }
+    # By the name of the file, not by FNR == NR: with nothing in our file yet that would
+    # be true of the export as well.
+    FILENAME == ARGV[1] { if ($0 !~ /^[[:space:]]*(#|$)/) have[$1] = 1; next }
+    { sub(/^[[:space:]]+/, "") }
+    /^<DT><H3[^>]*>.*<\/H3>/ {
+      # The toolbar and "other bookmarks" are folders of the browser, not of yours.
+      own = ($0 !~ /^<DT><H3[^>]*(PERSONAL_TOOLBAR_FOLDER|UNFILED_BOOKMARKS_FOLDER)/)
+      sub(/^<DT><H3[^>]*>/, "")
+      sub(/<\/H3>.*/, "")
+      pending = own ? decode($0) : ""
+    }
+    /^<DL/ { levels[++depth] = pending; pending = "" }
+    /^<\/DL/ { if (depth) depth-- }
+    /^<DT><A HREF="[^"]*"[^>]*>.*<\/A>/ {
+      sub(/^<DT><A HREF="/, "")
+      url = decode(substr($0, 1, index($0, "\"") - 1))
+      sub(/^[^"]*"[^>]*>/, "")
+      sub(/<\/A>.*/, "")
+      title = decode($0)
+      gsub(/\t/, " ", title)
+      if (url !~ /^[a-z]+:\/\// || url ~ /[[:space:]]/ || have[url]++) next
+      tags = ""
+      for (i = 1; i <= depth; i++)
+        if (levels[i] != "") tags = tags " #" tag(levels[i])
+      print url tab title tags
+    }' "$file" "$src")
+  if [ -z "$new" ]; then
+    note 'nothing new in what Firefox has'
+    return 0
+  fi
+  printf '%s\n' "$new" >> "$file"
+  note "imported: $(printf '%s\n' "$new" | wc -l | tr -d ' ')"
+  links
+}
+
+# The repository the file is in: its commit, then what the other computers added, then
+# ours to them. Nothing else of the repository is touched.
+sync() {
+  [ -f "$file" ] || { note "no bookmarks yet: $file"; exit 1; }
+  dir=$(dirname "$file")
+  name=$(basename "$file")
+  git -C "$dir" rev-parse --git-dir > /dev/null 2>&1 || { note "$dir is not in a repository"; exit 1; }
+  # Two computers each add a line at the end, and git would call that a conflict. Here
+  # it is not one: both lines stay. Said in the repository's own settings, not in a file.
+  attributes=$(git -C "$dir" rev-parse --git-path info/attributes) || exit 1
+  case $attributes in /*) ;; *) attributes=$dir/$attributes ;; esac
+  rule="/$(git -C "$dir" rev-parse --show-prefix)$name merge=union"
+  if ! grep -qxF "$rule" "$attributes" 2>/dev/null; then
+    mkdir -p "$(dirname "$attributes")"
+    printf '%s\n' "$rule" >> "$attributes"
+  fi
+  git -C "$dir" add -- "$name" || exit 1
+  if ! git -C "$dir" diff --cached --quiet -- "$name"; then
+    git -C "$dir" commit -q -m "bookmarks: from $(uname -n)" -- "$name" || { note 'the commit failed'; exit 1; }
+  fi
+  if git -C "$dir" rev-parse -q --verify '@{upstream}' > /dev/null; then
+    git -C "$dir" pull -q --rebase --autostash || { note "the pull stopped; settle it in $dir and run again"; exit 1; }
+    git -C "$dir" push -q || { note "the push failed; the commit stays in $dir"; exit 1; }
+  else
+    note 'the repository has no upstream; saved here only'
+  fi
+  links
+}
+
+# links: on macOS, a .webloc per bookmark where Spotlight looks, named by what the
+# bookmark is found by; Return on one opens it in the default browser. The folder is
+# ours: every .webloc in it is written anew.
+links() {
+  [ -n "${BOOKMARKS_SPOTLIGHT:-}" ] || [ "$(uname -s)" = Darwin ] || return 0
+  spot=${BOOKMARKS_SPOTLIGHT:-$HOME/Bookmarks}
+  mkdir -p "$spot" || return 1
+  rm -f "$spot"/*.webloc
+  listing | while IFS="$tab" read -r title url; do
+    # A file's name: no slashes, no colons, not too long, not hidden.
+    name=$(printf '%s' "$title" | tr '/:' '--' | cut -c 1-120 | sed 's/^\.*//')
+    [ -n "$name" ] || name=bookmark
+    target=$spot/$name.webloc
+    count=1
+    while [ -e "$target" ]; do
+      count=$((count + 1))
+      target="$spot/$name ($count).webloc"
+    done
+    escaped=$(printf '%s' "$url" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+    cat > "$target" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>URL</key>
+	<string>$escaped</string>
+</dict>
+</plist>
+EOF
+  done
+}
+
+case ${1:-tab} in
+  tab|window) choose "${1:-tab}" ;;
+  add) shift; add "$@" ;;
+  edit) mkdir -p "$(dirname "$file")"; ${EDITOR:-vi} "$file"; links ;;
+  import) import "${2:-}" ;;
+  sync) sync ;;
+  spotlight) BOOKMARKS_SPOTLIGHT=${BOOKMARKS_SPOTLIGHT:-$HOME/Bookmarks}; links ;;
+  -h|--help) sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//p;}' "$0" ;;
+  *) printf 'Usage: bookmarks [tab|window|add|edit|import|sync|spotlight]\n' >&2; exit 1 ;;
+esac

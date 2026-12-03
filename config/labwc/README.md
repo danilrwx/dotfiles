@@ -5,7 +5,7 @@ On Debian, greetd launches Labwc through tuigreet.
 - Set per-machine output options in `~/.config/dotfiles/outputs.sh`.
 - Terminal: Foot, Iosevka at 16 pixels on 1× displays and 32 pixels on 2× displays, shared ANSI colors.
 - Touchpad: natural scrolling, no tap, clickfinger, speed -0.25, scroll factor 0.3.
-- Super+Return: terminal; Super+D: applications; Super+B: bookmarks.
+- Super+Return: terminal; Super+D: applications; Super+B: bookmarks; Super+Ctrl+B: add the address in the clipboard.
 - Super+X: quick settings; Super+Shift+X: lock; Super+Right: next track.
 - Super+H/J/K/L: snap to left/bottom/top/right half.
 - Super+M: maximize; Super+F: fullscreen.

@@ -273,6 +273,145 @@ _proxy_env; show
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
         self.assertEqual((self.home / ".config/mihomo/secret").read_text().strip(), secret)
 
+    def bookmarks(self, *args, **env):
+        self.stub("wmenu")
+        return self.run_script("bookmarks", *args, BOOKMARKS=str(self.home / "private/bookmarks"), **env)
+
+    def opened(self):
+        """What went to the browser: it is started in the background, so it may take a moment."""
+        import time
+        for _ in range(50):
+            calls = [line for line in self.trace() if line.startswith(("xdg-open ", "firefox-esr "))]
+            if calls:
+                return calls
+            time.sleep(0.05)
+        return []
+
+    def test_bookmarks_come_from_a_file_and_open_in_the_default_browser(self):
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        store.write_text("# mine\n\nhttps://man.openbsd.org/style.9   OpenBSD style(9) #openbsd\n"
+                         "https://example.org/a?b=1&c=2\n"
+                         "https://man.openbsd.org/style.9\tthe same again\n")
+        self.stub("xdg-open")
+        self.menu("printf 'OpenBSD style(9) #openbsd\\thttps://man.openbsd.org/style.9\\n'")
+        self.assertEqual(self.bookmarks().returncode, 0)
+        self.assertEqual(self.opened(), ["xdg-open https://man.openbsd.org/style.9"])
+        # One line per address, and one without a title is listed by the address itself.
+        listed = Path(f"{self.calls}.menu").read_text().splitlines()
+        self.assertEqual(listed, ["https://example.org/a?b=1&c=2\thttps://example.org/a?b=1&c=2",
+                                  "OpenBSD style(9) #openbsd\thttps://man.openbsd.org/style.9"])
+
+    def test_what_is_typed_and_is_not_a_bookmark_is_an_address_or_a_search(self):
+        self.stub("xdg-open")
+        self.menu("echo 'openbsd pledge'")
+        self.assertEqual(self.bookmarks().returncode, 0)
+        self.assertEqual(self.opened(), ["xdg-open https://duckduckgo.com/?q=openbsd%20pledge"])
+
+    def test_a_bookmark_opens_in_a_window_of_its_own_when_the_browser_is_firefox(self):
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        store.write_text("https://example.org/ Example\n")
+        self.stub("xdg-open")
+        self.stub("xdg-settings", "echo firefox-esr.desktop")
+        self.stub("firefox-esr")
+        self.menu("printf 'Example\\thttps://example.org/\\n'")
+        self.assertEqual(self.bookmarks("window").returncode, 0)
+        self.assertEqual(self.opened(), ["firefox-esr --new-window https://example.org/"])
+
+    def test_a_bookmark_is_added_from_the_clipboard_once(self):
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        store.write_text("https://example.org/ Example")
+        self.stub("wl-paste", "echo https://marc.info/?l=openbsd-tech")
+        self.menu("echo 'tech@ archive #openbsd'")
+        self.assertEqual(self.bookmarks("add").returncode, 0)
+        self.assertEqual(store.read_text(), "https://example.org/ Example\n"
+                                            "https://marc.info/?l=openbsd-tech\ttech@ archive #openbsd\n")
+        self.assertEqual(self.bookmarks("add").returncode, 0)
+        self.assertEqual(store.read_text().count("marc.info"), 1)
+        self.assertIn("notify-send -a bookmarks Bookmarks already there: https://marc.info/?l=openbsd-tech", self.trace())
+        # Given on the command line, nothing is asked; and what is not an address is not added.
+        self.assertEqual(self.bookmarks("add", "https://openbsd.org/", "OpenBSD").returncode, 0)
+        self.assertTrue(store.read_text().endswith("https://openbsd.org/\tOpenBSD\n"))
+        self.assertNotEqual(self.bookmarks("add", "just words").returncode, 0)
+        self.assertEqual(len(store.read_text().splitlines()), 3)
+
+    def test_firefox_bookmarks_are_imported_once_with_folders_as_tags(self):
+        exported = self.root / "bookmarks.html"
+        exported.write_text("""<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+    <DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks Toolbar</H3>
+    <DL><p>
+        <DT><A HREF="https://example.org/?a=1&amp;b=2" ADD_DATE="1">Tom &amp; Jerry</A>
+        <DT><H3>Work Stuff</H3>
+        <DL><p>
+            <DT><A HREF="https://fox.example/" ADD_DATE="1">GitLab</A>
+            <DT><A HREF="place:sort=8">Most Visited</A>
+        </DL><p>
+    </DL><p>
+</DL>
+""")
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        store.write_text("https://fox.example/ already mine\n")
+        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
+        self.assertEqual(store.read_text(), "https://fox.example/ already mine\n"
+                                            "https://example.org/?a=1&b=2\tTom & Jerry\n")
+        store.write_text("")
+        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
+        self.assertEqual(store.read_text(), "https://example.org/?a=1&b=2\tTom & Jerry\n"
+                                            "https://fox.example/\tGitLab #work-stuff\n")
+        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
+        self.assertEqual(len(store.read_text().splitlines()), 2)
+
+    def test_a_search_goes_to_the_default_browser(self):
+        self.stub("xdg-open")
+        self.assertEqual(self.run_script("web-search", "openbsd", "pledge").returncode, 0)
+        self.assertEqual(self.opened(), ["xdg-open https://duckduckgo.com/?q=openbsd%20pledge"])
+
+    def test_spotlight_gets_a_link_per_bookmark(self):
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        store.write_text("https://example.org/?a=1&b=2 Docs: a/b #work\nhttps://example.net/ Docs: a/b #work\nhttps://openbsd.org/\n")
+        spot = self.home / "Bookmarks"
+        spot.mkdir()
+        (spot / "gone.webloc").write_text("stale")
+        (spot / "notes.txt").write_text("mine")
+        self.assertEqual(self.bookmarks("spotlight").returncode, 0)
+        self.assertEqual(sorted(p.name for p in spot.iterdir()),
+                         ["Docs- a-b #work (2).webloc", "Docs- a-b #work.webloc", "https---openbsd.org-.webloc", "notes.txt"])
+        import plistlib
+        urls = sorted(plistlib.loads(p.read_bytes())["URL"] for p in spot.glob("*.webloc"))
+        self.assertEqual(urls, ["https://example.net/", "https://example.org/?a=1&b=2", "https://openbsd.org/"])
+
+    def test_bookmarks_travel_with_the_repository_they_are_in(self):
+        git = {"GIT_CONFIG_GLOBAL": str(self.root / "gitconfig")}
+        (self.root / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.org\n[init]\n\tdefaultBranch = master\n")
+        def g(*argv, cwd=None):
+            subprocess.run(["git", *argv], cwd=cwd, env=self.env | git, check=True, capture_output=True)
+        remote = self.root / "remote.git"
+        g("init", "-q", "--bare", str(remote))
+        private = self.home / "private"
+        g("clone", "-q", str(remote), str(private))
+        (private / "other").write_text("not ours to commit\n")
+        (private / "bookmarks").write_text("https://example.org/ Example\n")
+        g("add", "bookmarks", cwd=private); g("commit", "-q", "-m", "first", cwd=private); g("push", "-q", "-u", "origin", "master", cwd=private)
+        # Another computer adds one.
+        other = self.root / "other"
+        g("clone", "-q", str(remote), str(other))
+        (other / "bookmarks").write_text("https://example.org/ Example\nhttps://example.net/ From elsewhere\n")
+        g("commit", "-q", "-am", "elsewhere", cwd=other); g("push", "-q", cwd=other)
+        with (private / "bookmarks").open("a") as out:
+            out.write("https://openbsd.org/ OpenBSD\n")
+        done = self.bookmarks("sync", **git)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((private / "bookmarks").read_text(),
+                         "https://example.org/ Example\nhttps://example.net/ From elsewhere\nhttps://openbsd.org/ OpenBSD\n")
+        shown = subprocess.run(["git", "-C", str(remote), "show", "--stat", "--format=%s", "HEAD"], capture_output=True, text=True).stdout
+        self.assertIn("bookmarks: from", shown)
+        self.assertNotIn("other", shown)
+
 
 if __name__ == "__main__":
     unittest.main()
