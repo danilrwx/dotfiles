@@ -59,10 +59,17 @@ start() {
     wanted "$each" || continue
     has_window "$each" && continue
     mkdir -p "$dir" && chmod 700 "$dir" || return 1
+    # telega draws reactions as text unless COLORTERM says the terminal is a modern
+    # one, and ssh does not bring that variable to a machine. Emoji everywhere but on
+    # a text console.
+    reactions=emoji
+    case $(tmux show-environment -g TERM 2>/dev/null) in
+      TERM=linux|TERM=vt100|TERM=vt220|TERM=rcons-color|TERM=wsvt25) reactions=text ;;
+    esac
     if tmux has-session -t "=$session" 2>/dev/null; then
-      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" "$program"
+      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" "$program"
     else
-      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" "$program"
+      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" "$program"
       # In the popup the programs have the whole of it.
       tmux set-option -t "=$session" status off
     fi

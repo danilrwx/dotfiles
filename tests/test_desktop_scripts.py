@@ -310,14 +310,14 @@ esac''')
         self.messengers()
         run = self.root / "run"
         self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
-        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega {self.home}/.local/bin/telega",
+        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji {self.home}/.local/bin/telega",
                       self.trace())
         self.assertIn("tmux set-option -t =chat status off", self.trace())
         # Only what is missing is started.
         self.calls.unlink()
         self.assertEqual(self.chat("start", WINDOWS="telega").returncode, 0)
         self.assertEqual([line for line in self.trace() if "new-" in line],
-                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop {self.home}/.local/bin/loop"])
+                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop -e TELEGA_REACTIONS=emoji {self.home}/.local/bin/loop"])
 
         # loopd beside them, where there is a notify-send and no service that runs it.
         daemon = self.home / ".local/bin/loopd"
