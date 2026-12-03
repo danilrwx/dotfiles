@@ -3,7 +3,6 @@
 #
 # Both live in a tmux session of their own, "chat", which nobody has to be attached
 # to: they stay signed in, and keep counting what is unread, for the status line.
-# loopd, which notifies of mentions in Loop, runs there beside them.
 # Ctrl+Alt+G shows telega and Ctrl+Alt+U shows loop in a popup over what you are
 # doing; the same key puts it away, the other one changes to the other.
 #
@@ -43,20 +42,10 @@ has_window() {
   tmux list-windows -t "=$session" -F '#{window_name}' 2>/dev/null | grep -qx "$1"
 }
 
-# loopd tells of mentions with notify-send while loop itself is not looked at. Here
-# only where nothing else runs it (the Debian desktop has it as a service) and there
-# is a notify-send to tell with: box brings one to a machine it leads to.
-wanted() {
-  [ "$1" != loopd ] && return 0
-  [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/loop-tui-notifications.service" ] &&
-    command -v notify-send >/dev/null 2>&1
-}
-
 start() {
-  for each in telega loop loopd; do
+  for each in telega loop; do
     program=$HOME/.local/bin/$each
     [ -x "$program" ] || continue
-    wanted "$each" || continue
     has_window "$each" && continue
     mkdir -p "$dir" && chmod 700 "$dir" || return 1
     # telega draws reactions as text unless COLORTERM says the terminal is a modern

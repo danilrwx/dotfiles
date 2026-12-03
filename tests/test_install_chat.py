@@ -52,10 +52,17 @@ install_loop
         (bin / "loop").write_text('#!/bin/sh\necho "$@"\nmkdir -p "$HOME/.config/systemd/user"\n'
                                   ': > "$HOME/.config/systemd/user/loop-tui-notifications.service"\n')
         (bin / "loop").chmod(0o755)
+        self.tool("systemctl", 'echo "systemctl $*"')
         script = ". ./lib/install.sh; . ./lib/install-chat.sh; loop_notifications; loop_notifications"
         result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, f"--install-notification-service {bin}/loopd\n")
+        # Once: the unit by loop itself, then where its notify-send is looked for.
+        self.assertEqual(result.stdout.splitlines(), [
+            f"--install-notification-service {bin}/loopd",
+            "systemctl --user daemon-reload",
+            "systemctl --user try-restart loop-tui-notifications.service"])
+        path = self.home / ".config/systemd/user/loop-tui-notifications.service.d/path.conf"
+        self.assertEqual(path.read_text(), "[Service]\nEnvironment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin\n")
 
     def test_an_archive_without_a_program_is_refused(self):
         self.release("loop")

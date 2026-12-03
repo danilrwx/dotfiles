@@ -46,10 +46,25 @@ install_telega() { latest_release telega telega; }
 install_loop() { latest_release loop-tui loop loopd; }
 
 # Mentions and replies as notifications while the interface is closed: loopd as a
-# service of the user. loop writes the unit itself, and keeps it up with its updates,
-# so only where there is none yet. The service signs in without a terminal: LOOP_SERVER
-# and LOOP_TOKEN in its environment, or ~/.config/matterhorn/config.ini.
+# service of the user, on the desktop and in the development VM alike. loop writes the
+# unit itself, and keeps it up with its updates, so only where there is none yet. The
+# service signs in with the session "loop --login" saved.
+#
+# It tells with notify-send, and in the VM that is the one box brings, in ~/.local/bin,
+# where a service of systemd does not look by itself: hence the PATH.
 loop_notifications() {
-  [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/loop-tui-notifications.service" ] || return 0
-  "$HOME/.local/bin/loop" --install-notification-service "$HOME/.local/bin/loopd"
+  loop_units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+  if [ ! -e "$loop_units/loop-tui-notifications.service" ]; then
+    "$HOME/.local/bin/loop" --install-notification-service "$HOME/.local/bin/loopd" || return
+  fi
+  loop_path=$loop_units/loop-tui-notifications.service.d/path.conf
+  loop_want='[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin'
+  if [ "$(cat "$loop_path" 2>/dev/null)" != "$loop_want" ]; then
+    mkdir -p "${loop_path%/*}" && printf '%s\n' "$loop_want" > "$loop_path" || return
+    # A system without the user's systemd running takes it up at the next login.
+    if systemctl --user daemon-reload 2>/dev/null; then
+      systemctl --user try-restart loop-tui-notifications.service 2>/dev/null || true
+    fi
+  fi
 }
