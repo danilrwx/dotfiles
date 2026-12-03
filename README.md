@@ -37,7 +37,8 @@ Everywhere, the VM included, it also puts [telega](https://github.com/danilrwx/t
 (Telegram) and [loop](https://github.com/danilrwx/loop-tui) (Loop) into `~/.local/bin`,
 the latest release of each; they update themselves from then on. On the Debian
 desktop `loopd` runs as a user service and notifies of mentions; it needs
-`LOOP_SERVER` and `LOOP_TOKEN` in its environment.
+a session from `loop --login`. In tmux, prefix `t` and prefix `o` go to the window
+of each and back, and the status line shows what they have unread.
 
 After pulling updates, run `./install --configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
