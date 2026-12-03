@@ -33,6 +33,12 @@ the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
 it installs Bash, Git, Vim and fzf and links the user configs. OpenBSD already
 includes tmux and SSH. In the development VM, it installs the development tools.
 
+Everywhere it also puts [telega](https://github.com/danilrwx/telega) (Telegram) and
+[loop](https://github.com/danilrwx/loop-tui) (Loop) into `~/.local/bin`, the latest
+release of each; they update themselves from then on. The VM gets only `loop`: it
+takes its server and token from the environment, which box can bring, while Telegram
+keeps a session on the disk.
+
 After pulling updates, run `./install --configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
 its config and reloads the running session. `./install --private` initializes

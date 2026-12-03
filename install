@@ -70,18 +70,21 @@ install_macos() {
   . ./lib/install-apps-macos.sh
   . ./lib/install-box.sh
   . ./lib/install-gopass.sh
-  macos_host && base_configs && install_lima && install_box && install_gopass && install_kitty && install_firefox && install_type
+  . ./lib/install-chat.sh
+  macos_host && base_configs && install_lima && install_box && install_gopass && install_kitty && install_firefox && install_type &&
+    install_telega && install_loop
 }
 
 # /etc/dotfiles/dev-vm marks the development VM (vm/lima.yaml).
 install_debian() {
   . ./lib/install-base.sh
   . ./lib/install-box.sh
+  . ./lib/install-chat.sh
   if [ -f /etc/dotfiles/dev-vm ]; then
     . ./lib/install-vm.sh
     . ./lib/install-vpn.sh
     # mihomo always: its servers come with a box session, not at install time.
-    vm_guest && install_box && vpn_vless
+    vm_guest && install_box && install_loop && vpn_vless
     return
   fi
   . ./lib/install-desktop-debian.sh
@@ -92,14 +95,16 @@ install_debian() {
   . ./lib/install-gopass.sh
   # The VPN profiles before doas.conf: it names each of them.
   debian_base && base_configs && install_gopass && vpn_profiles && debian_desktop && debian_doas persist vpn &&
-    desktop_configs && debian_host && debian_type && debian_lima && install_box && debian_vpn
+    desktop_configs && debian_host && debian_type && debian_lima && install_box && install_telega && install_loop &&
+    debian_vpn
 }
 
 install_openbsd() {
   . ./lib/install-base.sh
   . ./lib/install-box.sh
   . ./lib/install-gopass.sh
-  openbsd_base && base_configs && install_box && install_gopass
+  . ./lib/install-chat.sh
+  openbsd_base && base_configs && install_box && install_gopass && install_telega && install_loop
 }
 
 if [ "$mode" = remove_agent ]; then
