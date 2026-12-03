@@ -16,9 +16,23 @@ debian_desktop() {
   # without a desktop boots to the multi-user one, and would stop at a console.
   admin systemctl set-default graphical.target || return
 
-  jq -e . etc/firefox/policies/policies.json >/dev/null || return
-  put /etc/firefox/policies/policies.json || return
+  firefox_policies_link || return
   for mime in text/html application/pdf x-scheme-handler/http x-scheme-handler/https; do
     xdg-mime default firefox-esr.desktop "$mime" || return
   done
+}
+
+# The policies Firefox reads are ours with the bookmarks added (bookmarks firefox): a
+# file of the user's own, which bin/bookmarks rewrites as they change. /etc only points
+# at it.
+firefox_policies_link() {
+  firefox_made=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/firefox-policies.json
+  firefox_etc=/etc/firefox/policies/policies.json
+  jq -e . etc/firefox/policies/policies.json >/dev/null || return
+  BOOKMARKS_POLICIES=$PWD/etc/firefox/policies/policies.json bin/bookmarks firefox || return
+  jq -e . "$firefox_made" >/dev/null || return
+  if [ "$(readlink "$firefox_etc" 2>/dev/null)" = "$firefox_made" ]; then return 0; fi
+  if admin test -e "$firefox_etc" || admin test -L "$firefox_etc"; then backup "$firefox_etc" root || return; fi
+  admin mkdir -p "${firefox_etc%/*}" || return
+  admin ln -sfn "$firefox_made" "$firefox_etc"
 }
