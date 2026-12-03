@@ -191,6 +191,10 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         gopass = self.home / ".local/bin/gopass"
         gopass.write_text(f"#!/bin/sh\necho 'gopass {version} (abc) go1.26.0 openbsd amd64'\n")
         gopass.chmod(0o755)
+        # telega and loop too: they update themselves, the installer leaves them be.
+        for name in "telega", "loop":
+            (self.home / ".local/bin" / name).write_text("#!/bin/sh\n")
+            (self.home / ".local/bin" / name).chmod(0o755)
         self.run_install()
         self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
