@@ -312,7 +312,7 @@ esac''')
         self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
         self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji {self.home}/.local/bin/telega",
                       self.trace())
-        self.assertIn("tmux set-option -t =chat status off", self.trace())
+        self.assertIn("tmux set-option -t =chat: status off", self.trace())
         # Only what is missing is started.
         self.calls.unlink()
         self.assertEqual(self.chat("start", WINDOWS="telega").returncode, 0)
