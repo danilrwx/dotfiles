@@ -4,7 +4,8 @@
 # Both live in a tmux session of their own, "chat", which nobody has to be attached
 # to: they stay signed in, and keep counting what is unread, for the status line.
 # Ctrl+Alt+G shows telega and Ctrl+Alt+U shows loop in a popup over what you are
-# doing; the same key puts it away, the other one changes to the other.
+# doing; the same key puts it away, and so does q, the other one changes to the
+# other. Ctrl+C in one ends it, until the next key starts it again.
 #
 #   tmux-chat start    the session and a window for each program that is installed
 #                      and not running; .tmux.conf does this when the server starts
@@ -55,10 +56,12 @@ start() {
     case $(tmux show-environment -g TERM 2>/dev/null) in
       TERM=linux|TERM=vt100|TERM=vt220|TERM=rcons-color|TERM=wsvt25) reactions=text ;;
     esac
+    # q in either puts the popup away and leaves the program running; Ctrl+C ends it.
+    away="TUI_QUIT_COMMAND=tmux detach-client -s $session"
     if tmux has-session -t "=$session" 2>/dev/null; then
-      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" "$program"
+      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$program"
     else
-      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" "$program"
+      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$program"
       # In the popup the programs have the whole of it.
       tmux set-option -t "=$session:" status off
     fi
