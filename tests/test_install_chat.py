@@ -46,6 +46,17 @@ install_loop
 
         self.assertEqual(self.shell().stdout, "")
 
+    def test_notifications_are_set_up_by_loop_itself_where_there_are_none(self):
+        bin = self.home / ".local/bin"
+        bin.mkdir(parents=True)
+        (bin / "loop").write_text('#!/bin/sh\necho "$@"\nmkdir -p "$HOME/.config/systemd/user"\n'
+                                  ': > "$HOME/.config/systemd/user/loop-tui-notifications.service"\n')
+        (bin / "loop").chmod(0o755)
+        script = ". ./lib/install.sh; . ./lib/install-chat.sh; loop_notifications; loop_notifications"
+        result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, f"--install-notification-service {bin}/loopd\n")
+
     def test_an_archive_without_a_program_is_refused(self):
         self.release("loop")
         result = self.shell()

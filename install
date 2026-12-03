@@ -96,7 +96,7 @@ install_debian() {
   # The VPN profiles before doas.conf: it names each of them.
   debian_base && base_configs && install_gopass && vpn_profiles && debian_desktop && debian_doas persist vpn &&
     desktop_configs && debian_host && debian_type && debian_lima && install_box && install_telega && install_loop &&
-    debian_vpn
+    loop_notifications && debian_vpn
 }
 
 install_openbsd() {
