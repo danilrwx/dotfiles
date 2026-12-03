@@ -89,7 +89,9 @@ read the keyboards (for the push-to-talk key) and type through ydotool.
 
 - **Super+Return** opens Foot. **Super+D** opens the launcher.
 - **Super+1…5** switches workspaces. Add **Shift** to move a window.
-- **Super+B** opens Firefox bookmarks and **Super+S** opens search.
+- **Super+B** opens bookmarks and **Super+S** opens search. The bookmarks are a
+  text file of your own, `private/bookmarks`, not the browser's; **Super+Ctrl+B**
+  adds the address in the clipboard. See `bookmarks --help`.
 - **Super+I** shows the status card and calendar.
 - **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).
