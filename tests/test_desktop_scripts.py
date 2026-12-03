@@ -319,6 +319,24 @@ esac''')
         self.assertEqual([line for line in self.trace() if "new-" in line],
                          [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop {self.home}/.local/bin/loop"])
 
+        # loopd beside them, where there is a notify-send and no service that runs it.
+        daemon = self.home / ".local/bin/loopd"
+        daemon.write_text("#!/bin/sh\n")
+        daemon.chmod(0o755)
+        started = lambda: [line.split()[1:6] for line in self.trace() if "new-" in line]
+        self.calls.unlink()
+        self.stub("notify-send")
+        self.assertEqual(self.chat("start", WINDOWS="telega loop").returncode, 0)
+        self.assertEqual(started(), [["new-window", "-d", "-t", "=chat:", "-n"]])
+        self.assertIn("-n loopd ", self.trace()[-1])
+        unit = self.home / ".config/systemd/user/loop-tui-notifications.service"
+        unit.parent.mkdir(parents=True)
+        unit.write_text("")
+        self.calls.unlink()
+        self.assertEqual(self.chat("start", WINDOWS="telega loop").returncode, 0)
+        self.assertEqual(started(), [])
+        unit.unlink()
+
         both = dict(WINDOWS="telega loop")
         # From anywhere else: a popup on that client, attached to the session.
         self.assertEqual(self.chat("toggle", "loop", "main", "vim", "/dev/pts/1", **both).returncode, 0)
