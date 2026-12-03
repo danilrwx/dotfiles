@@ -3,15 +3,15 @@
 # shellcheck shell=sh
 
 install_box() (
-  box_version=0.2.1
+  box_version=0.2.2
   box_bin=$HOME/.local/bin/box
   [ "$("$box_bin" version 2>/dev/null)" != "box v$box_version" ] || return 0
 
   case $(uname -s)-$(uname -m) in
-    Darwin-arm64) box_asset=darwin_arm64 box_sha=935124d273f42efeb59ba951033d9079dd232e85c1d05e71a22ea3149ec4bc00 ;;
-    Linux-aarch64) box_asset=linux_arm64 box_sha=801cf35720c2ce654f20072e49aedb1e440c44b9ddc905a7a20ba6525b730190 ;;
-    Linux-x86_64) box_asset=linux_amd64 box_sha=245b5d43a25d61acfafccc13a50234e92bc5a66e681c46b042e21acf41b68ba9 ;;
-    OpenBSD-amd64) box_asset=openbsd_amd64 box_sha=27baba32ab67046e2a1f83713c59c5cd0b9f687a7d3ea8b6e7d7a874adfcdd18 ;;
+    Darwin-arm64) box_asset=darwin_arm64 box_sha=f4765ff3a5c2c71bc5373ce9841856f11b40ae05888045d25066620cb67cae6d ;;
+    Linux-aarch64) box_asset=linux_arm64 box_sha=f20a66ac6b95811a97bc0d5d6fbb6dd501bd6d2ba4096eb5bb173452869f13c1 ;;
+    Linux-x86_64) box_asset=linux_amd64 box_sha=456f9385c10f60c42b7d71fbdbbf23c360126d5774c745a81e8f07c0f56b2f26 ;;
+    OpenBSD-amd64) box_asset=openbsd_amd64 box_sha=3b303131d99328036b468e60ade64f1edd1efac9bbf88cbcb808bcae68ad2d6d ;;
     *) log "box: no release for $(uname -s) $(uname -m)"; return 1 ;;
   esac
   mkdir -p "$HOME/.local/bin" || return
