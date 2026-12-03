@@ -44,3 +44,12 @@ install_telega() { latest_release telega telega; }
 
 # Loop takes its server and token from the environment, so it works in a box too.
 install_loop() { latest_release loop-tui loop loopd; }
+
+# Mentions and replies as notifications while the interface is closed: loopd as a
+# service of the user. loop writes the unit itself, and keeps it up with its updates,
+# so only where there is none yet. The service signs in without a terminal: LOOP_SERVER
+# and LOOP_TOKEN in its environment, or ~/.config/matterhorn/config.ini.
+loop_notifications() {
+  [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/loop-tui-notifications.service" ] || return 0
+  "$HOME/.local/bin/loop" --install-notification-service "$HOME/.local/bin/loopd"
+}
