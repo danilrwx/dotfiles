@@ -71,7 +71,7 @@ start() {
     else
       tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" "$program"
       # In the popup the programs have the whole of it.
-      tmux set-option -t "=$session" status off
+      tmux set-option -t "=$session:" status off
     fi
   done
 }
