@@ -273,6 +273,39 @@ _proxy_env; show
         self.assertEqual(self.run_script("vpn-vless", "build").returncode, 0)
         self.assertEqual((self.home / ".config/mihomo/secret").read_text().strip(), secret)
 
+    def test_the_status_line_counts_what_running_messengers_have_unread(self):
+        chat = self.root / "run/chat"
+        chat.mkdir(parents=True)
+        status = lambda: self.run_script("tmux-chat", "status", XDG_RUNTIME_DIR=str(self.root / "run")).stdout
+        self.assertEqual(status(), "")
+        (chat / "telega").write_text("3 1\n")
+        (chat / "loop").write_text("5 0\n")
+        self.assertEqual(status(), "tg 3@1 loop 5 ")
+        (chat / "loop").write_text("0 0\n")
+        self.assertEqual(status(), "tg 3@1 ")
+        # A file nobody writes any more is a program that is gone.
+        old = (chat / "telega").stat().st_mtime - 600
+        os.utime(chat / "telega", (old, old))
+        self.assertEqual(status(), "")
+
+    def test_a_messenger_gets_a_window_and_the_key_goes_there_and_back(self):
+        self.stub("tmux", '''case $1 in
+  display-message) echo "$CURRENT" ;;
+  list-windows) echo "bash @1"; echo "$WINDOWS" ;;
+esac''')
+        program = self.home / ".local/bin/telega"
+        program.parent.mkdir(parents=True, exist_ok=True)
+        program.write_text("#!/bin/sh\n")
+        program.chmod(0o755)
+        run = self.root / "run"
+        env = dict(XDG_RUNTIME_DIR=str(run))
+        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="bash", WINDOWS="", **env).returncode, 0)
+        self.assertIn(f"tmux new-window -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega {program}", self.trace())
+        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="bash", WINDOWS="telega @7", **env).returncode, 0)
+        self.assertEqual(self.trace()[-1], "tmux select-window -t @7")
+        self.assertEqual(self.run_script("tmux-chat", "telega", CURRENT="telega", WINDOWS="telega @7", **env).returncode, 0)
+        self.assertEqual(self.trace()[-1], "tmux last-window")
+
     def bookmarks(self, *args, **env):
         self.stub("wmenu")
         return self.run_script("bookmarks", *args, BOOKMARKS=str(self.home / "private/bookmarks"), **env)

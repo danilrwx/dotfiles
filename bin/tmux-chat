@@ -1,0 +1,51 @@
+#!/bin/sh
+# tmux-chat NAME: the window of a messenger, telega or loop, in this tmux session
+# (prefix t and prefix o). The first time it starts the program in a window of that
+# name; from then on the key goes there, and from there back to where you were. The
+# program stays in its window, so it keeps counting what is unread:
+#
+#   tmux-chat status   what the status line shows: "tg 3@1 loop 5", unread and, after
+#                      the @, mentions; nothing for a program that is not running
+set -u
+
+dir=${XDG_RUNTIME_DIR:-$HOME/.cache}/chat
+
+status() {
+  out=
+  for pair in tg:telega loop:loop; do
+    file=$dir/${pair#*:}
+    # A program that is running writes its file again every quarter of a minute.
+    [ -n "$(find "$file" -mmin -2 2>/dev/null)" ] || continue
+    read -r unread mentions < "$file" || continue
+    case $unread$mentions in ''|*[!0-9]*) continue ;; esac
+    [ "$unread" -gt 0 ] || [ "$mentions" -gt 0 ] || continue
+    count=$unread
+    [ "$mentions" -eq 0 ] || count=$count@$mentions
+    out="$out${pair%%:*} $count "
+  done
+  printf '%s' "$out"
+}
+
+window() {
+  name=$1
+  if [ "$(tmux display-message -p '#{window_name}')" = "$name" ]; then
+    tmux last-window 2>/dev/null
+    return 0
+  fi
+  id=$(tmux list-windows -F '#{window_name} #{window_id}' | awk -v name="$name" '$1 == name { print $2; exit }')
+  if [ -n "$id" ]; then
+    tmux select-window -t "$id"
+    return
+  fi
+  program=$HOME/.local/bin/$name
+  [ -x "$program" ] || program=$name
+  command -v "$program" >/dev/null 2>&1 || { tmux display-message "tmux-chat: no $name here"; return 1; }
+  mkdir -p "$dir" && chmod 700 "$dir"
+  tmux new-window -n "$name" -e "TUI_CHAT_STATUS_FILE=$dir/$name" "$program"
+}
+
+case ${1:-} in
+  status) status ;;
+  telega|loop) window "$1" ;;
+  *) printf 'Usage: tmux-chat telega|loop|status\n' >&2; exit 1 ;;
+esac
