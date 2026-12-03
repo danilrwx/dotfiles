@@ -91,7 +91,8 @@ read the keyboards (for the push-to-talk key) and type through ydotool.
 - **Super+1…5** switches workspaces. Add **Shift** to move a window.
 - **Super+B** opens bookmarks and **Super+S** opens search. The bookmarks are a
   text file of your own, `private/bookmarks`, not the browser's; **Super+Ctrl+B**
-  adds the address in the clipboard. See `bookmarks --help`.
+  adds the address in the clipboard. Firefox gets them too, through its policies,
+  after a restart. See `bookmarks --help`.
 - **Super+I** shows the status card and calendar.
 - **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).

@@ -16,7 +16,12 @@
 #   bookmarks import             once: what Firefox has, from its bookmarks.html
 #   bookmarks sync               commit the file, pull and push the repository it is in
 #   bookmarks spotlight          macOS: a link per bookmark in ~/Bookmarks, for Spotlight
-#                                to find; add, edit and import do this by themselves
+#                                to find
+#   bookmarks firefox            the bookmarks into the policies of Firefox, which keeps
+#                                its own to match after a restart: the first #tag of a
+#                                line is the folder
+#
+# add, edit, import and sync do the last two by themselves.
 set -u
 
 file=${BOOKMARKS:-$HOME/dotfiles/private/bookmarks}
@@ -116,7 +121,7 @@ add() {
   if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then printf '\n' >> "$file"; fi
   printf '%s\t%s\n' "$url" "$title" >> "$file"
   note "added: ${title:-$url}"
-  links
+  spread
 }
 
 # What Firefox exports as bookmarks.html: every address the file does not have yet, its
@@ -183,7 +188,7 @@ import() {
   fi
   printf '%s\n' "$new" >> "$file"
   note "imported: $(printf '%s\n' "$new" | wc -l | tr -d ' ')"
-  links
+  spread
 }
 
 # The repository the file is in: its commit, then what the other computers added, then
@@ -212,7 +217,7 @@ sync() {
   else
     note 'the repository has no upstream; saved here only'
   fi
-  links
+  spread
 }
 
 # links: on macOS, a .webloc per bookmark where Spotlight looks, named by what the
@@ -247,13 +252,74 @@ EOF
   done
 }
 
+# policy: the policies of Firefox with the bookmarks in them. The rest of the policies
+# is etc/firefox/policies/policies.json, which has none: the bookmarks are private, that
+# file is not. On macOS the result goes into the application; elsewhere into a file of
+# ours, which the installer makes /etc/firefox/policies/policies.json a link to, and
+# until it has, there is nothing to do, unless asked by name.
+policy() {
+  base=${BOOKMARKS_POLICIES:-$HOME/dotfiles/etc/firefox/policies/policies.json}
+  [ -f "$base" ] || return 0
+  out=${BOOKMARKS_FIREFOX:-}
+  if [ -z "$out" ]; then
+    case $(uname -s) in
+      Darwin)
+        for app in "$HOME/Applications/Firefox.app" /Applications/Firefox.app; do
+          [ -d "$app" ] && out=$app/Contents/Resources/distribution/policies.json && break
+        done
+        [ -n "$out" ] || return 0
+        ;;
+      *)
+        out=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/firefox-policies.json
+        [ "${1:-}" = always ] || [ "$(readlink /etc/firefox/policies/policies.json 2>/dev/null)" = "$out" ] || return 0
+        ;;
+    esac
+  fi
+  mkdir -p "$(dirname "$out")" || return 1
+  src=$file
+  [ -f "$src" ] || src=/dev/null
+  awk '
+    function json(text,   out, i, c) {
+      out = ""
+      for (i = 1; i <= length(text); i++) {
+        c = substr(text, i, 1)
+        if (c == "\\" || c == "\"") out = out "\\" c
+        else if (c < " ") out = out " "
+        else out = out c
+      }
+      return out
+    }
+    FILENAME == ARGV[1] {
+      if ($0 ~ /^[[:space:]]*(#|$)/ || seen[$1]++) next
+      title = ""; folder = ""
+      for (i = 2; i <= NF; i++) {
+        if ($i ~ /^#./) { if (folder == "") folder = substr($i, 2) }
+        else title = title (title == "" ? "" : " ") $i
+      }
+      entry = "      {\"Title\": \"" json(title == "" ? $1 : title) "\", \"URL\": \"" json($1) "\", \"Placement\": \"menu\""
+      if (folder != "") entry = entry ", \"Folder\": \"" json(folder) "\""
+      entries[++count] = entry "}"
+      next
+    }
+    { print }
+    /^  "policies": \{$/ && count {
+      print "    \"Bookmarks\": ["
+      for (i = 1; i <= count; i++) print entries[i] (i < count ? "," : "")
+      print "    ],"
+    }' "$src" "$base" > "$out.new" || { rm -f "$out.new"; return 1; }
+  if cmp -s "$out.new" "$out"; then rm -f "$out.new"; else mv -f "$out.new" "$out"; fi
+}
+
+spread() { links; policy; }
+
 case ${1:-tab} in
   tab|window) choose "${1:-tab}" ;;
   add) shift; add "$@" ;;
-  edit) mkdir -p "$(dirname "$file")"; ${EDITOR:-vi} "$file"; links ;;
+  edit) mkdir -p "$(dirname "$file")"; ${EDITOR:-vi} "$file"; spread ;;
   import) import "${2:-}" ;;
   sync) sync ;;
+  firefox) policy always ;;
   spotlight) BOOKMARKS_SPOTLIGHT=${BOOKMARKS_SPOTLIGHT:-$HOME/Bookmarks}; links ;;
   -h|--help) sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//p;}' "$0" ;;
-  *) printf 'Usage: bookmarks [tab|window|add|edit|import|sync|spotlight]\n' >&2; exit 1 ;;
+  *) printf 'Usage: bookmarks [tab|window|add|edit|import|sync|spotlight|firefox]\n' >&2; exit 1 ;;
 esac

@@ -385,6 +385,25 @@ _proxy_env; show
         urls = sorted(plistlib.loads(p.read_bytes())["URL"] for p in spot.glob("*.webloc"))
         self.assertEqual(urls, ["https://example.net/", "https://example.org/?a=1&b=2", "https://openbsd.org/"])
 
+    def test_bookmarks_go_into_the_policies_of_firefox(self):
+        store = self.home / "private/bookmarks"
+        store.parent.mkdir(parents=True)
+        base = REPO / "etc/firefox/policies/policies.json"
+        out = self.root / "policies.json"
+        env = dict(BOOKMARKS_POLICIES=str(base), BOOKMARKS_FIREFOX=str(out))
+        self.assertEqual(self.bookmarks("firefox", **env).returncode, 0)
+        self.assertEqual(out.read_bytes(), base.read_bytes())
+
+        store.write_text('# mine\nhttps://example.org/?a=1&b=2\tTom \\ "Jerry" #cats #old\nhttps://example.net/\n')
+        self.assertEqual(self.bookmarks("add", "https://openbsd.org/", "OpenBSD", **env).returncode, 0)
+        made = json.loads(out.read_text())["policies"]
+        self.assertEqual(made.pop("Bookmarks"), [
+            {"Title": 'Tom \\ "Jerry"', "URL": "https://example.org/?a=1&b=2", "Placement": "menu", "Folder": "cats"},
+            {"Title": "https://example.net/", "URL": "https://example.net/", "Placement": "menu"},
+            {"Title": "OpenBSD", "URL": "https://openbsd.org/", "Placement": "menu"},
+        ])
+        self.assertEqual(made, json.loads(base.read_text())["policies"])
+
     def test_bookmarks_travel_with_the_repository_they_are_in(self):
         git = {"GIT_CONFIG_GLOBAL": str(self.root / "gitconfig")}
         (self.root / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.org\n[init]\n\tdefaultBranch = master\n")
