@@ -1,51 +1,85 @@
 #!/bin/sh
-# tmux-chat NAME: the window of a messenger, telega or loop, in this tmux session
-# (prefix t and prefix o). The first time it starts the program in a window of that
-# name; from then on the key goes there, and from there back to where you were. The
-# program stays in its window, so it keeps counting what is unread:
+# tmux-chat: Telegram (telega) and Loop (loop) kept running behind tmux, a key away.
 #
-#   tmux-chat status   what the status line shows: "tg 3@1 loop 5", unread and, after
-#                      the @, mentions; nothing for a program that is not running
+# Both live in a tmux session of their own, "chat", which nobody has to be attached
+# to: they stay signed in, and keep counting what is unread, for the status line.
+# Ctrl+Alt+G shows telega and Ctrl+Alt+U shows loop in a popup over what you are
+# doing; the same key puts it away, the other one changes to the other.
+#
+#   tmux-chat start    the session and a window for each program that is installed
+#                      and not running; .tmux.conf does this when the server starts
+#   tmux-chat toggle NAME SESSION WINDOW CLIENT
+#                      what the keys run, with the names of where they were pressed
+#   tmux-chat status   for the status line: " tg 3 @1 loop 5", unread and, after the
+#                      @ and blinking, mentions; "?" for a program that is installed
+#                      and not running
 set -u
 
+session=chat
 dir=${XDG_RUNTIME_DIR:-$HOME/.cache}/chat
 
 status() {
   out=
   for pair in tg:telega loop:loop; do
     file=$dir/${pair#*:}
-    # A program that is running writes its file again every quarter of a minute.
-    [ -n "$(find "$file" -mmin -2 2>/dev/null)" ] || continue
-    read -r unread mentions < "$file" || continue
-    case $unread$mentions in ''|*[!0-9]*) continue ;; esac
-    [ "$unread" -gt 0 ] || [ "$mentions" -gt 0 ] || continue
-    count=$unread
-    [ "$mentions" -eq 0 ] || count=$count@$mentions
-    out="$out${pair%%:*} $count "
+    [ -x "$HOME/.local/bin/${pair#*:}" ] || continue
+    # A program that is running writes its file again every quarter of a minute;
+    # one that is not has nothing to say.
+    unread='?' mentions=0
+    if [ -n "$(find "$file" -mmin -2 2>/dev/null)" ]; then
+      read -r unread mentions < "$file" || continue
+      case $unread$mentions in ''|*[!0-9]*) continue ;; esac
+      [ "$unread" -gt 0 ] || [ "$mentions" -gt 0 ] || continue
+    fi
+    out="$out ${pair%%:*} $unread"
+    # A mention is what cannot wait: it blinks.
+    [ "$mentions" -eq 0 ] || out="$out #[blink]@$mentions#[noblink]"
   done
   printf '%s' "$out"
 }
 
-window() {
-  name=$1
-  if [ "$(tmux display-message -p '#{window_name}')" = "$name" ]; then
-    tmux last-window 2>/dev/null
-    return 0
+has_window() {
+  tmux list-windows -t "=$session" -F '#{window_name}' 2>/dev/null | grep -qx "$1"
+}
+
+start() {
+  for each in telega loop; do
+    program=$HOME/.local/bin/$each
+    [ -x "$program" ] || continue
+    has_window "$each" && continue
+    mkdir -p "$dir" && chmod 700 "$dir" || return 1
+    if tmux has-session -t "=$session" 2>/dev/null; then
+      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" "$program"
+    else
+      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" "$program"
+      # In the popup the programs have the whole of it.
+      tmux set-option -t "=$session" status off
+    fi
+  done
+}
+
+toggle() {
+  name=$1 at_session=$2 at_window=$3 client=$4
+  start
+  if ! has_window "$name"; then
+    tmux display-message -c "$client" "tmux-chat: no $name here"
+    return 1
   fi
-  id=$(tmux list-windows -F '#{window_name} #{window_id}' | awk -v name="$name" '$1 == name { print $2; exit }')
-  if [ -n "$id" ]; then
-    tmux select-window -t "$id"
-    return
+  if [ "$at_session" != "$session" ]; then
+    # The same server, not whichever one a plain tmux would find.
+    socket=$(tmux display-message -p '#{socket_path}')
+    tmux select-window -t "=$session:$name"
+    tmux display-popup -c "$client" -E -w 90% -h 90% "env -u TMUX tmux -S '$socket' attach-session -t '=$session'"
+  elif [ "$at_window" = "$name" ]; then
+    tmux detach-client -t "$client"
+  else
+    tmux select-window -t "=$session:$name"
   fi
-  program=$HOME/.local/bin/$name
-  [ -x "$program" ] || program=$name
-  command -v "$program" >/dev/null 2>&1 || { tmux display-message "tmux-chat: no $name here"; return 1; }
-  mkdir -p "$dir" && chmod 700 "$dir"
-  tmux new-window -n "$name" -e "TUI_CHAT_STATUS_FILE=$dir/$name" "$program"
 }
 
 case ${1:-} in
   status) status ;;
-  telega|loop) window "$1" ;;
-  *) printf 'Usage: tmux-chat telega|loop|status\n' >&2; exit 1 ;;
+  start) start ;;
+  toggle) [ $# -eq 5 ] || exit 1; shift; toggle "$@" ;;
+  *) printf 'Usage: tmux-chat start|status|toggle NAME SESSION WINDOW CLIENT\n' >&2; exit 1 ;;
 esac
