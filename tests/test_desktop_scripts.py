@@ -301,7 +301,7 @@ _proxy_env; show
         os.utime(chat / "telega", (old, old))
         self.assertEqual(status(), " tg ?")
 
-    def test_the_messengers_run_in_a_session_of_their_own_and_a_key_shows_them(self):
+    def test_the_messengers_run_in_a_session_of_their_own_and_a_key_goes_there(self):
         self.stub("tmux", '''case $1 in
   has-session) [ -n "$WINDOWS" ] ;;
   list-windows) printf '%s\\n' $WINDOWS ;;
@@ -310,26 +310,28 @@ esac''')
         self.messengers()
         run = self.root / "run"
         self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
-        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND=tmux detach-client -s chat {self.home}/.local/bin/telega",
+        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back {self.home}/.local/bin/telega",
                       self.trace())
         self.assertIn("tmux set-option -t =chat: status off", self.trace())
         # Only what is missing is started.
         self.calls.unlink()
         self.assertEqual(self.chat("start", WINDOWS="telega").returncode, 0)
         self.assertEqual([line for line in self.trace() if "new-" in line],
-                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND=tmux detach-client -s chat {self.home}/.local/bin/loop"])
+                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back {self.home}/.local/bin/loop"])
 
         both = dict(WINDOWS="telega loop")
-        # From anywhere else: a popup on that client, attached to the session.
+        # From anywhere else: that client is switched to the messenger.
         self.assertEqual(self.chat("toggle", "loop", "main", "vim", "/dev/pts/1", **both).returncode, 0)
         self.assertEqual(self.trace()[-2:], [
             "tmux select-window -t =chat:loop",
-            "tmux display-popup -c /dev/pts/1 -E -w 90% -h 90% env -u TMUX tmux -S '/tmp/socket' attach-session -t '=chat'"])
-        # In the popup: the other key changes the program, the same one puts it away.
+            "tmux switch-client -c /dev/pts/1 -t =chat:"])
+        # There: the other key changes the program, the same one goes back, and so does q.
         self.assertEqual(self.chat("toggle", "telega", "chat", "loop", "/dev/pts/2", **both).returncode, 0)
         self.assertEqual(self.trace()[-1], "tmux select-window -t =chat:telega")
         self.assertEqual(self.chat("toggle", "telega", "chat", "telega", "/dev/pts/2", **both).returncode, 0)
-        self.assertEqual(self.trace()[-1], "tmux detach-client -t /dev/pts/2")
+        self.assertEqual(self.trace()[-1], "tmux switch-client -c /dev/pts/2 -l")
+        self.assertEqual(self.chat("back").returncode, 0)
+        self.assertEqual(self.trace()[-1], "tmux switch-client -l")
 
     def bookmarks(self, *args, **env):
         self.stub("wmenu")

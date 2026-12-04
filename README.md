@@ -38,8 +38,8 @@ Everywhere, the VM included, it also puts [telega](https://github.com/danilrwx/t
 the latest release of each; they update themselves from then on. On the Debian
 desktop `loopd` runs as a user service and notifies of mentions; it needs
 a session from `loop --login`. tmux keeps both running in a session of their own:
-**Ctrl+Alt+G** shows Telegram and **Ctrl+Alt+U** Loop in a popup, and the status
-line shows what they have unread, mentions blinking.
+**Ctrl+Alt+G** goes to Telegram and **Ctrl+Alt+U** to Loop, the same key or `q`
+comes back, and the status line shows what they have unread, mentions blinking.
 
 After pulling updates, run `./install --configs` to refresh your user configs
 without sudo. If Labwc is already managed by these dotfiles, this also refreshes
