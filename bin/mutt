@@ -21,13 +21,18 @@ done
 
 # The real one: the first on the PATH that is not this file.
 self=$(cd "$(dirname "$0")" && pwd -P)/mutt
+real=
 old=$IFS; IFS=:
 for dir in $PATH; do
   IFS=$old
   [ -x "$dir/mutt" ] || continue
   [ "$(cd "$dir" 2>/dev/null && pwd -P)/mutt" != "$self" ] || continue
-  exec "$dir/mutt" "$@"
+  real=$dir/mutt
+  break
 done
 IFS=$old
-printf 'mutt is not installed here\n' >&2
-exit 127
+if [ -z "$real" ]; then
+  printf 'mutt is not installed here\n' >&2
+  exit 127
+fi
+exec "$real" "$@"
