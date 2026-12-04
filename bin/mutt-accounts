@@ -1,0 +1,62 @@
+#!/bin/sh
+# mutt-accounts: the mailboxes of mutt, written from the environment for muttrc to
+# read ('source "~/dotfiles/bin/mutt-accounts|"'). Three may be named, each by its
+# address and the password of the application:
+#
+#   MAIL_WORK_USER  MAIL_WORK_PASS    F2
+#   MAIL_HOME_USER  MAIL_HOME_PASS    F3
+#   MAIL_LISTS_USER MAIL_LISTS_PASS   F4
+#
+# One that has both is set up; one without a password is left out, so a machine is
+# given only the mail it is to read. The servers are Yandex's unless MAIL_<NAME>_IMAP
+# and MAIL_<NAME>_SMTP (host, or host:port) say otherwise. MAIL_NAME is the name
+# letters are signed with.
+#
+# The password is not written out: mutt is told the name of the variable and reads
+# it itself.
+set -u
+
+first=1
+key=1
+for name in WORK HOME LISTS; do
+  key=$((key + 1))
+  eval "user=\${MAIL_${name}_USER:-} pass=\${MAIL_${name}_PASS:-}"
+  eval "imap=\${MAIL_${name}_IMAP:-imap.yandex.ru} smtp=\${MAIL_${name}_SMTP:-smtp.yandex.ru:465}"
+  [ -n "$user" ] && [ -n "$pass" ] || continue
+  # What goes into mutt's own language is an address and two hosts, and looks like them.
+  case $user in
+    *[!A-Za-z0-9._+@-]*|*@*@*|@*|*@) printf 'mutt-accounts: MAIL_%s_USER is not an address\n' "$name" >&2; continue ;;
+    *@*) ;;
+    *) printf 'mutt-accounts: MAIL_%s_USER is not an address\n' "$name" >&2; continue ;;
+  esac
+  case $imap$smtp in
+    *[!A-Za-z0-9.:-]*) printf 'mutt-accounts: the servers of MAIL_%s are not host names\n' "$name" >&2; continue ;;
+  esac
+  login=$(printf '%s' "$user" | sed 's/@/%40/')
+  box=imaps://$login@$imap
+  lower=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
+  settings="set folder=\"$box\" spoolfile=\"+INBOX\" record=\"+Sent\" postponed=\"+Drafts\" trash=\"+Trash\" from=\"$user\" smtp_url=\"smtps://$login@$smtp\" smtp_pass=\"\$MAIL_${name}_PASS\""
+  login_settings="set imap_user=\"$user\" imap_pass=\"\$MAIL_${name}_PASS\""
+
+  printf '# %s\n' "$lower"
+  printf "account-hook '%s' '%s'\n" "$box" "$login_settings"
+  printf "folder-hook '%s' '%s'\n" "$box" "$settings"
+  printf 'mailboxes "%s/INBOX"\n' "$box"
+  printf 'macro index,pager <f%s> "<change-folder>%s/INBOX<enter>" "the %s mail"\n' "$key" "$box" "$lower"
+  # mutt opens the first of them.
+  if [ "$first" = 1 ]; then
+    first=0
+    printf '%s\n%s\n' "$login_settings" "$settings"
+  fi
+done
+
+if [ -n "${MAIL_NAME:-}" ]; then
+  # By its name, again: mutt reads the variable, whatever is in it.
+  printf 'set realname="$MAIL_NAME"\n'
+fi
+
+# New mail is said aloud where there is something to say it with; on a machine box
+# leads to, that is the screen of the computer one sits at.
+if command -v notify-send >/dev/null 2>&1; then
+  printf '%s\n' "set new_mail_command=\"notify-send --app-name=mutt 'New mail' '%n new in %f' &\""
+fi

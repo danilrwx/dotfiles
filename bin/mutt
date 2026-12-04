@@ -1,0 +1,33 @@
+#!/bin/sh
+# mutt: the real mutt, given the passwords of the mailboxes it is to read.
+#
+# A mailbox is named by MAIL_WORK_USER, MAIL_HOME_USER or MAIL_LISTS_USER (see
+# bin/mutt-accounts). Its password comes with a box session, as MAIL_<NAME>_PASS, on a
+# machine box leads to; on a computer that has the password store it is taken from
+# there, mail/work, mail/home and mail/lists, for this mutt only.
+set -u
+
+for name in work home lists; do
+  upper=$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')
+  eval "user=\${MAIL_${upper}_USER:-} pass=\${MAIL_${upper}_PASS:-}"
+  [ -n "$user" ] && [ -z "$pass" ] || continue
+  command -v gopass >/dev/null 2>&1 || continue
+  if pass=$(gopass show -o "mail/$name" 2>/dev/null) && [ -n "$pass" ]; then
+    export "MAIL_${upper}_PASS=$pass"
+  fi
+done
+
+(umask 077; mkdir -p "${HOME}/.cache/mutt/bodies")
+
+# The real one: the first on the PATH that is not this file.
+self=$(cd "$(dirname "$0")" && pwd -P)/mutt
+old=$IFS; IFS=:
+for dir in $PATH; do
+  IFS=$old
+  [ -x "$dir/mutt" ] || continue
+  [ "$(cd "$dir" 2>/dev/null && pwd -P)/mutt" != "$self" ] || continue
+  exec "$dir/mutt" "$@"
+done
+IFS=$old
+printf 'mutt is not installed here\n' >&2
+exit 127

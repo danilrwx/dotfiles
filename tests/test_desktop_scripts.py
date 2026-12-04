@@ -333,6 +333,52 @@ esac''')
         self.assertEqual(self.chat("back").returncode, 0)
         self.assertEqual(self.trace()[-1], "tmux switch-client -l")
 
+    def test_mutt_is_given_the_mailboxes_that_have_a_password(self):
+        env = dict(MAIL_WORK_USER="me@example.org", MAIL_WORK_PASS="secret one",
+                   MAIL_HOME_USER="home@ya.ru",  # no password: not for this machine
+                   MAIL_LISTS_USER="lists@ya.ru", MAIL_LISTS_PASS="secret two",
+                   MAIL_LISTS_IMAP="imap.example.net", MAIL_LISTS_SMTP="smtp.example.net:587",
+                   MAIL_NAME="Somebody")
+        made = self.run_script("mutt-accounts", **env)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        text = made.stdout
+        # The passwords are named, never written.
+        self.assertNotIn("secret", text)
+        self.assertIn("""account-hook 'imaps://me%40example.org@imap.yandex.ru' 'set imap_user="me@example.org" imap_pass="$MAIL_WORK_PASS"'""", text)
+        self.assertIn('macro index,pager <f2> "<change-folder>imaps://me%40example.org@imap.yandex.ru/INBOX<enter>"', text)
+        self.assertIn('macro index,pager <f4> "<change-folder>imaps://lists%40ya.ru@imap.example.net/INBOX<enter>"', text)
+        self.assertIn('smtp_url="smtps://lists%40ya.ru@smtp.example.net:587" smtp_pass="$MAIL_LISTS_PASS"', text)
+        self.assertNotIn("home", text)
+        self.assertIn('set realname="$MAIL_NAME"', text)
+        # mutt opens the first of them, and only that one is set at the start.
+        start = [line for line in text.splitlines() if line.startswith("set folder=")]
+        self.assertEqual(len(start), 1)
+        self.assertIn("me%40example.org", start[0])
+
+        # What is not an address or a host does not get into mutt's own language.
+        for bad in dict(MAIL_WORK_USER='me"; push q@x'), dict(MAIL_WORK_USER="nobody"), dict(MAIL_WORK_IMAP="host' x"):
+            made = self.run_script("mutt-accounts", **(env | bad))
+            self.assertNotIn("# work", made.stdout)
+            self.assertIn("MAIL_WORK", made.stderr)
+            self.assertIn("# lists", made.stdout)
+
+    def test_mutt_takes_missing_passwords_from_the_store_and_runs_the_real_one(self):
+        self.stub("gopass", 'case $3 in mail/home) echo from-the-store ;; *) exit 1 ;; esac')
+        real = self.root / "realbin"
+        real.mkdir()
+        (real / "mutt").write_text('#!/bin/sh\necho "args: $*"\necho "work: ${MAIL_WORK_PASS:-}"\n'
+                                   'echo "home: ${MAIL_HOME_PASS:-}"\necho "lists: ${MAIL_LISTS_PASS:-none}"\n')
+        (real / "mutt").chmod(0o755)
+        path = f"{self.bin}:{real}:{self.env['PATH']}"
+        ran = self.run_script("mutt", "-R", PATH=path, MAIL_WORK_USER="me@example.org", MAIL_WORK_PASS="from-box",
+                              MAIL_HOME_USER="home@ya.ru", MAIL_LISTS_USER="lists@ya.ru")
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(ran.stdout.splitlines(), ["args: -R", "work: from-box", "home: from-the-store", "lists: none"])
+        self.assertEqual((self.home / ".cache/mutt").stat().st_mode & 0o077, 0)
+        # Asked only for the one that had none.
+        self.assertEqual([line for line in self.trace() if line.startswith("gopass")],
+                         ["gopass show -o mail/home", "gopass show -o mail/lists"])
+
     def bookmarks(self, *args, **env):
         self.stub("wmenu")
         return self.run_script("bookmarks", *args, BOOKMARKS=str(self.home / "private/bookmarks"), **env)
