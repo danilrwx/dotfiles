@@ -20,6 +20,7 @@ first=1
 key=1
 for name in WORK HOME LISTS; do
   key=$((key + 1))
+  user='' pass='' imap='' smtp=''
   eval "user=\${MAIL_${name}_USER:-} pass=\${MAIL_${name}_PASS:-}"
   eval "imap=\${MAIL_${name}_IMAP:-imap.yandex.ru} smtp=\${MAIL_${name}_SMTP:-smtp.yandex.ru:465}"
   [ -n "$user" ] && [ -n "$pass" ] || continue
