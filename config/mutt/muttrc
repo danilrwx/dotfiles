@@ -1,0 +1,72 @@
+# mutt: mail in the terminal, for reading lists and sending patches as much as for
+# letters. The mailboxes are not named here: bin/mutt-accounts makes them from the
+# environment (see the end), so this file is the same on every machine and tells
+# nobody whose mail it is.
+
+set charset = "utf-8"
+set send_charset = "us-ascii:utf-8"
+set header_cache = "~/.cache/mutt/headers"
+set message_cachedir = "~/.cache/mutt/bodies"
+
+# A thread is read as a thread, the one with the newest letter last.
+set sort = threads
+set sort_aux = last-date-received
+set strict_threads = yes
+unset collapse_unread
+set index_format = "%4C %Z %{%b %d} %-18.18L %?M?(%2M)&    ? %s"
+
+# The text as it was written: no wrapping marks in a patch, no reflowing of one
+# on the way out, plain text before HTML where a letter has both.
+unset markers
+unset text_flowed
+set pager_stop
+set pager_index_lines = 8
+set pager_context = 3
+set tilde
+alternative_order text/plain text/enriched text/html
+ignore *
+unignore from to cc bcc date subject reply-to list-id message-id x-mailer user-agent
+hdr_order from to cc date subject
+
+# Writing: the headers are part of the text in the editor, where a Cc is added and a
+# Subject mended; a reply quotes, and starts without questions.
+set edit_headers
+set fast_reply
+set include = yes
+set forward_format = "Fwd: %s"
+set mime_forward = ask-no
+set sig_dashes
+set copy = yes
+unset mark_old
+set delete = yes
+unset confirmappend
+
+# IMAP: over TLS or not at all; the connection is kept, and new mail is looked for
+# without being asked.
+set ssl_force_tls
+unset imap_passive
+set imap_idle
+set imap_keepalive = 300
+set mail_check = 90
+set timeout = 30
+
+# The keys of Vim where mutt has none of its own in the way.
+bind pager j next-line
+bind pager k previous-line
+bind pager g noop
+bind pager gg top
+bind pager G bottom
+bind index g noop
+bind index gg first-entry
+bind index G last-entry
+bind index,pager R group-reply
+
+# What a patch is made of, so that one in a letter reads like one.
+color body brightdefault default "^diff --git .*$"
+color body brightdefault default "^(---|\\+\\+\\+) [^ ].*$"
+color body cyan default "^@@ .* @@.*$"
+color quoted green default
+color signature brightblack default
+
+# The mailboxes: those the environment names and has a password for, on F2 to F4.
+source "~/dotfiles/bin/mutt-accounts|"

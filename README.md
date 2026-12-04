@@ -205,6 +205,36 @@ A secret reaches a machine through the target's `env` (a variable) or
 see [the VM's README](vm/README.md#getting-in). That file names secrets and
 holds none, but it exists on the host only: keep a copy.
 
+## Mail
+
+mutt, on Debian and OpenBSD, with a configuration that names no mailbox
+(`config/mutt`). The mailboxes come from the environment, up to three, each by
+its address and the password of the application; `mutt` here is a script that
+starts the real one with them:
+
+```sh
+export MAIL_WORK_USER=me@example.org     # F2
+export MAIL_HOME_USER=me@example.com     # F3
+export MAIL_LISTS_USER=lists@example.com # F4
+export MAIL_NAME='Given Family'
+```
+
+The addresses belong in `private/.profile`, not here. The passwords belong in
+gopass, as `mail/work`, `mail/home` and `mail/lists`: on a host `mutt` takes
+them from there, and a machine gets them from box for the length of a session,
+
+```yaml
+targets:
+  vm:
+    env:
+      - name: MAIL_WORK_PASS
+        command: gopass show -o mail/work
+```
+
+A mailbox that has no password on a machine is left out there, so each machine
+reads only the mail it is given. The servers are Yandex's unless
+`MAIL_<NAME>_IMAP` and `MAIL_<NAME>_SMTP` say otherwise. See `bin/mutt-accounts`.
+
 ## Backups and restore
 
 Before replacing user files, the installer moves them into
