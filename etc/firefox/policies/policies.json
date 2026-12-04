@@ -167,6 +167,10 @@
         "Value": false,
         "Status": "locked"
       },
+      "browser.uiCustomization.state": {
+        "Value": "{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[\"ublock0_raymondhill_net-browser-action\",\"sponsorblocker_ajay_app-browser-action\"],\"nav-bar\":[\"sidebar-button\",\"back-button\",\"forward-button\",\"stop-reload-button\",\"vertical-spacer\",\"urlbar-container\",\"downloads-button\",\"patchtree_danilrwx_github_io-browser-action\",\"unified-extensions-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[],\"vertical-tabs\":[\"tabbrowser-tabs\"],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"firefox-view-button\",\"alltabs-button\",\"reset-pbm-toolbar-button\",\"developer-button\",\"screenshot-button\",\"patchtree_danilrwx_github_io-browser-action\",\"ublock0_raymondhill_net-browser-action\",\"sponsorblocker_ajay_app-browser-action\"],\"dirtyAreaCache\":[\"nav-bar\",\"TabsToolbar\",\"vertical-tabs\",\"unified-extensions-area\",\"toolbar-menubar\",\"PersonalToolbar\"],\"currentVersion\":24,\"newElementCount\":0}",
+        "Status": "user"
+      },
       "browser.uidensity": {
         "Value": 1,
         "Status": "default"
