@@ -73,6 +73,10 @@ macos_defaults() {
   defaults write com.apple.dock mru-spaces -bool false &&
   defaults write com.apple.dock mineffect -string scale &&
 
+  # A double click on a title bar fills the screen, with no margins around the window.
+  defaults write NSGlobalDomain AppleActionOnDoubleClick -string Fill &&
+  defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false &&
+
   # Finder: extensions, the path bar, search here, no desktop icons, no .DS_Store on
   # network and USB drives.
   defaults write com.apple.finder DisableAllAnimations -bool true &&

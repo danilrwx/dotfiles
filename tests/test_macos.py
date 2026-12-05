@@ -128,6 +128,8 @@ esac
         self.assertIn("defaults -currentHost write com.apple.coreservices.useractivityd ", trace)
         self.assertIn("defaults write com.apple.dock show-recents -bool false", trace)
         self.assertIn("defaults write com.apple.dock autohide -bool true", trace)
+        self.assertIn("defaults write NSGlobalDomain AppleActionOnDoubleClick -string Fill", trace)
+        self.assertIn("defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false", trace)
         self.assertNotIn("AppleInterfaceStyle", trace)
         self.assertIn("defaults write com.apple.screencapture target-screenshot -string clipboard", trace)
         self.assertIn("defaults write com.apple.finder ShowPathbar -bool true", trace)
