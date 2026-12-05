@@ -285,8 +285,8 @@ EOF'''
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         repo = self.home / "dotfiles"
         script = "osascript -l JavaScript lib/terminal-profile.js"
-        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/ink.ini Iosevka 16",
-                    f"{script} Dotfiles Dark {repo}/config/foot/pastel.ini Iosevka 16"]
+        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/ink.ini Iosevka 16 1.04",
+                    f"{script} Dotfiles Dark {repo}/config/foot/pastel.ini Iosevka 16 1.04"]
         for appearance, default in (("", "Dotfiles Light"), ("Dark", "Dotfiles Dark")):
             self.terminal_calls.unlink(missing_ok=True)
             self.shell("./install --configs", MAC_APPEARANCE=appearance)

@@ -86,10 +86,12 @@ kitty_theme() {
 }
 
 # Terminal.app has no theme per appearance: each of Kitty's palettes becomes a profile, and
-# the one for the appearance the system has right now opens by default.
+# the one for the appearance the system has right now opens by default. Terminal leaves
+# what is less than a line of the screen empty at the bottom: at 1.04 between the lines of
+# Iosevka 16 the laptop's screen is filled by whole lines.
 terminal_configs() {
-  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/ink.ini" Iosevka 16 &&
-    osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Dark' "$PWD/config/foot/pastel.ini" Iosevka 16 || return
+  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/ink.ini" Iosevka 16 1.04 &&
+    osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Dark' "$PWD/config/foot/pastel.ini" Iosevka 16 1.04 || return
 
   terminal_default='Dotfiles Light'
   if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = Dark ]; then terminal_default='Dotfiles Dark'; fi
