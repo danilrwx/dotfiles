@@ -18,8 +18,20 @@ class MacOSTest(unittest.TestCase):
         return subprocess.run(["sh", "-ec", script], cwd=test_host.REPO,
                               env=self.env | extra_env, text=True, capture_output=True, check=True)
 
-    def test_darwin_config_uses_the_root_zsh_vim_and_tmux_files(self):
+    def darwin(self):
+        """macOS as --configs sees it. Terminal's profiles go to a log of calls."""
+        self.terminal_calls = self.root / "terminal-calls"
+        self.env["TERMINAL_CALLS"] = str(self.terminal_calls)
         self.tool("uname", "echo Darwin")
+        self.tool("osascript", 'printf "%s\\n" "osascript $*" >> "$TERMINAL_CALLS"')
+        self.tool("defaults", """
+if [ "$1" = read ]; then [ -z "${MAC_APPEARANCE:-}" ] || echo "$MAC_APPEARANCE"; exit; fi
+printf '%s\\n' "defaults $*" >> "$TERMINAL_CALLS"
+""")
+        self.tool("pgrep", "exit 1")
+
+    def test_darwin_config_uses_the_root_zsh_vim_and_tmux_files(self):
+        self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         for name in (".zprofile", ".zshrc"):
             (self.home / name).symlink_to(self.home / "dotfiles" / name)
@@ -30,7 +42,7 @@ class MacOSTest(unittest.TestCase):
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
     def test_configs_initializes_missing_allowed_signers(self):
-        self.tool("uname", "echo Darwin")
+        self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         self.tool("git", f'exec {shlex.quote(shutil.which("git"))} "$@"')
         ssh_dir = self.home / ".ssh"
@@ -241,8 +253,8 @@ EOF'''
         self.assertEqual(self.asked("Darwin", "exit 1"), question)
         self.assertEqual(self.asked("Linux", "true"), question)
 
-    def test_kitty_uses_foot_palettes_for_both_appearances(self):
-        self.tool("uname", "echo Darwin")
+    def test_kitty_is_paper_when_light_and_foot_pastel_when_dark(self):
+        self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         kitty = self.home / ".config/kitty"
         kitty.mkdir(parents=True)
@@ -255,7 +267,8 @@ EOF'''
         light = kitty / "light-theme.auto.conf"
         self.assertIn("background #000000", dark.read_text())
         self.assertIn("background #ffffff", light.read_text())
-        self.assertIn("cursor #33322e\ncursor_text_color #ffffff", light.read_text())
+        self.assertIn("foreground #000000", light.read_text())
+        self.assertIn("cursor #000000\ncursor_text_color #ffffff", light.read_text())
         self.assertIn("selection_background #d6d6d6", light.read_text())
         for theme in (dark, light):
             self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
@@ -264,3 +277,17 @@ EOF'''
         original_mtime = dark.stat().st_mtime_ns
         self.shell("./install --configs")
         self.assertEqual(dark.stat().st_mtime_ns, original_mtime)
+
+    def test_terminal_gets_both_palettes_and_opens_in_the_current_appearance(self):
+        self.darwin()
+        self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
+        repo = self.home / "dotfiles"
+        script = "osascript -l JavaScript lib/terminal-profile.js"
+        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/ink.ini Iosevka 16",
+                    f"{script} Dotfiles Dark {repo}/config/foot/pastel.ini Iosevka 16"]
+        for appearance, default in (("", "Dotfiles Light"), ("Dark", "Dotfiles Dark")):
+            self.terminal_calls.unlink(missing_ok=True)
+            self.shell("./install --configs", MAC_APPEARANCE=appearance)
+            self.assertEqual(self.terminal_calls.read_text().splitlines(), profiles + [
+                f"defaults write com.apple.Terminal Default Window Settings -string {default}",
+                f"defaults write com.apple.Terminal Startup Window Settings -string {default}"])
