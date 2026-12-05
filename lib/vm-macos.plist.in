@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dotfiles.vm</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$HOME/.local/opt/lima/bin/limactl</string>
+    <string>start</string>
+    <string>default</string>
+    <string>--foreground</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>$HOME/.local/opt/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>SSH_AUTH_SOCK</key>
+    <string>$HOME/.local/state/dotfiles/ssh-agent/agent.sock</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>$HOME/Library/Logs/dotfiles-vm.log</string>
+  <key>StandardErrorPath</key>
+  <string>$HOME/Library/Logs/dotfiles-vm.log</string>
+</dict>
+</plist>

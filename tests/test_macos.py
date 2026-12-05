@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import plistlib
 import shlex
 import shutil
@@ -61,6 +62,77 @@ printf '%s\\n' "defaults $*" >> "$TERMINAL_CALLS"
         signers.write_text(custom)
         self.shell("./install --configs")
         self.assertEqual(signers.read_text(), custom)
+
+    def test_the_vm_is_started_by_launchd_and_not_from_a_terminal(self):
+        calls = self.root / "mac-calls"
+        state = self.root / "vm-state"
+        self.tool("uname", "echo Darwin")
+        # plutil: -replace KEY -string VALUE FILE, a number in KEY being a place in a list.
+        self.tool("plutil", r"""
+printf '%s\n' "plutil $*" >> "$MAC_CALLS"
+[ "$1" = -replace ] || exit 0
+[ "$3" = -string ] || exit 1
+python3 -c '
+from pathlib import Path
+import plistlib, sys
+key, value, file = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+plist = plistlib.loads(file.read_bytes())
+*parents, last = key.split(".")
+node = plist
+for part in parents:
+    node = node[int(part)] if isinstance(node, list) else node[part]
+if isinstance(node, list):
+    node[int(last)] = value
+else:
+    node[last] = value
+file.write_bytes(plistlib.dumps(plist))
+' "$2" "$4" "$5"
+""")
+        # launchd: loaded once bootstrapped; kickstart is what brings the VM up.
+        self.tool("launchctl", r"""
+printf '%s\n' "launchctl $*" >> "$MAC_CALLS"
+case $1 in
+    print) [ -f "$VM_STATE.loaded" ] ;;
+    bootout) rm -f "$VM_STATE.loaded" ;;
+    bootstrap) : > "$VM_STATE.loaded" ;;
+    kickstart) echo Running > "$VM_STATE" ;;
+esac
+""")
+        env = dict(MAC_CALLS=str(calls), VM_STATE=str(state))
+        command = ". ./lib/install.sh; . ./lib/install-host-ssh.sh; . ./lib/install-host-macos.sh; macos_vm_agent"
+        self.shell(command, **env)
+        agent = self.home / "Library/LaunchAgents/dotfiles.vm.plist"
+        data = plistlib.loads(agent.read_bytes())
+        self.assertEqual(data["Label"], "dotfiles.vm")
+        self.assertEqual(data["ProgramArguments"],
+                         [str(self.home / ".local/opt/lima/bin/limactl"), "start", "default", "--foreground"])
+        # The VM forwards the agent of whoever starts it: the fixed socket.
+        self.assertEqual(data["EnvironmentVariables"]["SSH_AUTH_SOCK"],
+                         str(self.home / ".local/state/dotfiles/ssh-agent/agent.sock"))
+        self.assertTrue(data["RunAtLoad"])
+        self.assertNotIn("KeepAlive", data)
+        # Again: nothing has changed, so a VM that runs is not touched.
+        self.shell(command, **env)
+        self.assertEqual(calls.read_text().count("launchctl bootstrap"), 1)
+
+        # vm/vm start asks launchd, and limactl is only asked how the VM is.
+        limactl = self.home / ".local/opt/lima/bin/limactl"
+        limactl.parent.mkdir(parents=True)
+        limactl.write_text('#!/bin/sh\nprintf \'%s\\n\' "limactl $*" >> "$MAC_CALLS"\n'
+                           'case $1 in list) cat "$VM_STATE" 2>/dev/null || echo Stopped ;; esac\n')
+        limactl.chmod(0o755)
+        calls.write_text("")
+        self.shell("./vm/vm start", **env)
+        trace = calls.read_text().splitlines()
+        self.assertIn(f"launchctl kickstart gui/{os.getuid()}/dotfiles.vm", trace)
+        self.assertEqual([line for line in trace if line.startswith("limactl") and not line.startswith("limactl list")], [])
+
+        # Without the agent, as before: here starts it.
+        state.unlink()
+        (self.root / "vm-state.loaded").unlink()
+        calls.write_text("")
+        self.shell("./vm/vm start", **env)
+        self.assertIn("limactl start --tty=false default", calls.read_text().splitlines())
 
     def test_launch_agent_lint_restart_empty_agent_and_removal(self):
         calls = self.root / "mac-calls"

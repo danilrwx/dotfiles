@@ -71,7 +71,7 @@ install_macos() {
   . ./lib/install-box.sh
   . ./lib/install-gopass.sh
   . ./lib/install-chat.sh
-  macos_host && base_configs && install_lima && install_box && install_gopass && install_kitty && install_firefox && install_type &&
+  macos_host && base_configs && install_lima && macos_vm_agent && install_box && install_gopass && install_kitty && install_firefox && install_type &&
     install_telega && install_loop
 }
 
