@@ -20,39 +20,89 @@
   }
 }
 
-/* Light palette; dark-mode colors remain Firefox defaults. */
+/* Light: as on paper. One ink on white, lines where there were shades, and what is
+   chosen is turned over, white on ink. Dark-mode colors remain Firefox defaults. */
 @media (prefers-color-scheme: light) {
   :root {
-    --lwt-accent-color: @background@ !important;
-    --lwt-text-color: @foreground@ !important;
-    --toolbar-bgcolor: @background@ !important;
-    --toolbar-color: @foreground@ !important;
-    --toolbar-field-background-color: @card@ !important;
-    --toolbar-field-focus-background-color: @background@ !important;
-    --toolbar-field-color: @foreground@ !important;
-    --toolbar-field-focus-color: @foreground@ !important;
-    --tab-selected-bgcolor: @card@ !important;
-    --tab-selected-textcolor: @foreground@ !important;
-    --toolbox-background-color: @background@ !important;
-    --toolbox-background-color-inactive: @background@ !important;
-    --toolbox-text-color: @foreground@ !important;
-    --toolbox-text-color-inactive: #827c70 !important;
-    --tab-background-color-selected: @card@ !important;
-    --tab-text-color-selected: @foreground@ !important;
-    --tab-background-color-hover: @sidebar@ !important;
-    --sidebar-background-color: @background@ !important;
-    --sidebar-text-color: @foreground@ !important;
-    --arrowpanel-background: @background@ !important;
-    --arrowpanel-color: @foreground@ !important;
-    --arrowpanel-border-color: @selection@ !important;
-    --chrome-content-separator-color: @selection@ !important;
-    --focus-outline-color: #827c70 !important;
+    --lwt-accent-color: @paper@ !important;
+    --lwt-text-color: @ink@ !important;
+    --toolbar-bgcolor: @paper@ !important;
+    --toolbar-color: @ink@ !important;
+    --toolbar-field-background-color: @paper@ !important;
+    --toolbar-field-focus-background-color: @paper@ !important;
+    --toolbar-field-color: @ink@ !important;
+    --toolbar-field-focus-color: @ink@ !important;
+    --toolbar-field-border-color: @ink@ !important;
+    --toolbar-field-focus-border-color: @ink@ !important;
+    --toolbarbutton-icon-fill: @ink@ !important;
+    --toolbarbutton-icon-fill-attention: @ink@ !important;
+    --toolbarbutton-hover-background: @ink_hover@ !important;
+    --toolbarbutton-active-background: @ink_hover@ !important;
+    --urlbar-box-bgcolor: @paper@ !important;
+    --urlbar-box-hover-bgcolor: @ink_hover@ !important;
+    --urlbar-box-text-color: @ink@ !important;
+    --urlbar-icon-fill-opacity: 1 !important;
+    --tab-selected-bgcolor: @ink@ !important;
+    --tab-selected-textcolor: @paper@ !important;
+    --toolbox-background-color: @paper@ !important;
+    --toolbox-background-color-inactive: @paper@ !important;
+    --toolbox-text-color: @ink@ !important;
+    --toolbox-text-color-inactive: @ink@ !important;
+    --tab-background-color-selected: @ink@ !important;
+    --tab-text-color-selected: @paper@ !important;
+    --tab-background-color-hover: @ink_hover@ !important;
+    --tab-hover-background-color: @ink_hover@ !important;
+    --sidebar-background-color: @paper@ !important;
+    --sidebar-text-color: @ink@ !important;
+    --sidebar-border-color: @ink@ !important;
+    --arrowpanel-background: @paper@ !important;
+    --arrowpanel-color: @ink@ !important;
+    --arrowpanel-border-color: @ink@ !important;
+    --panel-separator-color: @ink@ !important;
+    --chrome-content-separator-color: @ink@ !important;
+    --focus-outline-color: @ink@ !important;
+    --color-accent-primary: @ink@ !important;
+    --link-color: @ink@ !important;
+    --attention-dot-color: @ink@ !important;
   }
   #navigator-toolbox, #browser, #sidebar-main, sidebar-main, #sidebar-box {
-    background-color: @background@ !important;
-    color: @foreground@ !important;
+    background-color: @paper@ !important;
+    color: @ink@ !important;
   }
-  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-background {
-    background: @card@ !important;
+  /* A line under the toolbar and beside the tabs, where a shade used to part them. */
+  #navigator-toolbox {
+    border-bottom: 1px solid @ink@ !important;
+  }
+  #urlbar-background, #searchbar {
+    border: 1px solid @ink@ !important;
+    box-shadow: none !important;
+  }
+  /* The label beside the address, of an extension's page or one that is not secure:
+     a frame, not a patch of grey. */
+  #identity-box .identity-box-button, #urlbar-label-box, #urlbar-search-mode-indicator {
+    background-color: @paper@ !important;
+    color: @ink@ !important;
+    outline: 1px solid @ink@ !important;
+    outline-offset: -1px;
+  }
+  toolbarbutton:is([checked], [open]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+    background-color: @paper@ !important;
+    outline: 1px solid @ink@ !important;
+    outline-offset: -1px;
+  }
+  /* The chosen tab turned over, and all that is on it. */
+  .tabbrowser-tab[selected] .tab-background {
+    background: @ink@ !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .tabbrowser-tab[selected] :is(.tab-label, .tab-icon-image, .tab-close-button, .tab-icon-overlay) {
+    color: @paper@ !important;
+    fill: @paper@ !important;
+  }
+  /* What is not chosen is said by its place, not by fading. */
+  .tabbrowser-tab:not([selected]) .tab-label,
+  toolbarbutton, .urlbar-input, #identity-box, #tracking-protection-icon-container {
+    opacity: 1 !important;
   }
 }
