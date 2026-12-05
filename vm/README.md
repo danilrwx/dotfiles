@@ -7,9 +7,16 @@ two things from the host: the exchange directory and the SSH agent.
 ```sh
 ./vm/vm setup   # create the VM, copy the dotfiles into it, run ./install there
 box             # work in it: tmux session "work" in ~/w
+./vm/vm start   # bring it up, when it is not
 ./vm/vm stop    # stop it; the disk stays
 ./vm/vm rm      # remove the VM and its disk, home included
 ```
+
+The VM's life is this script's, not box's: box leads to a machine that runs and
+does not start one. On macOS the VM is started by launchd, at login and when
+`vm/vm start` asks for it (`./install` puts the agent there): a VM started from
+a terminal window belongs to the window, and Terminal takes it along when the
+window is closed. Its log is `~/Library/Logs/dotfiles-vm.log`.
 
 ## Getting in
 

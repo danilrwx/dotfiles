@@ -14,6 +14,26 @@ vm_state() {
   "$limactl" list --format '{{.Status}}' "$name" 2>/dev/null || true
 }
 
+# On macOS the VM is launchd's to start (./install puts the agent there): a VM started
+# from a terminal window belongs to the window and dies with it. Where there is no
+# such agent, here does it, as before.
+vm_launchd=gui/$(id -u)/dotfiles.vm
+vm_managed() { [ "$(uname -s)" = Darwin ] && launchctl print "$vm_launchd" >/dev/null 2>&1; }
+
+# vm_begin: ask launchd for the VM and wait until it is up.
+vm_begin() {
+  launchctl kickstart "$vm_launchd" || return
+  vm_waited=0
+  until [ "$(vm_state)" = Running ]; do
+    vm_waited=$((vm_waited + 1))
+    if [ "$vm_waited" -gt 180 ]; then
+      printf '%s\n' "vm: it did not come up in three minutes; see ~/Library/Logs/dotfiles-vm.log" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
 # The agent reaches the VM through the SSH connection that starting it opens.
 vm_start() {
   vm_state_now=$(vm_state)
@@ -27,8 +47,12 @@ vm_start() {
     '')
       [ ! -L "$exchange" ] || { printf '%s\n' "$exchange must be a directory, not a symlink." >&2; exit 1; }
       (umask 077; mkdir -p "$exchange")
-      "$limactl" start --name="$name" --tty=false "$vm_dir/lima.yaml" ;;
-    *) "$limactl" start --tty=false "$name" ;;
+      if vm_managed; then
+        "$limactl" create --name="$name" --tty=false "$vm_dir/lima.yaml" && vm_begin
+      else
+        "$limactl" start --name="$name" --tty=false "$vm_dir/lima.yaml"
+      fi ;;
+    *) if vm_managed; then vm_begin; else "$limactl" start --tty=false "$name"; fi ;;
   esac
 }
 

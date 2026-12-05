@@ -45,6 +45,43 @@ macos_agent() {
   return 1
 }
 
+# The development VM belongs to the system, not to a terminal window: launchd starts
+# it at login and keeps its process, which with the vz driver is the VM itself. Started
+# from a window it is the window's, and Terminal takes it along when the window is
+# closed. vm/vm start and stop ask launchd; box only connects.
+#
+# The VM forwards the agent of whoever starts it, so it is given the fixed socket.
+macos_vm_agent() {
+  mac_label=dotfiles.vm
+  mac_domain=gui/$(id -u)
+  mac_agents=$HOME/Library/LaunchAgents
+  mac_plist=$mac_agents/$mac_label.plist
+  mkdir -p "$mac_agents" "$HOME/Library/Logs" || return
+
+  mac_tmp=$(mktemp "$mac_agents/.vm.XXXXXXXX") || return
+  if ! cp lib/vm-macos.plist.in "$mac_tmp" ||
+    ! plutil -replace ProgramArguments.0 -string "$HOME/.local/opt/lima/bin/limactl" "$mac_tmp" ||
+    ! plutil -replace EnvironmentVariables.PATH -string "$HOME/.local/opt/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$mac_tmp" ||
+    ! plutil -replace EnvironmentVariables.SSH_AUTH_SOCK -string "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" "$mac_tmp" ||
+    ! plutil -replace StandardOutPath -string "$HOME/Library/Logs/dotfiles-vm.log" "$mac_tmp" ||
+    ! plutil -replace StandardErrorPath -string "$HOME/Library/Logs/dotfiles-vm.log" "$mac_tmp" ||
+    ! plutil -lint "$mac_tmp"; then
+    rm -f "$mac_tmp"
+    return 1
+  fi
+
+  # Loading it starts a VM that is stopped; one that runs is left as it is, and so
+  # is the agent while its file has not changed.
+  if same_file "$mac_tmp" "$mac_plist"; then
+    rm -f "$mac_tmp"
+    if launchctl print "$mac_domain/$mac_label" >/dev/null 2>&1; then return 0; fi
+  else
+    replace_file "$mac_tmp" "$mac_plist" || return
+    launchctl bootout "$mac_domain/$mac_label" 2>/dev/null || true
+  fi
+  launchctl bootstrap "$mac_domain" "$mac_plist"
+}
+
 # ./install --remove-agent
 macos_remove_agent() {
   mac_label=com.openssh.ssh-agent-fixed
