@@ -1,4 +1,4 @@
-# Configs every machine gets: Git, Vim, tmux, the shell; Kitty on macOS; Firefox where it runs.
+# Configs every machine gets: Git, Vim, tmux, the shell; Kitty and Terminal on macOS; Firefox where it runs.
 # shellcheck shell=sh
 
 base_configs() {
@@ -9,7 +9,7 @@ base_configs() {
   git_allowed_signers || return
   ssh_known_github || return
   if [ "${platform:-}" = macos ]; then
-    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs && firefox_configs
+    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs && terminal_configs && firefox_configs
     return
   fi
 
@@ -56,13 +56,14 @@ ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9
 KEYS
 }
 
-# Kitty follows the system appearance; both themes come from the Foot palettes.
+# Kitty follows the system appearance; its themes come from palettes written as Foot's.
+# Light is the paper one (config/themes/light/ink.ini), dark the same as Foot's.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
   mkdir -p "$kitty_dir" || return
 
   kitty_theme config/foot/pastel.ini "$kitty_dir/dark-theme.auto.conf" &&
-    kitty_theme config/themes/light/foot.ini "$kitty_dir/light-theme.auto.conf" &&
+    kitty_theme config/themes/light/ink.ini "$kitty_dir/light-theme.auto.conf" &&
     link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }
 
@@ -82,6 +83,19 @@ kitty_theme() {
     return 1
   fi
   update_file "$kitty_tmp" "$2"
+}
+
+# Terminal.app has no theme per appearance: each of Kitty's palettes becomes a profile, and
+# the one for the appearance the system has right now opens by default.
+terminal_configs() {
+  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/ink.ini" Iosevka 16 &&
+    osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Dark' "$PWD/config/foot/pastel.ini" Iosevka 16 || return
+
+  terminal_default='Dotfiles Light'
+  if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = Dark ]; then terminal_default='Dotfiles Dark'; fi
+  defaults write com.apple.Terminal 'Default Window Settings' -string "$terminal_default" &&
+    defaults write com.apple.Terminal 'Startup Window Settings' -string "$terminal_default" || return
+  if pgrep -x Terminal >/dev/null; then log 'Restart Terminal (⌘Q) to apply its profiles.'; fi
 }
 
 # The private submodule, over SSH: needs a key in the agent or on disk.
