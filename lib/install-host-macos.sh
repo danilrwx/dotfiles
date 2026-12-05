@@ -51,6 +51,10 @@ macos_agent() {
 # closed. vm/vm start and stop ask launchd; box only connects.
 #
 # The VM forwards the agent of whoever starts it, so it is given the fixed socket.
+#
+# Only keys of dictionaries are filled in here. plutil does not replace an element
+# of a list by its number, it puts a new one before it; so the program is a line of
+# shell, which finds the home by itself.
 macos_vm_agent() {
   mac_label=dotfiles.vm
   mac_domain=gui/$(id -u)
@@ -60,7 +64,6 @@ macos_vm_agent() {
 
   mac_tmp=$(mktemp "$mac_agents/.vm.XXXXXXXX") || return
   if ! cp lib/vm-macos.plist.in "$mac_tmp" ||
-    ! plutil -replace ProgramArguments.0 -string "$HOME/.local/opt/lima/bin/limactl" "$mac_tmp" ||
     ! plutil -replace EnvironmentVariables.PATH -string "$HOME/.local/opt/lima/bin:/usr/bin:/bin:/usr/sbin:/sbin" "$mac_tmp" ||
     ! plutil -replace EnvironmentVariables.SSH_AUTH_SOCK -string "$HOME/.local/state/dotfiles/ssh-agent/agent.sock" "$mac_tmp" ||
     ! plutil -replace StandardOutPath -string "$HOME/Library/Logs/dotfiles-vm.log" "$mac_tmp" ||
