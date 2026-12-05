@@ -309,15 +309,17 @@ _proxy_env; show
 esac''')
         self.messengers()
         run = self.root / "run"
+        # Through a login shell, for the PATH a bare tmux server does not have.
+        login = lambda name: f"""exec "${{SHELL:-/bin/sh}}" -lc 'exec "$0"' '{self.home}/.local/bin/{name}'"""
         self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
-        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back {self.home}/.local/bin/telega",
+        self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back " + login("telega"),
                       self.trace())
         self.assertIn("tmux set-option -t =chat: status off", self.trace())
         # Only what is missing is started.
         self.calls.unlink()
         self.assertEqual(self.chat("start", WINDOWS="telega").returncode, 0)
         self.assertEqual([line for line in self.trace() if "new-" in line],
-                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back {self.home}/.local/bin/loop"])
+                         [f"tmux new-window -d -t =chat: -n loop -e TUI_CHAT_STATUS_FILE={run}/chat/loop -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back " + login("loop")])
 
         both = dict(WINDOWS="telega loop")
         # From anywhere else: that client is switched to the messenger.
