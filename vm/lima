@@ -26,6 +26,11 @@ vm_begin() {
   vm_waited=0
   until [ "$(vm_state)" = Running ]; do
     vm_waited=$((vm_waited + 1))
+    # A job that has already ended will not bring the VM up, however long one waits.
+    if [ "$vm_waited" -gt 5 ] && ! launchctl print "$vm_launchd" 2>/dev/null | grep -q 'state = running'; then
+      printf '%s\n' "vm: launchd could not start it; see ~/Library/Logs/dotfiles-vm.log" >&2
+      return 1
+    fi
     if [ "$vm_waited" -gt 180 ]; then
       printf '%s\n' "vm: it did not come up in three minutes; see ~/Library/Logs/dotfiles-vm.log" >&2
       return 1

@@ -67,7 +67,8 @@ printf '%s\\n' "defaults $*" >> "$TERMINAL_CALLS"
         calls = self.root / "mac-calls"
         state = self.root / "vm-state"
         self.tool("uname", "echo Darwin")
-        # plutil: -replace KEY -string VALUE FILE, a number in KEY being a place in a list.
+        # plutil as it is on macOS: -replace KEY -string VALUE FILE, and a number in
+        # KEY does not replace that element of a list but puts a new one before it.
         self.tool("plutil", r"""
 printf '%s\n' "plutil $*" >> "$MAC_CALLS"
 [ "$1" = -replace ] || exit 0
@@ -82,7 +83,7 @@ node = plist
 for part in parents:
     node = node[int(part)] if isinstance(node, list) else node[part]
 if isinstance(node, list):
-    node[int(last)] = value
+    node.insert(int(last), value)
 else:
     node[last] = value
 file.write_bytes(plistlib.dumps(plist))
@@ -95,7 +96,7 @@ case $1 in
     print) [ -f "$VM_STATE.loaded" ] ;;
     bootout) rm -f "$VM_STATE.loaded" ;;
     bootstrap) : > "$VM_STATE.loaded" ;;
-    kickstart) echo Running > "$VM_STATE" ;;
+    kickstart) [ -n "${VM_BROKEN:-}" ] || echo Running > "$VM_STATE" ;;
 esac
 """)
         env = dict(MAC_CALLS=str(calls), VM_STATE=str(state))
@@ -104,8 +105,9 @@ esac
         agent = self.home / "Library/LaunchAgents/dotfiles.vm.plist"
         data = plistlib.loads(agent.read_bytes())
         self.assertEqual(data["Label"], "dotfiles.vm")
+        # A line of shell that finds the home by itself: nothing is filled in.
         self.assertEqual(data["ProgramArguments"],
-                         [str(self.home / ".local/opt/lima/bin/limactl"), "start", "default", "--foreground"])
+                         ["/bin/sh", "-c", 'exec "$HOME/.local/opt/lima/bin/limactl" start default --foreground'])
         # The VM forwards the agent of whoever starts it: the fixed socket.
         self.assertEqual(data["EnvironmentVariables"]["SSH_AUTH_SOCK"],
                          str(self.home / ".local/state/dotfiles/ssh-agent/agent.sock"))
@@ -127,7 +129,15 @@ esac
         self.assertIn(f"launchctl kickstart gui/{os.getuid()}/dotfiles.vm", trace)
         self.assertEqual([line for line in trace if line.startswith("limactl") and not line.startswith("limactl list")], [])
 
+        # A job that ends without the VM: said in seconds, not after three minutes.
+        state.unlink()
+        failed = subprocess.run(["./vm/vm", "start"], cwd=test_host.REPO, env=self.env | env | {"VM_BROKEN": "1"},
+                                capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("launchd could not start it", failed.stderr)
+
         # Without the agent, as before: here starts it.
+        state.write_text("")
         state.unlink()
         (self.root / "vm-state.loaded").unlink()
         calls.write_text("")

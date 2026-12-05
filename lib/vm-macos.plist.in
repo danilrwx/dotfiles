@@ -6,10 +6,9 @@
   <string>dotfiles.vm</string>
   <key>ProgramArguments</key>
   <array>
-    <string>$HOME/.local/opt/lima/bin/limactl</string>
-    <string>start</string>
-    <string>default</string>
-    <string>--foreground</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>exec "$HOME/.local/opt/lima/bin/limactl" start default --foreground</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
