@@ -379,6 +379,39 @@ esac''')
         self.assertEqual([line for line in self.trace() if line.startswith("gopass")],
                          ["gopass show -o mail/home", "gopass show -o mail/lists"])
 
+    def test_the_agent_link_finds_the_agent_that_is_still_alive(self):
+        import socket
+        tmp = self.root / "tmp"
+        link = self.home / ".local/state/dotfiles/ssh-agent/forwarded.sock"
+        socks = []
+        for name in "ssh-gone/agent.1", "ssh-alive/agent.2", "ssh-newer/agent.3":
+            path = tmp / name
+            path.parent.mkdir(parents=True)
+            sock = socket.socket(socket.AF_UNIX)
+            sock.bind(str(path))
+            socks.append(sock)
+            self.addCleanup(sock.close)
+        os.utime(tmp / "ssh-alive/agent.2", (1000, 1000))
+        os.utime(tmp / "ssh-newer/agent.3", (2000, 2000))
+        # ssh-add answers for the two that are alive, the newer one empty.
+        self.stub("ssh-add", 'case $SSH_AUTH_SOCK in *gone*) exit 2 ;; *newer*) exit 1 ;; esac')
+        link.parent.mkdir(parents=True)
+        link.symlink_to(tmp / "ssh-gone/agent.0")  # where the last login pointed it
+        run = lambda: self.run_script("agent-link", AGENT_LINK_TMP=str(tmp))
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual(link.readlink(), tmp / "ssh-newer/agent.3")
+        # A link that is alive is left alone.
+        link.unlink()
+        link.symlink_to(tmp / "ssh-alive/agent.2")
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual(link.readlink(), tmp / "ssh-alive/agent.2")
+        # Nobody answers: said by the exit code, and the link is not touched.
+        self.stub("ssh-add", "exit 2")
+        link.unlink()
+        link.symlink_to(tmp / "nowhere")
+        self.assertEqual(run().returncode, 1)
+        self.assertEqual(link.readlink(), tmp / "nowhere")
+
     def bookmarks(self, *args, **env):
         self.stub("wmenu")
         return self.run_script("bookmarks", *args, BOOKMARKS=str(self.home / "private/bookmarks"), **env)
