@@ -62,10 +62,15 @@ start() {
     esac
     # q in either goes back and leaves the program running; Ctrl+C twice ends it.
     away="TUI_QUIT_COMMAND=$HOME/dotfiles/bin/tmux-chat back"
+    # Through a login shell: the tmux server may have been started with a bare PATH,
+    # and the program has to find what is in ~/.local/bin, the xdg-open and the
+    # notify-send box brings among it.
+    quoted=$(printf '%s' "$program" | sed "s/'/'\\\\''/g")
+    run="exec \"\${SHELL:-/bin/sh}\" -lc 'exec \"\$0\"' '$quoted'"
     if tmux has-session -t "=$session" 2>/dev/null; then
-      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$program"
+      tmux new-window -d -t "=$session:" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$run"
     else
-      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$program"
+      tmux new-session -d -s "$session" -n "$each" -e "TUI_CHAT_STATUS_FILE=$dir/$each" -e "TELEGA_REACTIONS=$reactions" -e "$away" "$run"
       # The programs have the whole of the screen.
       tmux set-option -t "=$session:" status off
     fi
