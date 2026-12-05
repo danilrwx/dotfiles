@@ -1,0 +1,26 @@
+#!/bin/sh
+# agent-link: point the stable link of the forwarded SSH agent at one that is alive.
+#
+# Over SSH every login points ~/.local/state/dotfiles/ssh-agent/forwarded.sock at its
+# own agent socket (.profile), so that older shells and tmux panes keep a working
+# agent. When the login that came last leaves first, the link leads nowhere, though
+# another session and its agent are still there. This finds that one: the newest
+# socket sshd made for this user that still answers. The prompt runs it when the link
+# is dead; nothing is done while it is alive.
+set -u
+
+link=$HOME/.local/state/dotfiles/ssh-agent/forwarded.sock
+[ ! -S "$link" ] || exit 0
+
+best=
+for sock in "${AGENT_LINK_TMP:-/tmp}"/ssh-*/agent.*; do
+  [ -S "$sock" ] && [ -O "$sock" ] || continue
+  # 0 with keys, 1 without, 2 when nobody answers.
+  status=0
+  SSH_AUTH_SOCK=$sock ssh-add -l > /dev/null 2>&1 || status=$?
+  [ "$status" -lt 2 ] || continue
+  # shellcheck disable=SC3013 # -nt: not in POSIX, and in every sh these files run under
+  if [ -z "$best" ] || [ "$sock" -nt "$best" ]; then best=$sock; fi
+done
+[ -n "$best" ] || exit 1
+mkdir -p "$(dirname "$link")" && chmod 700 "$(dirname "$link")" && ln -sfn "$best" "$link"
