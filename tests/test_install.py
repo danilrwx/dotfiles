@@ -196,7 +196,7 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
             (self.home / ".local/bin" / name).write_text("#!/bin/sh\n")
             (self.home / ".local/bin" / name).chmod(0o755)
         self.run_install()
-        self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- fzf mutt--"])
+        self.assertEqual(calls.read_text().splitlines(), ["pkg_add bash git vim-- neovim fzf mutt--"])
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")
         self.assertTrue((self.home / ".tmux.conf").is_symlink())
         self.assertEqual((self.home / ".config/mutt").readlink(), self.home / "dotfiles/config/mutt")

@@ -8,7 +8,7 @@ debian_base() {
 }
 
 openbsd_base() {
-  admin pkg_add bash git vim-- fzf mutt--
+  admin pkg_add bash git vim-- neovim fzf mutt--
 }
 
 # debian_doas persist|nopass [vpn]: write /etc/doas.conf. persist asks for the password

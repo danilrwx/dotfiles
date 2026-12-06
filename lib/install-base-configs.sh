@@ -17,6 +17,7 @@ base_configs() {
     link "$f" "$HOME/$f" || return
   done
   link config/ctags "$HOME/.config/ctags" || return
+  link config/nvim "$HOME/.config/nvim" || return
   link config/mutt "$HOME/.config/mutt" || return
   if [ -f /etc/dotfiles/dev-vm ]; then link config/k9s "$HOME/.config/k9s" || return; fi
 

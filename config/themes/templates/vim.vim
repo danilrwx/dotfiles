@@ -88,3 +88,22 @@ highlight! link DiagnosticVirtualTextError DiagnosticError
 highlight! link DiagnosticVirtualTextWarn DiagnosticWarn
 highlight! link DiagnosticVirtualTextInfo DiagnosticInfo
 highlight! link DiagnosticVirtualTextHint DiagnosticHint
+
+" Neovim's own groups, coloured by its defaults: the same one ink. Vim has no such
+" groups, and some of the names and blend it would refuse.
+if has('nvim')
+  highlight Added guifg=@ink@ gui=bold ctermfg=16 cterm=bold
+  highlight Changed guifg=@ink@ gui=underline ctermfg=16 cterm=underline
+  highlight Removed guifg=@ink@ gui=strikethrough ctermfg=16 cterm=strikethrough
+  highlight! link @diff.plus Added
+  highlight! link @diff.minus Removed
+  highlight! link @diff.delta Changed
+  highlight QuickFixLine guifg=@ink@ guibg=@ink_hover@ gui=bold ctermfg=16 ctermbg=254 cterm=bold
+  highlight OkMsg guifg=@ink@ gui=bold ctermfg=16 cterm=bold
+  highlight DiagnosticOk guifg=@ink@ gui=NONE ctermfg=16 cterm=NONE
+  highlight PreInsert guifg=@ink@ gui=italic ctermfg=16 cterm=italic
+  highlight FloatShadow guibg=@ink@ ctermbg=16 blend=80
+  highlight FloatShadowThrough guibg=@ink@ ctermbg=16 blend=100
+  highlight PmenuShadow guibg=@ink@ ctermbg=16 blend=90
+  highlight PmenuShadowThrough guibg=@ink@ ctermbg=16 blend=100
+endif

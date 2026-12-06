@@ -80,11 +80,12 @@ install_debian() {
   . ./lib/install-base.sh
   . ./lib/install-box.sh
   . ./lib/install-chat.sh
+  . ./lib/install-nvim.sh
   if [ -f /etc/dotfiles/dev-vm ]; then
     . ./lib/install-vm.sh
     . ./lib/install-vpn.sh
     # mihomo always: its servers come with a box session, not at install time.
-    vm_guest && install_box && install_telega && install_loop && loop_notifications && vpn_vless
+    vm_guest && install_nvim && install_box && install_telega && install_loop && loop_notifications && vpn_vless
     return
   fi
   . ./lib/install-desktop-debian.sh
@@ -94,7 +95,7 @@ install_debian() {
   . ./lib/install-vpn.sh
   . ./lib/install-gopass.sh
   # The VPN profiles before doas.conf: it names each of them.
-  debian_base && base_configs && install_gopass && vpn_profiles && debian_desktop && debian_doas persist vpn &&
+  debian_base && install_nvim && base_configs && install_gopass && vpn_profiles && debian_desktop && debian_doas persist vpn &&
     desktop_configs && debian_host && debian_type && debian_lima && install_box && install_telega && install_loop &&
     loop_notifications && debian_vpn
 }

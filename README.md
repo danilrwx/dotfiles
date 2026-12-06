@@ -30,7 +30,7 @@ From a fresh machine:
 
 `./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
 the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
-it installs Bash, Git, Vim and fzf and links the user configs. OpenBSD already
+it installs Bash, Git, Vim, Neovim and fzf and links the user configs. OpenBSD already
 includes tmux and SSH. In the development VM, it installs the development tools.
 
 Everywhere, the VM included, it also puts [telega](https://github.com/danilrwx/telega)
@@ -118,8 +118,10 @@ are filled from [`config/themes/templates`](config/themes/templates) with each t
 palette and its `colors` file: after changing a color, run `config/themes/build`.
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
 Color Emoji as a fallback. New Foot windows pick up the selected theme.
-The root [`.vimrc`](.vimrc) uses native Vim features and works without plugins
-([notes](config/vim/README.md)).
+The editor is Neovim, the latest release, with a plugin-free config that turns on
+what the machine has ([`config/nvim`](config/nvim/README.md)). Where there is no
+Neovim, the root [`.vimrc`](.vimrc) does for Vim ([notes](config/vim/README.md)).
+Both draw with one theme, ink on paper.
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 
 On a Debian machine with ACPI platform profiles and no power-profile daemon, an
