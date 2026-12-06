@@ -352,8 +352,8 @@ EOF'''
         self.assertIn("background #000000", dark.read_text())
         self.assertIn("background #f7f7f7", light.read_text())
         self.assertIn("foreground #000000", light.read_text())
-        self.assertIn("cursor #007acc\ncursor_text_color #f7f7f7", light.read_text())
-        self.assertIn("selection_background #bfdbfe", light.read_text())
+        self.assertIn("cursor #000000\ncursor_text_color #f7f7f7", light.read_text())
+        self.assertIn("selection_background #dbe4f0", light.read_text())
         for theme in (dark, light):
             self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
