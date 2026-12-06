@@ -43,6 +43,10 @@ alias ll='ls -lah'
 alias so='source ~/.bashrc'
 alias sp='source ~/.profile'
 alias untar='tar -zxvf '
+# Neovim where ./install has put it; Vim with .vimrc elsewhere.
+if command -v nvim >/dev/null 2>&1; then
+  alias vi=nvim vim=nvim
+fi
 alias k=kubectl
 alias kaf='kubectl apply -f'
 alias kad='kubectl delete -f'
