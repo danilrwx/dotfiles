@@ -19,6 +19,7 @@ base_configs() {
   link config/ctags "$HOME/.config/ctags" || return
   link config/nvim "$HOME/.config/nvim" || return
   link config/mutt "$HOME/.config/mutt" || return
+  htop_monochrome || return
   if [ -f /etc/dotfiles/dev-vm ]; then link config/k9s "$HOME/.config/k9s" || return; fi
 
   if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
@@ -41,6 +42,24 @@ git_allowed_signers() (
   trap 'rm -f "$signers_tmp"' 0
   printf '%s\n' "$signer" > "$signers_tmp" || return
   ln "$signers_tmp" "$signers" || [ -f "$signers" ]
+)
+
+# htop in its monochrome scheme: no colours of its own, like Vim's theme, so a terminal
+# theme of any colours leaves its header and the selected row readable. htop rewrites
+# its htoprc, so the file stays htop's and only this one setting is put in it.
+htop_monochrome() (
+  htoprc=$HOME/.config/htop/htoprc
+  if [ ! -e "$htoprc" ]; then
+    mkdir -p "${htoprc%/*}" || return
+    printf 'config_reader_min_version=3\ncolor_scheme=1\n' > "$htoprc"
+    return
+  fi
+  grep -qx 'color_scheme=1' "$htoprc" && return 0
+  htoprc_tmp=$(mktemp "$htoprc.XXXXXXXX") || return
+  trap 'rm -f "$htoprc_tmp"' 0
+  awk '/^color_scheme=/ { if (!done) print "color_scheme=1"; done = 1; next } { print }
+    END { if (!done) print "color_scheme=1" }' "$htoprc" > "$htoprc_tmp" || return
+  mv -f "$htoprc_tmp" "$htoprc"
 )
 
 # GitHub's host keys (api.github.com/meta): no fingerprint question on first use.
