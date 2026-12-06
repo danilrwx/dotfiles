@@ -53,10 +53,10 @@ GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/gode
 
 ## Theme
 
-One theme, ink on paper (`config/vim/colors/paper.vim`): black on white whatever
-the terminal is, keywords in bold, comments in italics, the selection and the
-status line turned over, white on black. It needs no true colour: black and white
-are 16 and 231 of the terminal's 256 colours.
+One theme (`config/vim/colors/paper.vim`) with no colours of its own: the
+terminal's text on the terminal's ground, so it suits any terminal theme, light or
+dark. Keywords are bold, comments italic, the selection and the status line turned
+over (reverse).
 
 ## Keys and workflow
 

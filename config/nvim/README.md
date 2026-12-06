@@ -221,9 +221,10 @@ Other commands:
 ## Highlighting
 
 No treesitter: Vim's syntax files, the same as in Vim, and LSP semantic tokens
-dropped. The one theme is Vim's too, ink on paper (`config/vim/colors/paper.vim`,
-built from `config/themes/templates/vim.vim`): the words of the language bold,
-comments italic, the rest plain, black on white in the terminal's 256 colours.
+dropped. The one theme is Vim's too (`config/vim/colors/paper.vim`, built from
+`config/themes/templates/vim.vim`): no colours of its own, the terminal's text on
+its ground, so it suits any terminal theme; the words of the language bold,
+comments and the preprocessor italic, the rest plain, selections turned over.
 
 ## Tags
 

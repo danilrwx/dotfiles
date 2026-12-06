@@ -68,10 +68,11 @@ set wildoptions=pum
 
 " ── 4. Colours ────────────────────────────────────────────────────────────────
 
-" One theme: ink on paper (config/vim/colors/paper.vim), whatever the terminal is.
-" Black and white are 16 and 231 of its 256 colours, so no true colour is needed.
-set background=light
+" One theme (config/vim/colors/paper.vim): no colours of its own, the terminal's text
+" on the terminal's ground, so it suits any terminal theme. The end of a buffer is
+" blank: the theme has no colour to hide its ~ in.
 set notermguicolors
+set fillchars+=eob:\ 
 set runtimepath^=~/dotfiles/config/vim
 colorscheme paper
 

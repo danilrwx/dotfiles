@@ -4,12 +4,13 @@ vim.g.mapleader = " "
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 
--- One theme, ink on paper: config/vim/colors/paper.vim, the same as Vim's. Black and
--- white are 16 and 231 of the terminal's 256 colours, so no true colour is needed.
+-- One theme, config/vim/colors/paper.vim, the same as Vim's: no colours of its own, the
+-- terminal's text on the terminal's ground, so it suits any terminal theme.
 vim.o.termguicolors = false
-vim.o.background = "light"
 vim.opt.runtimepath:prepend(vim.fn.expand("~/dotfiles/config/vim"))
 vim.cmd.colorscheme("paper")
+-- the end of a buffer blank: the theme has no colour to hide its ~ in
+vim.opt.fillchars:append({ eob = " " })
 -- a block in insert mode too, blinking there: a thin bar is lost on paper (mira.vim's)
 vim.o.guicursor = "n-v-c-sm:block,i-ci-ve:block-blinkwait0-blinkoff500-blinkon500,r-cr-o:hor20,"
   .. "t:block-blinkon500-blinkoff500-TermCursor"
