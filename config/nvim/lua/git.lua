@@ -467,6 +467,23 @@ local blame_ns = vim.api.nvim_create_namespace("git_blame")
 local blame_on = {}
 local blame_pending = {} -- buf -> true while a full-blame git call is in flight
 local cur_ns = vim.api.nvim_create_namespace("git_cur_blame")
+
+-- Where a blame note goes on a line: on the right edge when it fits beside the
+-- code, else straight after the code (off the screen if need be). Never over it.
+local function blame_mark(buf, line, text, ns)
+  local win = vim.fn.bufwinid(buf)
+  local room = 0
+  if win ~= -1 then
+    room = vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff
+  end
+  local code = vim.api.nvim_buf_get_lines(buf, line - 1, line, false)[1] or ""
+  local fits = vim.fn.strdisplaywidth(code) + 2 + vim.fn.strdisplaywidth(text) <= room
+  pcall(vim.api.nvim_buf_set_extmark, buf, ns or blame_ns, line - 1, 0, {
+    virt_text = { { fits and text or "  " .. text, "Comment" } },
+    virt_text_pos = fits and "right_align" or "eol",
+  })
+end
+
 local refresh_cur -- forward decl (defined in the current-line section below)
 
 -- toggle per-line blame annotations (short hash · author · relative date)
@@ -500,10 +517,7 @@ function M.blame_toggle()
     for line, e in pairs(bl) do
       local text = uncommitted(e.hash) and "● uncommitted"
         or (e.hash:sub(1, 8) .. " · " .. (e.author or "?") .. " · " .. (e.time and reldate(e.time) or "?"))
-      pcall(vim.api.nvim_buf_set_extmark, buf, blame_ns, line - 1, 0, {
-        virt_text = { { text, "Comment" } },
-        virt_text_pos = "right_align",
-      })
+      blame_mark(buf, line, text)
     end
     blame_on[buf] = true
   end)
@@ -539,10 +553,7 @@ local function render_cur(buf)
     text = vim.fn.strcharpart(text, 0, max - 1) .. "…"
   end
 
-  pcall(vim.api.nvim_buf_set_extmark, buf, cur_ns, line - 1, 0, {
-    virt_text = { { text, "Comment" } },
-    virt_text_pos = "right_align",
-  })
+  blame_mark(buf, line, text, cur_ns)
 end
 
 refresh_cur = function(buf)
