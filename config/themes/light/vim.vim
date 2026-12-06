@@ -65,15 +65,17 @@ highlight SpellCap guisp=#000000 gui=underline cterm=underline
 highlight SpellRare guisp=#000000 gui=underline cterm=underline
 highlight SpellLocal guisp=#000000 gui=underline cterm=underline
 
-" A diff: added in bold, changed underlined, the change itself turned over, what
-" went away struck through.
+" Two files side by side (vimdiff, nvim -d), with no + and - to tell: added in bold,
+" changed underlined, the change itself turned over, the filler opposite an addition
+" in italics. A diff as text (git diff, git log -p) is plain, as on paper: the + and
+" - in the first column say it; the headers and @@ are bold by the syntax's links.
 highlight DiffAdd guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
 highlight DiffChange guifg=#000000 guibg=NONE gui=underline ctermfg=16 ctermbg=NONE cterm=underline
-highlight DiffDelete guifg=#000000 guibg=NONE gui=strikethrough ctermfg=16 ctermbg=NONE cterm=strikethrough
+highlight DiffDelete guifg=#000000 guibg=NONE gui=italic ctermfg=16 ctermbg=NONE cterm=italic
 highlight DiffText guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
-highlight diffAdded guifg=#000000 gui=bold ctermfg=16 cterm=bold
-highlight diffRemoved guifg=#000000 gui=strikethrough ctermfg=16 cterm=strikethrough
-highlight diffChanged guifg=#000000 gui=underline ctermfg=16 cterm=underline
+highlight diffAdded guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight diffRemoved guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight diffChanged guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
 highlight! link NormalFloat DocPopup
 highlight! link FloatBorder DocBorder
 
@@ -92,9 +94,9 @@ highlight! link DiagnosticVirtualTextHint DiagnosticHint
 " Neovim's own groups, coloured by its defaults: the same one ink. Vim has no such
 " groups, and some of the names and blend it would refuse.
 if has('nvim')
-  highlight Added guifg=#000000 gui=bold ctermfg=16 cterm=bold
-  highlight Changed guifg=#000000 gui=underline ctermfg=16 cterm=underline
-  highlight Removed guifg=#000000 gui=strikethrough ctermfg=16 cterm=strikethrough
+  highlight Added guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+  highlight Changed guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+  highlight Removed guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
   highlight! link @diff.plus Added
   highlight! link @diff.minus Removed
   highlight! link @diff.delta Changed
@@ -107,8 +109,8 @@ if has('nvim')
   highlight PmenuShadow guibg=#000000 ctermbg=16 blend=90
   highlight PmenuShadowThrough guibg=#000000 ctermbg=16 blend=100
   " The git signs (config/nvim/plugin/gitsigns.lua) colour the line number as well:
-  " bold there, as the + ~ - beside it already say which; a diff's strikethrough
-  " would cross the number out.
+  " bold there, as the + ~ - beside it already say which; a slanted or underlined
+  " number would read worse.
   highlight GitSignAdd guifg=#000000 gui=bold ctermfg=16 cterm=bold
   highlight GitSignChange guifg=#000000 gui=bold ctermfg=16 cterm=bold
   highlight GitSignDelete guifg=#000000 gui=bold ctermfg=16 cterm=bold
