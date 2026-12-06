@@ -3,82 +3,87 @@
 " Light: as on paper, like Firefox. One ink on white, and what a colour used to tell
 " is told by the weight and the slope of the letters, by a line under them, or by
 " turning them over, white on ink. The one grey is the line the cursor is on.
-highlight Normal guifg=#000000 guibg=#ffffff gui=NONE
-highlight NonText guifg=#000000 guibg=NONE gui=NONE
-highlight EndOfBuffer guifg=#ffffff guibg=NONE
-highlight LineNr guifg=#000000 guibg=NONE gui=NONE
-highlight CursorLineNr guifg=#000000 guibg=NONE gui=bold
-highlight CursorLine term=NONE cterm=NONE gui=NONE guibg=#e6e6e6
-highlight CursorColumn guibg=#e6e6e6
-highlight ColorColumn guibg=#e6e6e6
-highlight Visual guifg=#ffffff guibg=#000000
-highlight Search guifg=#000000 guibg=NONE gui=underline,bold
-highlight CurSearch guifg=#ffffff guibg=#000000 gui=bold
-highlight IncSearch guifg=#ffffff guibg=#000000 gui=bold
-highlight MatchParen guifg=#000000 guibg=NONE gui=bold,underline
-highlight Pmenu guifg=#000000 guibg=#ffffff
-highlight PmenuSel guifg=#ffffff guibg=#000000 gui=bold
-highlight PmenuSbar guibg=#ffffff
-highlight PmenuThumb guibg=#000000
-highlight DocPopup guifg=#000000 guibg=#ffffff
-highlight DocBorder guifg=#000000 guibg=#ffffff
+"
+" Each colour is given twice: as itself, and as its number in the 256 colours of the
+" terminal (16 black, 231 white, 254 the grey). Inside tmux, whose terminfo has no
+" true colour, Vim draws with the numbers even with 'termguicolors' set; so the
+" weight and slope are given for both as well.
+highlight Normal guifg=#000000 guibg=#ffffff gui=NONE ctermfg=16 ctermbg=231 cterm=NONE
+highlight NonText guifg=#000000 guibg=NONE gui=NONE ctermfg=16 ctermbg=NONE cterm=NONE
+highlight EndOfBuffer guifg=#ffffff guibg=NONE ctermfg=231 ctermbg=NONE
+highlight LineNr guifg=#000000 guibg=NONE gui=NONE ctermfg=16 ctermbg=NONE cterm=NONE
+highlight CursorLineNr guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
+highlight CursorLine term=NONE cterm=NONE gui=NONE guibg=#e6e6e6 ctermbg=254
+highlight CursorColumn guibg=#e6e6e6 ctermbg=254
+highlight ColorColumn guibg=#e6e6e6 ctermbg=254
+highlight Visual guifg=#ffffff guibg=#000000 ctermfg=231 ctermbg=16
+highlight Search guifg=#000000 guibg=NONE gui=underline,bold ctermfg=16 ctermbg=NONE cterm=underline,bold
+highlight CurSearch guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight IncSearch guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight MatchParen guifg=#000000 guibg=NONE gui=bold,underline ctermfg=16 ctermbg=NONE cterm=bold,underline
+highlight Pmenu guifg=#000000 guibg=#ffffff ctermfg=16 ctermbg=231
+highlight PmenuSel guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight PmenuSbar guibg=#ffffff ctermbg=231
+highlight PmenuThumb guibg=#000000 ctermbg=16
+highlight DocPopup guifg=#000000 guibg=#ffffff ctermfg=16 ctermbg=231
+highlight DocBorder guifg=#000000 guibg=#ffffff ctermfg=16 ctermbg=231
 
 " Code: the words of the language bold, what is said about the code in italics,
 " everything else plain.
-highlight Comment guifg=#000000 gui=italic
-highlight Constant guifg=#000000 gui=NONE
-highlight String guifg=#000000 gui=NONE
-highlight Identifier guifg=#000000 gui=NONE
-highlight Function guifg=#000000 gui=NONE
-highlight Statement guifg=#000000 gui=bold
-highlight PreProc guifg=#000000 gui=bold
-highlight Type guifg=#000000 gui=bold
-highlight Special guifg=#000000 gui=NONE
-highlight Underlined guifg=#000000 gui=underline
-highlight Todo guifg=#ffffff guibg=#000000 gui=bold
-highlight Error guifg=#000000 guibg=NONE gui=undercurl,bold
-highlight ErrorMsg guifg=#ffffff guibg=#000000 gui=bold
-highlight WarningMsg guifg=#000000 guibg=NONE gui=bold
-highlight ModeMsg guifg=#000000 gui=bold
-highlight MoreMsg guifg=#000000 gui=bold
-highlight Question guifg=#000000 gui=bold
-highlight Directory guifg=#000000 gui=bold
-highlight Title guifg=#000000 gui=bold
-highlight Folded guifg=#000000 guibg=#ffffff gui=italic
-highlight FoldColumn guifg=#000000 guibg=#ffffff
-highlight SignColumn guibg=#ffffff
-highlight StatusLine guifg=#ffffff guibg=#000000 gui=bold
-highlight StatusLineNC guifg=#000000 guibg=#ffffff gui=underline
-highlight TabLine guifg=#000000 guibg=#ffffff gui=underline
-highlight TabLineSel guifg=#ffffff guibg=#000000 gui=bold
-highlight TabLineFill guifg=#000000 guibg=#ffffff gui=underline
-highlight VertSplit guifg=#000000 guibg=#ffffff gui=NONE
-highlight WinSeparator guifg=#000000 guibg=#ffffff gui=NONE
-highlight WildMenu guifg=#ffffff guibg=#000000 gui=bold
-highlight SpellBad guisp=#000000 gui=undercurl
-highlight SpellCap guisp=#000000 gui=underline
-highlight SpellRare guisp=#000000 gui=underline
-highlight SpellLocal guisp=#000000 gui=underline
+highlight Comment guifg=#000000 gui=italic ctermfg=16 cterm=italic
+highlight Constant guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight String guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight Identifier guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight Function guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight Statement guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight PreProc guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Type guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Special guifg=#000000 gui=NONE ctermfg=16 cterm=NONE
+highlight Underlined guifg=#000000 gui=underline ctermfg=16 cterm=underline
+highlight Todo guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight Error guifg=#000000 guibg=NONE gui=undercurl,bold ctermfg=16 ctermbg=NONE cterm=undercurl,bold
+highlight ErrorMsg guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight WarningMsg guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
+highlight ModeMsg guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight MoreMsg guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Question guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Directory guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Title guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight Folded guifg=#000000 guibg=#ffffff gui=italic ctermfg=16 ctermbg=231 cterm=italic
+highlight FoldColumn guifg=#000000 guibg=#ffffff ctermfg=16 ctermbg=231
+highlight SignColumn guibg=#ffffff ctermbg=231
+highlight StatusLine guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight StatusLineNC guifg=#000000 guibg=#ffffff gui=underline ctermfg=16 ctermbg=231 cterm=underline
+highlight TabLine guifg=#000000 guibg=#ffffff gui=underline ctermfg=16 ctermbg=231 cterm=underline
+highlight TabLineSel guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight TabLineFill guifg=#000000 guibg=#ffffff gui=underline ctermfg=16 ctermbg=231 cterm=underline
+highlight VertSplit guifg=#000000 guibg=#ffffff gui=NONE ctermfg=16 ctermbg=231 cterm=NONE
+highlight WinSeparator guifg=#000000 guibg=#ffffff gui=NONE ctermfg=16 ctermbg=231 cterm=NONE
+highlight WildMenu guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight SpellBad guisp=#000000 gui=undercurl cterm=undercurl
+highlight SpellCap guisp=#000000 gui=underline cterm=underline
+highlight SpellRare guisp=#000000 gui=underline cterm=underline
+highlight SpellLocal guisp=#000000 gui=underline cterm=underline
 
 " A diff: added in bold, changed underlined, the change itself turned over, what
 " went away struck through.
-highlight DiffAdd guifg=#000000 guibg=NONE gui=bold
-highlight DiffChange guifg=#000000 guibg=NONE gui=underline
-highlight DiffDelete guifg=#000000 guibg=NONE gui=strikethrough
-highlight DiffText guifg=#ffffff guibg=#000000 gui=bold
-highlight diffAdded guifg=#000000 gui=bold
-highlight diffRemoved guifg=#000000 gui=strikethrough
-highlight diffChanged guifg=#000000 gui=underline
+highlight DiffAdd guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
+highlight DiffChange guifg=#000000 guibg=NONE gui=underline ctermfg=16 ctermbg=NONE cterm=underline
+highlight DiffDelete guifg=#000000 guibg=NONE gui=strikethrough ctermfg=16 ctermbg=NONE cterm=strikethrough
+highlight DiffText guifg=#ffffff guibg=#000000 gui=bold ctermfg=231 ctermbg=16 cterm=bold
+highlight diffAdded guifg=#000000 gui=bold ctermfg=16 cterm=bold
+highlight diffRemoved guifg=#000000 gui=strikethrough ctermfg=16 cterm=strikethrough
+highlight diffChanged guifg=#000000 gui=underline ctermfg=16 cterm=underline
 highlight! link NormalFloat DocPopup
 highlight! link FloatBorder DocBorder
 
-highlight DiagnosticError guifg=#000000 guibg=NONE gui=bold
-highlight DiagnosticWarn guifg=#000000 guibg=NONE gui=bold
-highlight DiagnosticInfo guifg=#000000 guibg=NONE gui=italic
-highlight DiagnosticHint guifg=#000000 guibg=NONE gui=italic
-highlight DiagnosticUnderlineError guisp=#000000 gui=undercurl
-highlight DiagnosticUnderlineWarn guisp=#000000 gui=underline
-highlight DiagnosticUnnecessary guifg=#000000 gui=italic
+highlight DiagnosticError guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
+highlight DiagnosticWarn guifg=#000000 guibg=NONE gui=bold ctermfg=16 ctermbg=NONE cterm=bold
+highlight DiagnosticInfo guifg=#000000 guibg=NONE gui=italic ctermfg=16 ctermbg=NONE cterm=italic
+highlight DiagnosticHint guifg=#000000 guibg=NONE gui=italic ctermfg=16 ctermbg=NONE cterm=italic
+highlight DiagnosticUnderlineError guisp=#000000 gui=undercurl cterm=undercurl
+highlight DiagnosticUnderlineWarn guisp=#000000 gui=underline cterm=underline
+highlight DiagnosticUnnecessary guifg=#000000 gui=italic ctermfg=16 cterm=italic
 highlight! link DiagnosticVirtualTextError DiagnosticError
 highlight! link DiagnosticVirtualTextWarn DiagnosticWarn
 highlight! link DiagnosticVirtualTextInfo DiagnosticInfo
