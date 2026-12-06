@@ -1,17 +1,23 @@
 /* From config/themes/templates: edit there, then run config/themes/build. */
-/* Firefox pages only: websites keep control of their own colors. */
+/* Firefox pages only, as on paper like the toolbar: websites keep control of their
+   own colors. */
 @-moz-document url-prefix("about:") {
   @media (prefers-color-scheme: light) {
     :root, body {
-      --in-content-page-background: @background@ !important;
-      --in-content-page-color: @foreground@ !important;
-      --background-color-canvas: @background@ !important;
-      --background-color-box: @card@ !important;
-      --text-color: @foreground@ !important;
-      --newtab-background-color: @background@ !important;
-      --newtab-text-primary-color: @foreground@ !important;
-      background-color: @background@ !important;
-      color: @foreground@ !important;
+      --in-content-page-background: @paper@ !important;
+      --in-content-page-color: @ink@ !important;
+      --background-color-canvas: @paper@ !important;
+      --background-color-box: @paper@ !important;
+      --border-color: @ink@ !important;
+      --text-color: @ink@ !important;
+      --text-color-deemphasized: @ink@ !important;
+      --link-color: @ink@ !important;
+      --color-accent-primary: @ink@ !important;
+      --newtab-background-color: @paper@ !important;
+      --newtab-background-color-secondary: @paper@ !important;
+      --newtab-text-primary-color: @ink@ !important;
+      background-color: @paper@ !important;
+      color: @ink@ !important;
     }
   }
 }

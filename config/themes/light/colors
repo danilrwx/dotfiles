@@ -14,6 +14,8 @@ label_inactive=a8a396
 separator=827c70
 menu_text=33322e
 desktop=b9a477
-# Vim is drawn as on paper: one ink on white (config/vim/colors/paper.vim).
+# Firefox is drawn as on paper: one ink on white, lines instead of shades; the one
+# grey is for what the pointer is over.
 ink=000000
 paper=ffffff
+ink_hover=e6e6e6
