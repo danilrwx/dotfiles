@@ -47,29 +47,20 @@ command! Tags call UpdateTags()
 set undodir=~/.vim/undo//
 call mkdir(expand('~/.vim/undo'), 'p')
 
+" The colours are a colour scheme (config/vim/colors/paper.vim): Vim loads it again
+" by itself whenever 'background' changes, its own change on the terminal's answer
+" included, and the light and the dark never mix.
+set runtimepath^=~/dotfiles/config/vim
 function! s:Colors() abort
-  if &background ==# 'light'
-    execute 'source' fnameescape(expand('~/dotfiles/config/themes/light/vim.vim'))
-  else
-    highlight LineNr ctermfg=8 ctermbg=NONE
-    highlight CursorLineNr ctermfg=8 ctermbg=NONE
-    highlight DocPopup ctermfg=15 ctermbg=16
-    highlight DocBorder ctermfg=8 ctermbg=16
-    highlight Pmenu ctermfg=7 ctermbg=235
-    highlight PmenuSel ctermfg=15 ctermbg=238 cterm=bold
-    highlight PmenuSbar ctermbg=235
-    highlight PmenuThumb ctermbg=240
-  endif
+  colorscheme paper
 endfunction
 call s:Colors()
 
 function! s:Theme(background) abort
-  highlight clear
-  let &background = a:background
   " Black and white are 16 and 231 of the terminal's 256 colours: no true colour is
   " needed, and inside tmux it is not always there.
   set notermguicolors
-  syntax reset
+  let &background = a:background
   call s:Colors()
 endfunction
 command! ThemeDark call s:Theme('dark')
@@ -305,7 +296,7 @@ command! -nargs=* GoDoc call GoDoc(<q-args>)
 
 augroup native_config
   autocmd!
-  autocmd ColorScheme * call s:Colors()
+  " Another scheme loaded by hand is left as it is.
   autocmd FocusGained * call s:AskTerminal() | call s:SyncTheme()
   autocmd TermResponseAll background call s:SyncTheme()
   autocmd BufReadPost * call RestorePosition()
