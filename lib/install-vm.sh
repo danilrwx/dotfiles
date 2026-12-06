@@ -56,15 +56,27 @@ vm_agents() {
   done
 }
 
+# scip_has BINARY VERSION: the Go program there was built from that version of its module.
+scip_has() {
+  [ -x "$1" ] && go version -m "$1" 2>/dev/null | awk -v want="$2" '$1 == "mod" { found = $3 == want } END { exit !found }'
+}
+
 install_scip_tags() (
   scip_tags_module=github.com/danilrwx/scip-tags
-  scip_tags_version=v0.0.0-20261124002656-09dfaf9e76fa
+  scip_tags_version=v0.0.0-20261201221417-3358435b5747
+  scip_go_version=v0.2.10
   scip_bin=$HOME/.local/bin
   scip_plugin=$HOME/.vim/pack/dotfiles/start/scip-tags/plugin
-  [ ! -x "$scip_bin/scip-tags" ] || [ ! -x "$scip_bin/scip-go" ] || [ ! -f "$scip_plugin/scip-tags.vim" ] || return 0
+  # Left alone only at the versions named here: a newer pin reaches a VM that has an
+  # older build, and the Vim plugin comes from the same version as the converter.
+  if scip_has "$scip_bin/scip-tags" "$scip_tags_version" && scip_has "$scip_bin/scip-go" "$scip_go_version" &&
+    cmp -s "$(go env GOMODCACHE)/$scip_tags_module@$scip_tags_version/vim/scip-tags.vim" "$scip_plugin/scip-tags.vim"; then
+    return 0
+  fi
+  log "Installing scip-tags $scip_tags_version"
   mkdir -p "$scip_bin" "$scip_plugin" || return
   GOBIN="$scip_bin" go install "$scip_tags_module/cmd/scip-tags@$scip_tags_version" || return
-  GOBIN="$scip_bin" go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10 || return
+  GOBIN="$scip_bin" go install "github.com/scip-code/scip-go/cmd/scip-go@$scip_go_version" || return
   scip_cache=$(go env GOMODCACHE) || return
   install -m 644 "$scip_cache/$scip_tags_module@$scip_tags_version/vim/scip-tags.vim" "$scip_plugin/scip-tags.vim"
 )
