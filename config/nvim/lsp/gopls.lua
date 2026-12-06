@@ -88,8 +88,26 @@ local function get_root_dir(fname)
   return vim.fs.root(fname, 'go.work') or vim.fs.root(fname, 'go.mod') or vim.fs.root(fname, '.git')
 end
 
+-- gopls runs the go it finds in PATH and does not let it switch to the toolchain a
+-- go.mod or go.work asks for (GOTOOLCHAIN): with Debian's older go such a module fails
+-- to load, and hover and definition find nothing. So the go of the project goes first
+-- in gopls's PATH: `go env GOROOT` run there names the toolchain go would switch to.
+---@param dispatchers vim.lsp.rpc.Dispatchers
+---@param config vim.lsp.ClientConfig
+local function start(dispatchers, config)
+  local env = nil
+  local ok, out = pcall(function()
+    return vim.system({ 'go', 'env', 'GOROOT' }, { cwd = config.root_dir, text = true }):wait(30000)
+  end)
+  local goroot = ok and out.code == 0 and vim.trim(out.stdout or '') or ''
+  if goroot ~= '' then
+    env = { PATH = goroot .. '/bin:' .. vim.env.PATH }
+  end
+  return vim.lsp.rpc.start({ 'gopls' }, dispatchers, { cwd = config.root_dir, env = env })
+end
+
 return {
-  cmd = { 'gopls' },
+  cmd = start,
   filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
   settings = {
     gopls = {

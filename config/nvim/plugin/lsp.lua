@@ -7,7 +7,8 @@ for _, name in ipairs({
   "clangd",
 }) do
   local cfg = vim.lsp.config[name]
-  local exe = cfg and cfg.cmd and cfg.cmd[1]
+  -- a cmd given as a function (gopls's, lsp/gopls.lua) starts the binary of the name
+  local exe = cfg and cfg.cmd and (type(cfg.cmd) == "table" and cfg.cmd[1] or name)
   if not exe or vim.fn.executable(exe) == 1 then
     vim.lsp.enable(name)
   end
