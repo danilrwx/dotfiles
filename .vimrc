@@ -66,7 +66,9 @@ call s:Colors()
 function! s:Theme(background) abort
   highlight clear
   let &background = a:background
-  let &termguicolors = a:background ==# 'light'
+  " Black and white are 16 and 231 of the terminal's 256 colours: no true colour is
+  " needed, and inside tmux it is not always there.
+  set notermguicolors
   syntax reset
   call s:Colors()
 endfunction
@@ -85,13 +87,22 @@ function! s:AskTerminal() abort
     call echoraw(&t_RB)
   endif
 endfunction
+" The last answer is kept: Vim starts with it, and is right from the first screen
+" even when the answer comes late through tmux and SSH, or not at all.
+let s:theme_last = expand('~/.local/state/dotfiles/vim-background')
 function! s:TerminalTheme() abort
   let rgb = matchlist(v:termrbgresp, 'rgb:\(\x\x\)\x*/\(\x\x\)\x*/\(\x\x\)')
   if empty(rgb)
-    return get(s:, 'global_theme', 'dark')
+    let last = filereadable(s:theme_last) ? get(readfile(s:theme_last), 0, '') : ''
+    return get(s:, 'global_theme', last ==# 'light' ? 'light' : 'dark')
   endif
   let [red, green, blue] = map(rgb[1:3], {_, channel -> str2nr(channel, 16)})
-  return 299 * red + 587 * green + 114 * blue > 127500 ? 'light' : 'dark'
+  let mode = 299 * red + 587 * green + 114 * blue > 127500 ? 'light' : 'dark'
+  if !filereadable(s:theme_last) || get(readfile(s:theme_last), 0, '') !=# mode
+    silent! call mkdir(fnamemodify(s:theme_last, ':h'), 'p')
+    silent! call writefile([mode], s:theme_last)
+  endif
+  return mode
 endfunction
 function! s:SyncTheme() abort
   if has('macunix')
@@ -335,6 +346,8 @@ call s:SyncTheme()
 if exists('s:theme_timer')
   call timer_stop(s:theme_timer)
 endif
+" Until the terminal has answered, it is asked again every second, not only when
+" the window gets the focus back.
 if !has('macunix')
-  let s:theme_timer = timer_start(1000, {id -> s:SyncTheme()}, {'repeat': -1})
+  let s:theme_timer = timer_start(1000, {id -> execute(empty(v:termrbgresp) ? 'call s:AskTerminal()' : '') .. s:SyncTheme()}, {'repeat': -1})
 endif
