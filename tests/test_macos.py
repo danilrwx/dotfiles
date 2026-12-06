@@ -337,7 +337,7 @@ EOF'''
         self.assertEqual(self.asked("Darwin", "exit 1"), question)
         self.assertEqual(self.asked("Linux", "true"), question)
 
-    def test_kitty_is_paper_when_light_and_foot_pastel_when_dark(self):
+    def test_kitty_is_pastel_when_light_and_foot_pastel_when_dark(self):
         self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         kitty = self.home / ".config/kitty"
@@ -350,10 +350,10 @@ EOF'''
         self.assertEqual((kitty / "kitty.conf").readlink(), self.home / "dotfiles/config/kitty/kitty.conf")
         light = kitty / "light-theme.auto.conf"
         self.assertIn("background #000000", dark.read_text())
-        self.assertIn("background #ffffff", light.read_text())
+        self.assertIn("background #f7f7f7", light.read_text())
         self.assertIn("foreground #000000", light.read_text())
-        self.assertIn("cursor #000000\ncursor_text_color #ffffff", light.read_text())
-        self.assertIn("selection_background #d6d6d6", light.read_text())
+        self.assertIn("cursor #000000\ncursor_text_color #f7f7f7", light.read_text())
+        self.assertIn("selection_background #dbe4f0", light.read_text())
         for theme in (dark, light):
             self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
@@ -367,7 +367,7 @@ EOF'''
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         repo = self.home / "dotfiles"
         script = "osascript -l JavaScript lib/terminal-profile.js"
-        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/ink.ini Iosevka 16 1.04",
+        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/pastel-light.ini Iosevka 16 1.04",
                     f"{script} Dotfiles Dark {repo}/config/foot/pastel.ini Iosevka 16 1.04"]
         for appearance, default in (("", "Dotfiles Light"), ("Dark", "Dotfiles Dark")):
             self.terminal_calls.unlink(missing_ok=True)
