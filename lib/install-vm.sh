@@ -63,7 +63,7 @@ scip_has() {
 
 install_scip_tags() (
   scip_tags_module=github.com/danilrwx/scip-tags
-  scip_tags_version=v0.0.0-20261201221417-3358435b5747
+  scip_tags_version=v0.0.0-20261206051500-088124b5d98e
   scip_go_version=v0.2.10
   scip_bin=$HOME/.local/bin
   scip_plugin=$HOME/.vim/pack/dotfiles/start/scip-tags/plugin

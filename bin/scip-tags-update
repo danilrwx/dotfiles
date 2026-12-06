@@ -1,13 +1,43 @@
 #!/bin/sh
 # Refresh ./tags (Vim's :Tags): a SCIP index where there is one, Universal Ctags otherwise.
+#
+# A Go repository may be one module or many, each in a directory of its own with a go.mod
+# (one go.work over them, or none). Each is indexed by itself and the tags of all of them
+# are one file here, with paths from here, so that a use in one module leads to the
+# definition in another. A module that does not index is said so and left out.
 set -eu
 
-scip_tmp=$(mktemp -d ./.scip-tags.XXXXXXXX)
-trap 'rm -f "$scip_tmp/index.scip" "$scip_tmp/tags"; rmdir "$scip_tmp"' 0
+# A directory called tags is a package here, not ours to fill.
+if [ -d tags ] && [ ! -L tags ]; then
+  printf '%s\n' 'scip-tags: ./tags is a directory here; no tags file can be written' >&2
+  exit 1
+fi
 
-if [ -f go.mod ] && command -v scip-go >/dev/null && command -v scip-tags >/dev/null; then
-  scip-go index -o "$scip_tmp/index.scip"
-  scip-tags -scip "$scip_tmp/index.scip" > "$scip_tmp/tags"
+scip_tmp=$(mktemp -d ./.scip-tags.XXXXXXXX)
+trap 'rm -rf "$scip_tmp"' 0
+scip_tmp=$PWD/${scip_tmp#./}
+
+# The modules: every go.mod but those of vendored code, test data and hidden directories.
+go_modules() {
+  find . \( -name vendor -o -name testdata -o -name node_modules -o -name '.?*' \) -prune -o \
+    -name go.mod -type f -print | sed 's|/go.mod$||' | sort
+}
+
+if command -v scip-go >/dev/null && command -v scip-tags >/dev/null && [ -n "$(go_modules | head -1)" ]; then
+  set --
+  n=0
+  while IFS= read -r module; do
+    n=$((n + 1))
+    if (cd "$module" && scip-go index -q -o "$scip_tmp/$n.scip") 2>"$scip_tmp/$n.err"; then
+      set -- "$@" -scip "$scip_tmp/$n.scip"
+    else
+      printf 'scip-tags: %s did not index: %s\n' "${module#./}" "$(tail -1 "$scip_tmp/$n.err")" >&2
+    fi
+  done <<MODULES
+$(go_modules)
+MODULES
+  [ "$#" -gt 0 ] || exit 1
+  scip-tags -root . "$@" > "$scip_tmp/tags"
 elif [ -f index.scip ] && command -v scip-tags >/dev/null; then
   scip-tags -scip index.scip > "$scip_tmp/tags"
 else
