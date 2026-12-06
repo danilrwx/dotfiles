@@ -51,15 +51,12 @@ mkdir -p ~/.local/bin
 GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/godef
 ```
 
-## Themes
+## Theme
 
-Dark is the default, using the terminal palette. `:ThemeLight` switches to an
-e-ink-style light theme: a white background, grayscale syntax and bold
-keywords. `:ThemeDark` restores the dark theme locally. Space u t toggles the
-whole desktop using x-theme. Open Vim sessions follow desktop theme changes within a second.
-Without a desktop theme (the development VM, SSH) Vim asks the terminal for its
-background color at startup and whenever it regains focus, and picks the theme to match.
-The light theme uses true color in Foot.
+One theme, ink on paper (`config/vim/colors/paper.vim`): black on white whatever
+the terminal is, keywords in bold, comments in italics, the selection and the
+status line turned over, white on black. It needs no true colour: black and white
+are 16 and 231 of the terminal's 256 colours.
 
 ## Keys and workflow
 

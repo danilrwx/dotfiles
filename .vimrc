@@ -2,7 +2,7 @@
 "
 "    1. Basics          5. Finding          9. Autocommands
 "    2. Editing         6. Tags and Go     10. Keys
-"    3. Completion      7. Clipboard       11. Start
+"    3. Completion      7. Clipboard
 "    4. Colours         8. Playbook
 
 
@@ -67,98 +67,13 @@ set wildoptions=pum
 
 
 " ── 4. Colours ────────────────────────────────────────────────────────────────
-"
-" The colours are a colour scheme (config/vim/colors/paper.vim): Vim loads it again
-" by itself whenever 'background' changes, its own change on the terminal's answer
-" included, and the light and the dark never mix. Black and white are 16 and 231 of
-" the terminal's 256 colours: no true colour is needed, and inside tmux it is not
-" always there.
-"
-" Which one: on macOS the system's appearance; elsewhere the desktop's choice
-" (~/.config/dotfiles/theme/name) or, where there is none (the VM, SSH), the
-" terminal's background, asked for. Its answer lands in v:termrbgresp, as
-" "rgb:ffff/ffff/ffff"; the last one is kept, so that Vim starts with it and is
-" right from the first screen even when the answer comes late through tmux and
-" SSH, or not at all.
 
-set background=dark
+" One theme: ink on paper (config/vim/colors/paper.vim), whatever the terminal is.
+" Black and white are 16 and 231 of its 256 colours, so no true colour is needed.
+set background=light
 set notermguicolors
 set runtimepath^=~/dotfiles/config/vim
-
-let s:theme_file = expand('~/.config/dotfiles/theme/name')
-let s:theme_last = expand('~/.local/state/dotfiles/vim-background')
-let s:ask_terminal = !has('macunix') && !filereadable(s:theme_file) && &term =~# '^\(xterm\|tmux\|foot\)'
-if s:ask_terminal
-  " Vim reads the answer only when it knows the question.
-  let &t_RB = "\e]11;?\e\\"
-endif
-
-function! s:Colors() abort
-  colorscheme paper
-endfunction
-call s:Colors()
-
-function! s:Theme(background) abort
-  set notermguicolors
-  let &background = a:background
-  call s:Colors()
-endfunction
-command! ThemeDark call s:Theme('dark')
-command! ThemeLight call s:Theme('light')
-
-function! s:AskTerminal() abort
-  if s:ask_terminal
-    call echoraw(&t_RB)
-  endif
-endfunction
-
-function! s:TerminalTheme() abort
-  let rgb = matchlist(v:termrbgresp, 'rgb:\(\x\x\)\x*/\(\x\x\)\x*/\(\x\x\)')
-  if empty(rgb)
-    let last = filereadable(s:theme_last) ? get(readfile(s:theme_last), 0, '') : ''
-    return get(s:, 'global_theme', last ==# 'light' ? 'light' : 'dark')
-  endif
-  let [red, green, blue] = map(rgb[1:3], {_, channel -> str2nr(channel, 16)})
-  let mode = 299 * red + 587 * green + 114 * blue > 127500 ? 'light' : 'dark'
-  if !filereadable(s:theme_last) || get(readfile(s:theme_last), 0, '') !=# mode
-    silent! call mkdir(fnamemodify(s:theme_last, ':h'), 'p')
-    silent! call writefile([mode], s:theme_last)
-  endif
-  return mode
-endfunction
-
-function! s:SyncTheme() abort
-  if has('macunix')
-    let appearance = system('/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null')
-    let mode = trim(appearance) ==# 'Dark' ? 'dark' : 'light'
-  elseif filereadable(s:theme_file)
-    let mode = get(readfile(s:theme_file), 0, 'dark')
-  else
-    let mode = s:TerminalTheme()
-  endif
-  if mode !=# get(s:, 'global_theme', '')
-    let s:global_theme = mode
-    call s:Theme(mode)
-  endif
-endfunction
-
-" Every second: until the terminal has answered it is asked again, not only when the
-" window gets the focus back; and a change of the desktop's choice is followed.
-function! s:ThemeTick(timer) abort
-  if empty(v:termrbgresp)
-    call s:AskTerminal()
-  endif
-  call s:SyncTheme()
-endfunction
-
-function! s:ToggleTheme() abort
-  if has('macunix')
-    call s:Theme(&background ==# 'light' ? 'dark' : 'light')
-  else
-    call system(expand('~/dotfiles/bin/x-theme') .. ' toggle')
-    call s:SyncTheme()
-  endif
-endfunction
+colorscheme paper
 
 
 " ── 5. Finding ────────────────────────────────────────────────────────────────
@@ -386,10 +301,6 @@ endfunction
 augroup native_config
   autocmd!
 
-  " Colours: ask again when the window comes back, follow the answer.
-  autocmd FocusGained * call s:AskTerminal() | call s:SyncTheme()
-  autocmd TermResponseAll background call s:SyncTheme()
-
   " Every buffer.
   autocmd BufReadPost * call RestorePosition()
   autocmd TextYankPost * call OnYank()
@@ -456,17 +367,3 @@ nnoremap <silent> <leader>t :tselect /<C-r><C-w><CR>
 nnoremap <silent> <leader>T <Cmd>Tags<CR>
 nnoremap <silent> <leader>m <Cmd>make<CR>
 nnoremap <silent> <leader>dd <Cmd>call CopyPosition()<CR>
-nnoremap <silent> <leader>ut <Cmd>call <SID>ToggleTheme()<CR>
-
-
-" ── 11. Start ─────────────────────────────────────────────────────────────────
-
-" The colours as things are now; sourcing this file again starts over.
-unlet! s:global_theme
-call s:SyncTheme()
-if exists('s:theme_timer')
-  call timer_stop(s:theme_timer)
-endif
-if !has('macunix')
-  let s:theme_timer = timer_start(1000, function('s:ThemeTick'), {'repeat': -1})
-endif
