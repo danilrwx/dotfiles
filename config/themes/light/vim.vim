@@ -106,4 +106,10 @@ if has('nvim')
   highlight FloatShadowThrough guibg=#000000 ctermbg=16 blend=100
   highlight PmenuShadow guibg=#000000 ctermbg=16 blend=90
   highlight PmenuShadowThrough guibg=#000000 ctermbg=16 blend=100
+  " The git signs (config/nvim/plugin/gitsigns.lua) colour the line number as well:
+  " bold there, as the + ~ - beside it already say which; a diff's strikethrough
+  " would cross the number out.
+  highlight GitSignAdd guifg=#000000 gui=bold ctermfg=16 cterm=bold
+  highlight GitSignChange guifg=#000000 gui=bold ctermfg=16 cterm=bold
+  highlight GitSignDelete guifg=#000000 gui=bold ctermfg=16 cterm=bold
 endif
