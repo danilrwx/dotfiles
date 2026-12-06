@@ -10,6 +10,9 @@ vim.o.termguicolors = false
 vim.o.background = "light"
 vim.opt.runtimepath:prepend(vim.fn.expand("~/dotfiles/config/vim"))
 vim.cmd.colorscheme("paper")
+-- a block in insert mode too, blinking there: a thin bar is lost on paper (mira.vim's)
+vim.o.guicursor = "n-v-c-sm:block,i-ci-ve:block-blinkwait0-blinkoff500-blinkon500,r-cr-o:hor20,"
+  .. "t:block-blinkon500-blinkoff500-TermCursor"
 
 -- Vim's own packages too: scip-tags puts its plugin in ~/.vim/pack (lib/install-vm.sh).
 vim.opt.packpath:append(vim.fn.expand("~/.vim"))
