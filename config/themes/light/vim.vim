@@ -1,51 +1,84 @@
 " From config/themes/templates: edit there, then run config/themes/build.
-highlight Normal guifg=#33322e guibg=#ffffff
-highlight NonText guifg=#a8a396 guibg=NONE
+"
+" Light: as on paper, like Firefox. One ink on white, and what a colour used to tell
+" is told by the weight and the slope of the letters, by a line under them, or by
+" turning them over, white on ink. The one grey is the line the cursor is on.
+highlight Normal guifg=#000000 guibg=#ffffff gui=NONE
+highlight NonText guifg=#000000 guibg=NONE gui=NONE
 highlight EndOfBuffer guifg=#ffffff guibg=NONE
-highlight LineNr guifg=#a8a396 guibg=NONE
-highlight CursorLineNr guifg=#33322e guibg=NONE
-highlight CursorLine term=NONE cterm=NONE gui=NONE guibg=#e8e8e8
-highlight Visual guifg=NONE guibg=#d6d6d6
-highlight Search guifg=#33322e guibg=#d6d6d6
-highlight IncSearch guifg=#ffffff guibg=#33322e
-highlight MatchParen guifg=#33322e guibg=#d6d6d6 gui=bold
-highlight Pmenu guifg=#33322e guibg=#e8e8e8
-highlight PmenuSel guifg=#ffffff guibg=#5b584f gui=bold
-highlight PmenuSbar guibg=#e8e8e8
-highlight PmenuThumb guibg=#a8a396
-highlight DocPopup guifg=#33322e guibg=#ffffff
-highlight DocBorder guifg=#a8a396 guibg=#ffffff
-highlight Comment guifg=#827c70 gui=NONE
-highlight Constant guifg=#5b584f gui=NONE
-highlight Identifier guifg=#33322e gui=NONE
-highlight Statement guifg=#33322e gui=bold
-highlight PreProc guifg=#5b584f gui=bold
-highlight Type guifg=#33322e gui=bold
-highlight Special guifg=#5b584f gui=NONE
-highlight Underlined guifg=#33322e gui=underline
-highlight Todo guifg=#33322e guibg=#e2e2e2 gui=bold
-highlight Error guifg=#33322e guibg=#e2e2e2 gui=undercurl
-highlight ErrorMsg guifg=#33322e guibg=NONE gui=bold
-highlight WarningMsg guifg=#5b584f guibg=NONE
-highlight Directory guifg=#33322e gui=bold
-highlight Title guifg=#33322e gui=bold
-highlight Folded guifg=#827c70 guibg=#e8e8e8
+highlight LineNr guifg=#000000 guibg=NONE gui=NONE
+highlight CursorLineNr guifg=#000000 guibg=NONE gui=bold
+highlight CursorLine term=NONE cterm=NONE gui=NONE guibg=#e6e6e6
+highlight CursorColumn guibg=#e6e6e6
+highlight ColorColumn guibg=#e6e6e6
+highlight Visual guifg=#ffffff guibg=#000000
+highlight Search guifg=#000000 guibg=NONE gui=underline,bold
+highlight CurSearch guifg=#ffffff guibg=#000000 gui=bold
+highlight IncSearch guifg=#ffffff guibg=#000000 gui=bold
+highlight MatchParen guifg=#000000 guibg=NONE gui=bold,underline
+highlight Pmenu guifg=#000000 guibg=#ffffff
+highlight PmenuSel guifg=#ffffff guibg=#000000 gui=bold
+highlight PmenuSbar guibg=#ffffff
+highlight PmenuThumb guibg=#000000
+highlight DocPopup guifg=#000000 guibg=#ffffff
+highlight DocBorder guifg=#000000 guibg=#ffffff
+
+" Code: the words of the language bold, what is said about the code in italics,
+" everything else plain.
+highlight Comment guifg=#000000 gui=italic
+highlight Constant guifg=#000000 gui=NONE
+highlight String guifg=#000000 gui=NONE
+highlight Identifier guifg=#000000 gui=NONE
+highlight Function guifg=#000000 gui=NONE
+highlight Statement guifg=#000000 gui=bold
+highlight PreProc guifg=#000000 gui=bold
+highlight Type guifg=#000000 gui=bold
+highlight Special guifg=#000000 gui=NONE
+highlight Underlined guifg=#000000 gui=underline
+highlight Todo guifg=#ffffff guibg=#000000 gui=bold
+highlight Error guifg=#000000 guibg=NONE gui=undercurl,bold
+highlight ErrorMsg guifg=#ffffff guibg=#000000 gui=bold
+highlight WarningMsg guifg=#000000 guibg=NONE gui=bold
+highlight ModeMsg guifg=#000000 gui=bold
+highlight MoreMsg guifg=#000000 gui=bold
+highlight Question guifg=#000000 gui=bold
+highlight Directory guifg=#000000 gui=bold
+highlight Title guifg=#000000 gui=bold
+highlight Folded guifg=#000000 guibg=#ffffff gui=italic
+highlight FoldColumn guifg=#000000 guibg=#ffffff
 highlight SignColumn guibg=#ffffff
-highlight StatusLine guifg=#33322e guibg=#e2e2e2 gui=NONE
-highlight StatusLineNC guifg=#827c70 guibg=#e8e8e8 gui=NONE
-highlight VertSplit guifg=#a8a396 guibg=#ffffff gui=NONE
-highlight DiffAdd guifg=#33322e guibg=#ededed
-highlight DiffChange guifg=#33322e guibg=#f2f2f2
-highlight DiffDelete guifg=#a8a396 guibg=#e2e2e2
-highlight DiffText guifg=#33322e guibg=#cdcdcd gui=bold
+highlight StatusLine guifg=#ffffff guibg=#000000 gui=bold
+highlight StatusLineNC guifg=#000000 guibg=#ffffff gui=underline
+highlight TabLine guifg=#000000 guibg=#ffffff gui=underline
+highlight TabLineSel guifg=#ffffff guibg=#000000 gui=bold
+highlight TabLineFill guifg=#000000 guibg=#ffffff gui=underline
+highlight VertSplit guifg=#000000 guibg=#ffffff gui=NONE
+highlight WinSeparator guifg=#000000 guibg=#ffffff gui=NONE
+highlight WildMenu guifg=#ffffff guibg=#000000 gui=bold
+highlight SpellBad guisp=#000000 gui=undercurl
+highlight SpellCap guisp=#000000 gui=underline
+highlight SpellRare guisp=#000000 gui=underline
+highlight SpellLocal guisp=#000000 gui=underline
+
+" A diff: added in bold, changed underlined, the change itself turned over, what
+" went away struck through.
+highlight DiffAdd guifg=#000000 guibg=NONE gui=bold
+highlight DiffChange guifg=#000000 guibg=NONE gui=underline
+highlight DiffDelete guifg=#000000 guibg=NONE gui=strikethrough
+highlight DiffText guifg=#ffffff guibg=#000000 gui=bold
+highlight diffAdded guifg=#000000 gui=bold
+highlight diffRemoved guifg=#000000 gui=strikethrough
+highlight diffChanged guifg=#000000 gui=underline
 highlight! link NormalFloat DocPopup
 highlight! link FloatBorder DocBorder
 
-highlight DiagnosticError guifg=#975847 guibg=NONE
-highlight DiagnosticWarn guifg=#79602f guibg=NONE
-highlight DiagnosticInfo guifg=#435d67 guibg=NONE
-highlight DiagnosticHint guifg=#62583e guibg=NONE
-highlight DiagnosticUnnecessary guifg=#827c70 gui=NONE
+highlight DiagnosticError guifg=#000000 guibg=NONE gui=bold
+highlight DiagnosticWarn guifg=#000000 guibg=NONE gui=bold
+highlight DiagnosticInfo guifg=#000000 guibg=NONE gui=italic
+highlight DiagnosticHint guifg=#000000 guibg=NONE gui=italic
+highlight DiagnosticUnderlineError guisp=#000000 gui=undercurl
+highlight DiagnosticUnderlineWarn guisp=#000000 gui=underline
+highlight DiagnosticUnnecessary guifg=#000000 gui=italic
 highlight! link DiagnosticVirtualTextError DiagnosticError
 highlight! link DiagnosticVirtualTextWarn DiagnosticWarn
 highlight! link DiagnosticVirtualTextInfo DiagnosticInfo
