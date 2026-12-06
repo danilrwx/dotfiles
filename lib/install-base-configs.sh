@@ -58,13 +58,13 @@ KEYS
 }
 
 # Kitty follows the system appearance; its themes come from palettes written as Foot's.
-# Light is the paper one (config/themes/light/ink.ini), dark the same as Foot's.
+# Light is Alabaster (config/themes/light/alabaster.ini), dark the same as Foot's.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
   mkdir -p "$kitty_dir" || return
 
   kitty_theme config/foot/pastel.ini "$kitty_dir/dark-theme.auto.conf" &&
-    kitty_theme config/themes/light/ink.ini "$kitty_dir/light-theme.auto.conf" &&
+    kitty_theme config/themes/light/alabaster.ini "$kitty_dir/light-theme.auto.conf" &&
     link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }
 
@@ -91,7 +91,7 @@ kitty_theme() {
 # what is less than a line of the screen empty at the bottom: at 1.04 between the lines of
 # Iosevka 16 the laptop's screen is filled by whole lines.
 terminal_configs() {
-  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/ink.ini" Iosevka 16 1.04 &&
+  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/alabaster.ini" Iosevka 16 1.04 &&
     osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Dark' "$PWD/config/foot/pastel.ini" Iosevka 16 1.04 || return
 
   terminal_default='Dotfiles Light'

@@ -73,7 +73,7 @@ in its settings to keep it out of Command-Tab.
 Kitty uses Iosevka, Option as
 Alt, and follows the system appearance with themes generated from two palettes:
 dark is Foot's [`pastel.ini`](config/foot/pastel.ini), light is
-[`light/ink.ini`](config/themes/light/ink.ini), one ink on white. Terminal gets
+[`light/alabaster.ini`](config/themes/light/alabaster.ini), Alabaster light. Terminal gets
 the same font, keys and palettes as two profiles, Dotfiles Light and Dotfiles
 Dark; it cannot follow the appearance, so the one that matches the system when
 the installer runs opens by default. Re-run `./install --configs` after editing
