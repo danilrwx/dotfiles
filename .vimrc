@@ -122,8 +122,10 @@ function! NativeFind(text, completing) abort
   else
     let command = "find . ! -name . -name '.*' -prune -o -type f -print"
   endif
-  let files = systemlist(command)
-  if v:shell_error
+  " A directory that cannot be read, or a file gone while it was walked, makes find
+  " fail without its other answers being wrong: only nothing at all is a failure.
+  let files = systemlist(command .. ' 2>/dev/null')
+  if v:shell_error && empty(files)
     echoerr 'File search failed: ' .. command
     return []
   endif
