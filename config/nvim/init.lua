@@ -35,6 +35,9 @@ vim.o.signcolumn = "yes:1"
 vim.o.statuscolumn = "%=%l%s"
 vim.o.laststatus = 0
 
+-- the language servers off for now: none starts by itself (plugin/lsp.lua)
+vim.g.lsp_off = true
+
 vim.o.completeopt = "menuone,noselect,noinsert,fuzzy,popup"
 vim.o.winborder = "rounded"
 

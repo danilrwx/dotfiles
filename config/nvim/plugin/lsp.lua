@@ -1,16 +1,20 @@
 -- native LSP, no plugin. Skip servers whose binary is absent (mirrors the vim
 -- config's ignoreMissingServer) so opening a file never spams start errors.
-for _, name in ipairs({
-  "gopls",
-  "golangci_lint_ls",
-  "helm_ls",
-  "clangd",
-}) do
-  local cfg = vim.lsp.config[name]
-  -- a cmd given as a function (gopls's, lsp/gopls.lua) starts the binary of the name
-  local exe = cfg and cfg.cmd and (type(cfg.cmd) == "table" and cfg.cmd[1] or name)
-  if not exe or vim.fn.executable(exe) == 1 then
-    vim.lsp.enable(name)
+-- vim.g.lsp_off (init.lua) keeps them off: no server starts by itself; `:lsp enable
+-- gopls` starts one by hand. The rest below waits for a server that does start.
+if not vim.g.lsp_off then
+  for _, name in ipairs({
+    "gopls",
+    "golangci_lint_ls",
+    "helm_ls",
+    "clangd",
+  }) do
+    local cfg = vim.lsp.config[name]
+    -- a cmd given as a function (gopls's, lsp/gopls.lua) starts the binary of the name
+    local exe = cfg and cfg.cmd and (type(cfg.cmd) == "table" and cfg.cmd[1] or name)
+    if not exe or vim.fn.executable(exe) == 1 then
+      vim.lsp.enable(name)
+    end
   end
 end
 
