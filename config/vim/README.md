@@ -78,6 +78,12 @@ Command-line completion uses a vertical popup menu. Tab opens it; Up/Down select
 | - | Browse the file's directory using netrw |
 | Shift-H / Shift-L | Previous / next buffer |
 | Alt-Q | Delete buffer |
+| ]q / [q, ]l / [l | Next / previous quickfix, location list entry; ]Q / [Q, ]L / [L jump to the last / first |
+| ]b / [b, ]a / [a, ]t / [t | Next / previous buffer, argument, matching tag |
+| ] Space / [ Space | Add a blank line below / above |
+| gc, gcc | Comment a motion or selection, a line |
+| % | Also jumps between if/endif-style pairs and tags |
+| Ctrl-L | Clear search highlighting |
 | Space dd | Copy path:line, when a clipboard tool is available |
 | K in Go | Best-effort `go doc` popup |
 
