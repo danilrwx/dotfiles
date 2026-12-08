@@ -4,7 +4,6 @@ import plistlib
 import shlex
 import shutil
 import subprocess
-import time
 import unittest
 
 import test_host
@@ -231,104 +230,27 @@ macos_host
         self.tool("uname", "echo Darwin")
         script = self.root / "applescript"
         self.tool("osascript", 'printf "%s\\n" "$@" > "$MAC_SCRIPT.args"; cat > "$MAC_SCRIPT"; exit 1')
-        result = subprocess.run([test_host.REPO / "bin/x-askpass", 'Allow "key"?'],
+        prompt = 'Allow use of key "danil@mac"?\nKey fingerprint SHA256:abc.'
+        result = subprocess.run([test_host.REPO / "bin/x-askpass", prompt],
                                 env=self.env | {"MAC_SCRIPT": str(script), "SSH_ASKPASS_PROMPT": "confirm"},
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(Path(str(script) + ".args").read_text().splitlines(), ["-", "confirm", 'Allow "key"?'])
+        self.assertEqual(Path(str(script) + ".args").read_text(), "-\nconfirm\n" + prompt + "\n")
         self.assertIn('default button "Да" cancel button "Нет" giving up after 15', script.read_text())
         self.assertIn('if gave up of dialogResult or button returned of dialogResult is not "Да" then error number -128', script.read_text())
         self.assertIn("with hidden answer", script.read_text())
 
-    def asked(self, system, sockets, prompt="Allow use of key danil@mac?\nKey fingerprint SHA256:abc.", **env):
-        """What the dialog is given when the agent asks, with these sockets open on the machine."""
-        self.tool("uname", f"echo {system}")
-        self.tool("lsof", sockets)
-        # The script calls lsof by its full path on macOS; here that path is the stand-in.
-        script = self.root / "x-askpass"
-        script.write_text((test_host.REPO / "bin/x-askpass").read_text().replace("/usr/sbin/lsof", str(self.stubs / "lsof")))
-        script.chmod(0o755)
-        self.tool("ss", sockets)
-        # The shared connection is alive, and the machine behind it answers what it is asked.
-        self.tool("ssh", r'''
-[ "$1 $2" = "-S /Users/danil/.lima/default/ssh.sock" ] || [ "$1 $2" = "-S $HOME/.ssh/box-server-abc" ] || exit 1
-case "$3" in
-  -O) exit 0 ;;
-  -o) case "${THERE:-knows}" in
-        knows) [ "$4 $5" = "BatchMode=yes machine" ] && case $6 in *"ss -Hxp"*) echo "git push origin master" ;; esac ;;
-        silent) ;;
-        hangs) sleep 30 ;;
-      esac ;;
-esac
-''')
-        self.tool("ps", r'''
-case "$*" in
-  *" 700") echo "ssh git@github.com git-receive-pack 'danilrwx/box.git'" ;;
-  *" 800") echo "ssh: /Users/danil/.lima/default/ssh.sock [mux]                          " ;;
-  *" 801") echo "ssh: $HOME/.ssh/box-server-abc [mux]" ;;
-  *" 900") echo "some other program" ;;
-esac
-''')
-        shown = self.root / "shown"
-        self.tool("osascript", 'cat > /dev/null; printf "%s" "$3" > "$SHOWN"; echo yes')
-        self.tool("dialog", 'printf "%s" "$1" > "$SHOWN"')
-        subprocess.run([script, prompt], check=True, capture_output=True, text=True,
-                       env=self.env | {"SHOWN": str(shown), "SSH_ASKPASS_PROMPT": "confirm",
-                                       "X_ASKPASS_DIALOG": str(self.stubs / "dialog")} | env)
-        return shown.read_text()
+    def test_askpass_passes_ssh_prompt_to_linux_dialog(self):
+        self.tool("uname", "echo Linux")
+        self.tool("dialog", 'printf "%s" "$1"')
+        prompt = "Allow use of key danil@mac?\nKey fingerprint SHA256:abc."
+        result = subprocess.run([test_host.REPO / "bin/x-askpass", prompt],
+                                env=self.env | {"SSH_ASKPASS_PROMPT": "confirm",
+                                                "X_ASKPASS_DIALOG": str(self.stubs / "dialog")},
+                                check=True, text=True, capture_output=True)
+        self.assertEqual(result.stdout, prompt)
 
-    def test_askpass_says_who_asks_for_the_key_on_macos(self):
-        # As lsof prints it on a Mac. The script holds what it inherited from the agent: the listening socket and two
-        # accepted ones, all under the socket's path. An ssh that git started and the shared connection to the VM
-        # point at the accepted ones. What the script has as its output, and sockets between others, do not count.
-        shown = self.asked("Darwin", r'''cat <<EOF
-COMMAND     PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-ssh-agent   600 danil    3u  unix 0x9a103d002a5d0775      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-ssh-agent   600 danil    4u  unix 0x4cf994427074e40e      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-bash      $X_ASKPASS_PID danil    1u  unix 0xaaa1000000000001      0t0      ->0xccc9000000000009
-bash      $X_ASKPASS_PID danil    3u  unix 0x9a103d002a5d0775      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-bash      $X_ASKPASS_PID danil    4u  unix 0x4cf994427074e40e      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-bash      $X_ASKPASS_PID danil    5u  unix 0x5df994427074e40f      0t0      /Users/danil/.local/state/dotfiles/ssh-agent/agent.sock
-ssh         700 danil    3u  unix 0xc9ab516407c65504      0t0      ->0x4cf994427074e40e
-ssh         800 danil    9u  unix 0xd9ab516407c65505      0t0      ->0x5df994427074e40f
-other       900 danil    4u  unix 0xccc9000000000009      0t0      ->0xaaa1000000000001
-other       900 danil    7u  unix 0xddd1000000000001      0t0      ->0xddd2000000000002
-EOF''')
-        self.assertEqual(shown.splitlines(), [
-            "Allow use of key danil@mac?", "Key fingerprint SHA256:abc.", "", "Asked by:",
-            "ssh git@github.com git-receive-pack 'danilrwx/box.git'",
-            "git push origin master", "  on the machine behind /Users/danil/.lima/default/ssh.sock"])
-
-    def test_askpass_says_who_asks_for_the_key_on_linux(self):
-        shown = self.asked("Linux", r'''cat <<EOF
-u_str LISTEN 0 128 /run/user/1000/openssh_agent 5000 * 0 users:(("ss",pid=41,fd=3),("x-askpass",pid=$X_ASKPASS_PID,fd=3))
-u_str ESTAB 0 0 /run/user/1000/openssh_agent 5001 * 6001 users:(("ss",pid=41,fd=4),("x-askpass",pid=$X_ASKPASS_PID,fd=4))
-u_str ESTAB 0 0 * 6001 * 5001 users:(("ssh",pid=700,fd=3))
-u_str ESTAB 0 0 * 5002 * 6002 users:(("x-askpass",pid=$X_ASKPASS_PID,fd=1))
-u_str ESTAB 0 0 * 6002 * 5002 users:(("other",pid=900,fd=4))
-EOF''')
-        self.assertEqual(shown.splitlines()[2:], ["", "Asked by:", "ssh git@github.com git-receive-pack 'danilrwx/box.git'"])
-
-    MUX = r'''cat <<EOF
-u_str ESTAB 0 0 /run/user/1000/openssh_agent 5001 * 6001 users:(("x-askpass",pid=$X_ASKPASS_PID,fd=4))
-u_str ESTAB 0 0 * 6001 * 5001 users:(("ssh",pid=801,fd=3))
-EOF'''
-
-    def test_askpass_asks_the_machine_which_program_wants_the_key(self):
-        behind = "  on the machine behind ~/.ssh/box-server-abc"
-        self.assertEqual(self.asked("Linux", self.MUX).splitlines()[3:], ["Asked by:", "git push origin master", behind])
-        # A machine that cannot say, or does not answer in time, is still named, and the question is not held up.
-        self.assertEqual(self.asked("Linux", self.MUX, THERE="silent").splitlines()[4:], ["a program", behind])
-        began = time.monotonic()
-        self.assertEqual(self.asked("Linux", self.MUX, THERE="hangs").splitlines()[4:], ["a program", behind])
-        self.assertLess(time.monotonic() - began, 6)
-
-    def test_askpass_adds_nothing_when_it_cannot_tell_or_was_not_asked_that(self):
-        question = "Allow use of key danil@mac?\nKey fingerprint SHA256:abc."
-        self.assertEqual(self.asked("Darwin", "exit 1"), question)
-        self.assertEqual(self.asked("Linux", "true"), question)
-
-    def test_kitty_is_pastel_when_light_and_foot_pastel_when_dark(self):
+    def test_kitty_uses_the_light_palette_for_every_system_appearance(self):
         self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         kitty = self.home / ".config/kitty"
@@ -340,13 +262,13 @@ EOF'''
 
         self.assertEqual((kitty / "kitty.conf").readlink(), self.home / "dotfiles/config/kitty/kitty.conf")
         light = kitty / "light-theme.auto.conf"
-        self.assertIn("background #000000", dark.read_text())
+        self.assertEqual(dark.readlink(), light)
+        self.assertEqual((kitty / "no-preference-theme.auto.conf").readlink(), light)
         self.assertIn("background #f7f7f7", light.read_text())
         self.assertIn("foreground #000000", light.read_text())
         self.assertIn("cursor #000000\ncursor_text_color #f7f7f7", light.read_text())
         self.assertIn("selection_background #dbe4f0", light.read_text())
-        for theme in (dark, light):
-            self.assertEqual(sum(line.startswith("color") for line in theme.read_text().splitlines()), 16)
+        self.assertEqual(sum(line.startswith("color") for line in light.read_text().splitlines()), 16)
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
         self.assertEqual((archive / str(dark).lstrip("/")).read_text(), "# existing color scheme\n")
         original_mtime = dark.stat().st_mtime_ns

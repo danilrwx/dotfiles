@@ -43,6 +43,6 @@ case ${1:-} in
   bright-up) brightness 2%+ ;;
   bright-down) brightness 2%- ;;
   *)
-    echo "usage: x-fnkeys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down" >&2
+    echo "usage: x-media-keys vol-up|vol-down|vol-mute|mic-up|mic-down|mic|bright-up|bright-down" >&2
     exit 1 ;;
 esac

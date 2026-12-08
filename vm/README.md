@@ -122,9 +122,10 @@ the key. It stays usable without manual steps:
   [`bin/ssh-agent-key`](../bin/ssh-agent-key): when the agent has no keys, it
   loads `~/.ssh/id_ed25519` with confirmation. The first time, `ssh-add` asks
   for the passphrase and keeps it in the Keychain.
-- In the VM, every login (`lima`, `vm/vm work`, a new tmux pane) points
-  `~/.local/state/dotfiles/ssh-agent/forwarded.sock` at the live forwarded
-  socket, and every shell uses that link.
+- In the VM, each SSH login with a forwarded agent updates
+  `~/.local/state/dotfiles/ssh-agent/forwarded.sock`, so existing tmux panes
+  can use the new socket. When the connection that supplied the socket closes,
+  a new SSH login with agent forwarding refreshes the link.
 
 ## SSH hosts
 
@@ -144,6 +145,7 @@ in the VM, list the file under `sync` in the box target
   which Kitty and foot accept, also through a tmux on the host.
 - **Screenshots and images into the VM:** a screenshot goes to the clipboard
   as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on Labwc. With the VM
-  open through [`box`](https://github.com/danilrwx/box), Ctrl+V in an agent
-  there pastes it: box hands the image on the host clipboard to the program
-  that asks. Nothing is saved on the way.
+  open through [`box`](https://github.com/danilrwx/box), applications that read
+  images via `xclip` or `wl-paste` can paste from the host clipboard. In remote
+  Codex, save the screenshot in `~/vm-exchange` on the host and pass its
+  `/mnt/exchange/...` path in the VM.

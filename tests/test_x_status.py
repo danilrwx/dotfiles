@@ -19,9 +19,6 @@ class StatusTest(unittest.TestCase):
         stubs.mkdir()
         self.result = self.home / 'notification.json'
         scripts = {
-            'classical': '''#!/bin/sh
-[ "$1" = now ] && [ -n "$NOW_PLAYING" ] && printf '%s\\n' "$NOW_PLAYING"
-''',
             'notify-send': '''#!/usr/bin/python3
 import json, os, sys
 with open(os.environ['NOTIFICATION'], 'a') as f:
@@ -58,10 +55,19 @@ case "$2" in
 esac
 ''',
             'ip': '''#!/bin/sh
-[ "$SCENARIO" != disconnected ] || exit 0
 case "$*" in
-  *route*) echo 'default via 192.0.2.1 dev wlan0' ;;
-  *) echo '2: wlan0 inet 192.0.2.2/24 scope global wlan0' ;;
+  '-j -4 route show default')
+    case "$SCENARIO" in
+      disconnected) echo '[]' ;;
+      multipath) echo '[{"dst":"default","nexthops":[{"dev":"wlan0"},{"dev":"eth0"}]}]' ;;
+      *) echo '[{"dst":"default","dev":"wlan0"},{"dst":"default","dev":"eth0"}]' ;;
+    esac ;;
+  '-j -4 addr show dev wlan0 scope global')
+    case "$SCENARIO" in
+      no-address) echo '[{"ifname":"wlan0","addr_info":[]}]' ;;
+      *) echo '[{"ifname":"wlan0","addr_info":[{"local":"192.0.2.2"},{"local":"192.0.2.3"}]}]' ;;
+    esac ;;
+  *) exit 1 ;;
 esac
 ''',
             'free': "#!/bin/sh\necho 'Mem: 32768 8192 4096 0 20480 24576'\n",
@@ -79,7 +85,7 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
             p.write_text(content)
             p.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), PATH=f'{stubs}:/usr/bin:/bin',
-                        NOTIFICATION=str(self.result), SCENARIO='connected', NOW_PLAYING='')
+                        NOTIFICATION=str(self.result), SCENARIO='connected')
         self.env.pop('XDG_SESSION_TYPE', None)  # an SSH login is a tty session
 
     def run_status(self, scenario, today='2026-11-18T21:17:00'):
@@ -110,7 +116,8 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
         self.assertNotIn('Core Ultra', body)
         self.assertIn('<b>Microphone</b>\nBuilt-in Microphone · off', body)
         self.assertIn('<b>Interface</b>\nwlan0', body)
-        self.assertIn('192.0.2.2', body)
+        self.assertIn('<b>IPv4</b>\n192.0.2.2', body)
+        self.assertNotIn('192.0.2.3', body)
         self.assertIn('8.0 / 32.0 GiB', body)
         self.assertIn('666G free', body)
         self.assertIn('1d 2h', body)
@@ -126,11 +133,6 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
         self.assertIn('FreeClip &amp; &lt;2&gt; · unknown', body)
         self.assertNotIn('10%', body)
 
-    def test_now_playing_is_visible_and_escaped(self):
-        self.env['NOW_PLAYING'] = 'Bach & <Orchestra>'
-        body = self.run_status('connected')
-        self.assertIn('<b>Now playing</b>\nBach &amp; &lt;Orchestra&gt;', body)
-
     def test_disconnected_network_audio_and_headphones(self):
         body = self.run_status('disconnected')
         self.assertIn('<b>Headphones</b>\ndisconnected', body)
@@ -138,6 +140,16 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
         self.assertIn('<b>Audio</b>\nunavailable', body)
         self.assertIn('<b>Microphone</b>\nunavailable', body)
         self.assertNotIn('IPv4', body)
+
+    def test_network_keeps_the_interface_without_an_ipv4_address(self):
+        body = self.run_status('no-address')
+        self.assertIn('<b>Interface</b>\nwlan0', body)
+        self.assertNotIn('IPv4', body)
+
+    def test_network_uses_the_first_interface_for_a_multipath_route(self):
+        body = self.run_status('multipath')
+        self.assertIn('<b>Interface</b>\nwlan0', body)
+        self.assertIn('<b>IPv4</b>\n192.0.2.2', body)
 
     def test_calendar_leap_years_and_today_highlight(self):
         for today, days in [('2024-02-29', 29), ('2100-02-28', 28), ('2026-11-01', 30)]:
@@ -148,7 +160,7 @@ print(datetime.fromisoformat(os.environ['TODAY']).strftime(sys.argv[1][1:]))
                 highlighted = calendar.findall('span[@background]')
                 self.assertEqual(len(highlighted), 1)
                 self.assertEqual(int(highlighted[0].text), int(today[-2:]))
-                self.assertEqual(highlighted[0].get('background'), '#ffffff')
+                self.assertEqual(highlighted[0].get('background'), '#33322e')
                 lines = ''.join(calendar.itertext()).splitlines()
                 self.assertEqual(lines[0].split(), ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
                 self.assertTrue(all(len(line) == 28 for line in lines))

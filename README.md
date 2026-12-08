@@ -70,11 +70,9 @@ Firefox gets the same policies and preferences as on Debian; its
 profile appears on first launch, so run `./install --configs` once after that.
 Type is dictation in Russian that stays on the machine; turn off its Dock icon
 in its settings to keep it out of Command-Tab.
-Kitty uses Iosevka, Option as
-Alt, and follows the system appearance with themes generated from two palettes:
-dark is Foot's [`pastel.ini`](config/foot/pastel.ini), light is
-[`light/pastel-light.ini`](config/themes/light/pastel-light.ini), soft pastel.
-Re-run `./install --configs` after editing either palette.
+Kitty uses Iosevka, Option as Alt, and a
+[light pastel palette](config/themes/light/pastel-light.ini) in every system
+appearance mode. Re-run `./install --configs` after editing the palette.
 
 Open a new terminal after the installer restarts the agent, then
 load existing keys with `ssh-add -c`. Use `./install --remove-agent`
@@ -97,26 +95,31 @@ read the keyboards (for the push-to-talk key) and type through ydotool.
 
 - **Super+Return** opens Foot. **Super+D** opens the launcher.
 - **Super+1…5** switches workspaces. Add **Shift** to move a window.
-- **Super+B** opens bookmarks and **Super+S** opens search. The bookmarks are a
-  text file of your own, `private/bookmarks`, not the browser's; **Super+Ctrl+B**
-  adds the address in the clipboard. Firefox gets them too, through its policies,
-  after a restart. See `bookmarks --help`.
 - **Super+I** shows the status card and calendar.
 - **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).
-- **Print** or **Super+Shift+S** copies a selected screenshot. Ctrl+V pastes it
-  into an agent in the [development VM](vm/README.md).
-- **Super+Shift+T** toggles the light and dark themes. The selection survives
-  logout, including Labwc's solid background.
-
-The shared terminal palette is [`config/foot/pastel.ini`](config/foot/pastel.ini).
-The other theme files (dunst, GTK, Labwc, and the menu)
-are filled from [`config/themes/templates`](config/themes/templates) with each theme's
-palette and its `colors` file: after changing a color, run `config/themes/build`.
+- **Print** or **Super+Shift+S** copies a selected screenshot. See
+  [clipboard support in the development VM](vm/README.md#files-and-clipboard).
+The desktop uses a light theme. The dunst, GTK, Labwc and menu files are built
+from [`config/themes/templates`](config/themes/templates) using the
+[Foot palette](config/themes/light/foot.ini) and its companion `colors` file.
+Run `config/themes/build` after changing a color.
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
-Color Emoji as a fallback. New Foot windows pick up the selected theme.
+Color Emoji as a fallback.
 The editor is Vim, configured by [`.vimrc`](.vimrc) ([notes](config/vim/README.md)).
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
+
+Firefox loads bookmarks through its policies. Edit `private/bookmarks.json`, a
+JSON array of Firefox bookmark entries. Set `Folder` to put an entry in a folder.
+
+```json
+[
+  {"Title": "Example", "URL": "https://example.org/", "Placement": "menu", "Folder": "Work"}
+]
+```
+
+Run `firefox-bookmarks` and restart Firefox. Merging bookmarks requires `jq`,
+which the Debian installer already installs.
 
 On a Debian machine with ACPI platform profiles and no power-profile daemon, an
 optional single-user `doas` rule can limit the power menu to the kernel profile:

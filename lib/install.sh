@@ -63,6 +63,22 @@ unpack() {
   esac
 }
 
+# install_release_binary NAME URL SHA256 VERSION READ_VERSION: install an archive
+# with NAME at its root into ~/.local/bin. READ_VERSION takes the binary's path.
+install_release_binary() (
+  release_bin_dir=$HOME/.local/bin
+  mkdir -p "$release_bin_dir" || return
+  release_tmp=$(mktemp -d "$release_bin_dir/.$1.XXXXXXXX") || return
+  trap 'rm -rf "$release_tmp"' 0
+
+  fetch "$2" "$release_tmp/release.tar.gz" "$3" &&
+    unpack "$release_tmp/release.tar.gz" "$release_tmp/unpacked" &&
+    [ "$("$5" "$release_tmp/unpacked/$1")" = "$4" ] || return
+
+  # Rename on the same filesystem to replace the executable without writing over it.
+  mv -f "$release_tmp/unpacked/$1" "$release_bin_dir/$1"
+)
+
 # Something is there, a dangling symlink included.
 present() { [ -e "$1" ] || [ -L "$1" ]; }
 

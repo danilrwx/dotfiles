@@ -82,25 +82,7 @@ _proxy_env() {
 }
 PROMPT_COMMAND="_proxy_env; $PROMPT_COMMAND"
 
-# Over SSH the agent is reached through a link that the last login pointed at its own
-# socket. When that login has left and another is still here, the link is dead: find
-# the agent that is alive (bin/agent-link). A test of a file for every prompt, and the
-# search only when it fails.
-if [ -n "${SSH_CONNECTION:-}" ]; then
-  _agent_link() {
-    local rc=$?
-    [ -S "$HOME/.local/state/dotfiles/ssh-agent/forwarded.sock" ] || "$HOME/dotfiles/bin/agent-link" 2>/dev/null
-    return "$rc"
-  }
-  PROMPT_COMMAND="_agent_link; $PROMPT_COMMAND"
-fi
-
 # Variables box brings for a session (API keys): here while it is open, gone after.
 if command -v box-env >/dev/null; then eval "$(box-env --hook)"; fi
 # Keep successful interactive startup successful when no private config exists.
 true
-# Lima BEGIN
-# Make sure iptables and mount.fuse3 are available
-PATH="$PATH:/usr/sbin:/sbin"
-export PATH
-# Lima END

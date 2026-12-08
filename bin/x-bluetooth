@@ -2,34 +2,34 @@
 # Bluetooth menu over bluetoothctl: pick a device to connect or disconnect it; a new one
 # gets paired first. Also power and scan. Without a desktop this is plain bluetoothctl.
 menu() { "${X_MENU:-$HOME/dotfiles/bin/x-menu}" "$@"; }
-bt() { "${BLUETOOTHCTL:-bluetoothctl}" "$@"; }
+run_bluetoothctl() { "${BLUETOOTHCTL:-bluetoothctl}" "$@"; }
 
 if [ -z "${X_MENU:-}" ] && { [ "${XDG_SESSION_TYPE:-}" = tty ] || [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
   exec "${BLUETOOTHCTL:-bluetoothctl}" "$@"
 fi
 
 # note MILLISECONDS TEXT
-note() { "${NOTIFY:-notify-send}" -a x-ctl -r 9912 -t "${1:-1500}" "Bluetooth" "$2"; }
+note() { "${NOTIFY:-notify-send}" -a x-settings -r 9912 -t "${1:-1500}" "Bluetooth" "$2"; }
 
 # attempt OK-TEXT FAILED-TEXT COMMAND...: run it quietly, report how it went.
 attempt() {
   attempt_ok=$1
   attempt_failed=$2
   shift 2
-  if bt "$@" >/dev/null 2>&1; then note 1500 "$attempt_ok"; else note 3000 "$attempt_failed"; fi
+  if run_bluetoothctl "$@" >/dev/null 2>&1; then note 1500 "$attempt_ok"; else note 3000 "$attempt_failed"; fi
 }
 
 # "yes" or "no".
-powered() { bt show 2>/dev/null | sed -n 's/^[[:space:]]*Powered: *//p' | head -1; }
+powered() { run_bluetoothctl show 2>/dev/null | sed -n 's/^[[:space:]]*Powered: *//p' | head -1; }
 
 # "MAC<tab>NAME" per known device.
-devices() { bt devices 2>/dev/null | sed -n 's/^Device \([0-9A-F:][0-9A-F:]*\) \(.*\)$/\1\t\2/p'; }
+devices() { run_bluetoothctl devices 2>/dev/null | sed -n 's/^Device \([0-9A-F:][0-9A-F:]*\) \(.*\)$/\1\t\2/p'; }
 
 # MACs of the connected ones.
-connected() { bt devices Connected 2>/dev/null | sed -n 's/^Device \([0-9A-F:][0-9A-F:]*\).*/\1/p'; }
+connected() { run_bluetoothctl devices Connected 2>/dev/null | sed -n 's/^Device \([0-9A-F:][0-9A-F:]*\).*/\1/p'; }
 
 # field MAC NAME: Connected, Paired and the like.
-field() { bt info "$1" 2>/dev/null | sed -n "s/^[[:space:]]*$2: *//p" | head -1; }
+field() { run_bluetoothctl info "$1" 2>/dev/null | sed -n "s/^[[:space:]]*$2: *//p" | head -1; }
 
 power=$(powered)
 connected_now=$(connected)
@@ -53,7 +53,7 @@ case "$pick" in
   "action: power on") attempt "power on" "power on failed" power on; exit 0 ;;
   "action: scan")
     # Scan, then show the menu again with what turned up.
-    bt --timeout 12 scan on >/dev/null 2>&1
+    run_bluetoothctl --timeout 12 scan on >/dev/null 2>&1
     exec "$0" ;;
 esac
 
@@ -73,10 +73,10 @@ if [ "$(field "$mac" Paired)" = yes ]; then
 fi
 
 # No code to type for most devices; the rest go to bluetoothctl in a terminal.
-if bt --agent NoInputNoOutput --timeout 20 pair "$mac" >/dev/null 2>&1; then
-  bt trust "$mac" >/dev/null 2>&1
+if run_bluetoothctl --agent NoInputNoOutput --timeout 20 pair "$mac" >/dev/null 2>&1; then
+  run_bluetoothctl trust "$mac" >/dev/null 2>&1
   attempt "paired and connected $name" "paired, connect failed" connect "$mac"
 else
   note 3000 "pairing failed; opening bluetoothctl"
-  exec "${X_TERM:-foot}" --app-id x-ctl --title "Bluetooth: $name" "${BLUETOOTHCTL:-bluetoothctl}"
+  exec "${X_TERM:-foot}" --app-id x-settings --title "Bluetooth: $name" "${BLUETOOTHCTL:-bluetoothctl}"
 fi

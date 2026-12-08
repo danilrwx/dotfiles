@@ -1,32 +1,17 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-usage() {
-  echo "Usage: $(basename "$0") [repo-root|werf.inc.yaml]" >&2
-}
-
-if [[ $# -gt 1 ]]; then
-  usage
-  exit 2
-fi
-
-input="${1:-.}"
-if [[ -d "$input" ]]; then
-  target="$input/images/virt-artifact/werf.inc.yaml"
-else
-  target="$input"
-fi
-
-if [[ ! -f "$target" ]]; then
-  echo "File not found: $target" >&2
-  exit 1
-fi
-
-python3 - "$target" <<'PY'
-from pathlib import Path
+#!/usr/bin/env python3
 import sys
+from pathlib import Path
 
-path = Path(sys.argv[1])
+if len(sys.argv) > 2:
+    print("Usage: kubevirt-cache-bust [repo-root|werf.inc.yaml]", file=sys.stderr)
+    raise SystemExit(2)
+
+path = Path(sys.argv[1] or ".") if len(sys.argv) == 2 else Path(".")
+if path.is_dir():
+    path /= "images/virt-artifact/werf.inc.yaml"
+if not path.is_file():
+    raise SystemExit(f"File not found: {path}")
+
 text = path.read_text()
 
 cache_line = '  installCacheVersion: "{{ now | date "Mon Jan 2 15:04:05 MST 2006" }}"'
@@ -50,4 +35,3 @@ if echo_line not in text:
 
 path.write_text(text)
 print(f"Patched: {path}")
-PY

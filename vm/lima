@@ -61,10 +61,8 @@ vm_start() {
   esac
 }
 
-# vm_run [-t] COMMAND: in a login shell, in the home directory. -t is only a hint:
-# limactl opens a terminal by itself.
+# vm_run COMMAND: in a login shell, in the home directory.
 vm_run() {
-  [ "$1" != -t ] || shift
   "$limactl" shell --workdir "/home/$user" "$name" bash -lc "$1"
 }
 

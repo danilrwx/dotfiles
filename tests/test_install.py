@@ -89,47 +89,38 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(before, snapshot(self.home))
         self.assertFalse((self.home / ".local/state/dotfiles/backups").exists())
 
-    def test_foot_updates_color_syntax_when_supported(self):
+    def test_foot_uses_the_package_config_and_reuses_the_link(self):
         self.managed_labwc()
-        foot = self.stubs / "foot"
-        foot.write_text("#!/bin/sh\nexit 1\n")
-        foot.chmod(0o755)
+        self.stub("foot")
         self.run_install("--configs")
         config_dir = self.home / ".config/foot"
-        self.assertTrue(config_dir.is_symlink())
+        self.assertEqual(config_dir.readlink(), self.home / "dotfiles/config/foot")
         self.assertTrue((self.home / ".config/labwc/rc.xml").is_symlink())
         self.assertIn("include=~/.config/dotfiles/theme/foot.ini", (config_dir / "foot.ini").read_text())
-        self.assertNotIn("[colors2]", (config_dir / "foot.ini").read_text())
-
-        foot.write_text('#!/bin/sh\n[ "$*" = "--check-config --config /dev/null --override=initial-color-theme=dark" ]\n')
-        self.run_install("--configs")
-        self.assertFalse(config_dir.is_symlink())
-        rendered = (config_dir / "foot.ini").read_text()
-        self.assertIn("[colors-dark]\n", rendered)
-        self.assertIn("[colors-light]\n", rendered)
-        self.assertIn("/theme/foot-modern.ini\n", rendered)
-        self.assertNotIn("[colors2]", rendered)
-        self.assertNotIn("[colors]", rendered)
         before = snapshot(self.home)
         self.run_install("--configs")
         self.assertEqual(before, snapshot(self.home))
+        self.assertFalse(self.calls.exists())
 
-    def test_generated_foot_config_migrates_old_font_include(self):
+    def test_foot_install_archives_a_previous_generated_config(self):
         self.managed_labwc()
-        foot = self.stubs / "foot"
-        foot.write_text("#!/bin/sh\nexit 0\n")
-        foot.chmod(0o755)
+        theme = self.home / ".config/dotfiles/theme"
+        theme.parent.mkdir()
+        old_theme = self.home / "dotfiles/config/themes/dark"
+        theme.symlink_to(old_theme, target_is_directory=True)
         config_dir = self.home / ".config/foot"
-        config_dir.mkdir()
+        config_dir.mkdir(parents=True)
         config = config_dir / "foot.ini"
-        old = "include=~/.config/foot/terminus.ini\n"
+        old = "include=~/.config/dotfiles/theme/foot-modern.ini\n[colors-dark]\nbackground=000000\n"
         config.write_text(old)
 
         self.run_install("--configs")
 
+        self.assertEqual(theme.readlink(), self.home / "dotfiles/config/themes/light")
+        self.assertEqual(config_dir.readlink(), self.home / "dotfiles/config/foot")
         self.assertIn("font=Iosevka:pixelsize=16,Noto Color Emoji:pixelsize=18\n", config.read_text())
-        self.assertNotIn("terminus.ini", config.read_text())
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
+        self.assertEqual((archive / str(theme).lstrip("/")).readlink(), old_theme)
         self.assertEqual((archive / str(config).lstrip("/")).read_text(), old)
 
     def test_profile_exports_askpass(self):

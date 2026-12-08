@@ -27,29 +27,14 @@
     <keybind key="W-Tab">
       <action name="NextWindow" />
     </keybind>
-    <keybind key="W-S-t">
-      <action name="Execute" command="x-theme toggle" />
-    </keybind>
     <keybind key="W-Return">
       <action name="Execute" command="foot" />
     </keybind>
     <keybind key="W-d">
       <action name="Execute" command="x-run" />
     </keybind>
-    <keybind key="W-b">
-      <action name="Execute" command="bookmarks" />
-    </keybind>
-    <keybind key="W-S-b">
-      <action name="Execute" command="bookmarks window" />
-    </keybind>
-    <keybind key="W-C-b">
-      <action name="Execute" command="bookmarks add" />
-    </keybind>
-    <keybind key="W-s">
-      <action name="Execute" command="web-search" />
-    </keybind>
     <keybind key="W-x">
-      <action name="Execute" command="x-ctl" />
+      <action name="Execute" command="x-settings" />
     </keybind>
     <keybind key="W-i">
       <action name="Execute" command="x-status" />
@@ -67,37 +52,34 @@
       <action name="Execute" command="dunstctl close-all" />
     </keybind>
     <keybind key="XF86AudioRaiseVolume">
-      <action name="Execute" command="x-fnkeys vol-up" />
+      <action name="Execute" command="x-media-keys vol-up" />
     </keybind>
     <keybind key="XF86AudioLowerVolume">
-      <action name="Execute" command="x-fnkeys vol-down" />
+      <action name="Execute" command="x-media-keys vol-down" />
     </keybind>
     <keybind key="XF86AudioMute">
-      <action name="Execute" command="x-fnkeys vol-mute" />
+      <action name="Execute" command="x-media-keys vol-mute" />
     </keybind>
     <keybind key="XF86AudioMicMute">
-      <action name="Execute" command="x-fnkeys mic" />
+      <action name="Execute" command="x-media-keys mic" />
     </keybind>
     <keybind key="XF86MonBrightnessUp">
-      <action name="Execute" command="x-fnkeys bright-up" />
+      <action name="Execute" command="x-media-keys bright-up" />
     </keybind>
     <keybind key="XF86MonBrightnessDown">
-      <action name="Execute" command="x-fnkeys bright-down" />
+      <action name="Execute" command="x-media-keys bright-down" />
     </keybind>
     <keybind key="W-Up">
-      <action name="Execute" command="x-fnkeys vol-up" />
+      <action name="Execute" command="x-media-keys vol-up" />
     </keybind>
     <keybind key="W-Down">
-      <action name="Execute" command="x-fnkeys vol-down" />
-    </keybind>
-    <keybind key="W-Right">
-      <action name="Execute" command="classical next" />
+      <action name="Execute" command="x-media-keys vol-down" />
     </keybind>
     <keybind key="W-S-Up">
-      <action name="Execute" command="x-fnkeys mic-up" />
+      <action name="Execute" command="x-media-keys mic-up" />
     </keybind>
     <keybind key="W-S-Down">
-      <action name="Execute" command="x-fnkeys mic-down" />
+      <action name="Execute" command="x-media-keys mic-down" />
     </keybind>
     <keybind key="Print">
       <action name="Execute" command="sh -c 'geometry=$(slurp) || exit; grim -g &quot;$geometry&quot; - | wl-copy -t image/png'" />
@@ -172,13 +154,13 @@
       <action name="SendToDesktop" to="5" follow="no" />
     </keybind>
     <keybind key="W-XF86AudioRaiseVolume">
-      <action name="Execute" command="x-fnkeys mic-up" />
+      <action name="Execute" command="x-media-keys mic-up" />
     </keybind>
     <keybind key="W-XF86AudioLowerVolume">
-      <action name="Execute" command="x-fnkeys mic-down" />
+      <action name="Execute" command="x-media-keys mic-down" />
     </keybind>
     <keybind key="W-S-m">
-      <action name="Execute" command="x-fnkeys mic" />
+      <action name="Execute" command="x-media-keys mic" />
     </keybind>
   </keyboard>
   <mouse>

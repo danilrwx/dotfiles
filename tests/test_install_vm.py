@@ -33,11 +33,6 @@ class VMInstallTest(unittest.TestCase):
         profile.mkdir(parents=True)
         (profile / "prefs.js").write_text("")
         dotfiles = self.home / "dotfiles/config/firefox"
-        chrome = profile / "chrome"
-        chrome.mkdir()
-        (chrome / "userChrome.css").symlink_to(dotfiles / "chrome/userChrome.css")
-        custom = chrome / "userContent.css"
-        custom.write_text("/* custom styles */\n")
         fresh = profile.with_name("fresh.default")
         fresh.mkdir()
         script = ". ./lib/install.sh; . ./lib/install-base-configs.sh; . ./lib/install-apps-macos.sh; install_firefox"
@@ -48,8 +43,6 @@ class VMInstallTest(unittest.TestCase):
         policies = app / "Contents/Resources/distribution/policies.json"
         self.assertEqual(policies.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
         self.assertEqual((profile / "user.js").readlink(), dotfiles / "user.js")
-        self.assertFalse((chrome / "userChrome.css").is_symlink())
-        self.assertEqual(custom.read_text(), "/* custom styles */\n")
         self.assertFalse((fresh / "user.js").exists())
 
     def test_type_is_installed_on_amd64_once(self):

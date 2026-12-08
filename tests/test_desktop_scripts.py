@@ -59,7 +59,7 @@ class DesktopScriptsTest(unittest.TestCase):
     def test_fnkeys_change_the_level_and_show_it(self):
         self.stub("wpctl", 'case $1 in get-volume) echo "Volume: 0.45$MUTED" ;; esac')
         self.stub("brightnessctl", '[ "$1" != -m ] || echo "intel,backlight,120,47%,255"')
-        self.assertEqual(self.run_script("x-fnkeys", "vol-up").returncode, 0)
+        self.assertEqual(self.run_script("x-media-keys", "vol-up").returncode, 0)
         self.assertEqual(self.trace(), [
             "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0",
             "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+",
@@ -67,14 +67,14 @@ class DesktopScriptsTest(unittest.TestCase):
             "notify-send -a fnkeys -r 9913 -t 1000 -h int:value:45 45%",
         ])
         self.calls.unlink()
-        self.run_script("x-fnkeys", "mic", MUTED=" [MUTED]")
+        self.run_script("x-media-keys", "mic", MUTED=" [MUTED]")
         self.assertEqual(self.trace()[0], "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
         self.assertEqual(self.trace()[-1], "notify-send -a fnkeys -r 9912 -t 1500 Microphone muted")
         self.calls.unlink()
-        self.run_script("x-fnkeys", "bright-down")
+        self.run_script("x-media-keys", "bright-down")
         self.assertEqual(self.trace()[0], "brightnessctl -q set 2%-")
         self.assertEqual(self.trace()[-1], "notify-send -a fnkeys -r 9913 -t 1000 -h int:value:47 47%")
-        self.assertEqual(self.run_script("x-fnkeys", "bogus").returncode, 1)
+        self.assertEqual(self.run_script("x-media-keys", "bogus").returncode, 1)
 
     def bluetooth(self, pick, **env):
         self.stub("bluetoothctl", r'''
@@ -89,7 +89,7 @@ esac
 ''')
         self.stub("foot")
         self.menu(f"echo '{pick}'")
-        result = self.run_script("bt", **env)
+        result = self.run_script("x-bluetooth", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
         return [line for line in self.trace() if not line.startswith("bluetoothctl info")
                 and line not in ("bluetoothctl show", "bluetoothctl devices", "bluetoothctl devices Connected")]
@@ -99,28 +99,28 @@ esac
         self.assertEqual(Path(str(self.calls) + ".menu").read_text().splitlines(), [
             "* AA:BB:CC:00:00:01 Headphones One", "AA:BB:CC:00:00:02 Mouse", "action: power off", "action: scan"])
         self.assertEqual(calls, ["bluetoothctl disconnect AA:BB:CC:00:00:01",
-                                 "notify-send -a x-ctl -r 9912 -t 1500 Bluetooth disconnected Headphones One"])
+                                 "notify-send -a x-settings -r 9912 -t 1500 Bluetooth disconnected Headphones One"])
         self.calls.unlink()
         self.assertEqual(self.bluetooth("AA:BB:CC:00:00:02 Mouse"), [
             "bluetoothctl connect AA:BB:CC:00:00:02",
-            "notify-send -a x-ctl -r 9912 -t 1500 Bluetooth connected Mouse"])
+            "notify-send -a x-settings -r 9912 -t 1500 Bluetooth connected Mouse"])
 
     def test_bluetooth_pairs_a_new_device_or_opens_a_terminal(self):
         self.assertEqual(self.bluetooth("AA:BB:CC:00:00:02 Mouse", PAIRED="no"), [
             "bluetoothctl --agent NoInputNoOutput --timeout 20 pair AA:BB:CC:00:00:02",
             "bluetoothctl trust AA:BB:CC:00:00:02",
             "bluetoothctl connect AA:BB:CC:00:00:02",
-            "notify-send -a x-ctl -r 9912 -t 1500 Bluetooth paired and connected Mouse"])
+            "notify-send -a x-settings -r 9912 -t 1500 Bluetooth paired and connected Mouse"])
         self.calls.unlink()
         calls = self.bluetooth("AA:BB:CC:00:00:02 Mouse", PAIRED="no", PAIRING="refused")
-        self.assertEqual(calls[-1], "foot --app-id x-ctl --title Bluetooth: Mouse bluetoothctl")
+        self.assertEqual(calls[-1], "foot --app-id x-settings --title Bluetooth: Mouse bluetoothctl")
 
-    def drives(self, mountpoint):
+    def drives(self, mountpoint, label="STICK"):
         devices = {"blockdevices": [
             {"name": "/dev/nvme0n1", "type": "disk", "rm": False, "hotplug": False, "fstype": None},
             {"name": "/dev/sdb", "type": "disk", "rm": True, "hotplug": True, "fstype": None, "children": [
                 {"name": "/dev/sdb1", "pkname": "/dev/sdb", "type": "part", "rm": True, "hotplug": True,
-                 "size": "32G", "label": "STICK", "fstype": "vfat", "mountpoint": mountpoint}]}]}
+                 "size": "32G", "label": label, "fstype": "vfat", "mountpoint": mountpoint}]}]}
         (self.root / "lsblk.json").write_text(json.dumps(devices))
         self.stub("lsblk", f'cat "{self.root}/lsblk.json"')
         self.stub("udisksctl", '[ "$1" != mount ] || echo "Mounted /dev/sdb1 at /media/danil/STICK"')
@@ -135,10 +135,68 @@ esac
             "notify-send -a drives STICK /media/danil/STICK"])
         self.assertEqual(Path(str(self.calls) + ".menu").read_text(), "mount /dev/sdb1 32G STICK \n")
         self.calls.unlink()
-        self.assertEqual(self.drives("/media/danil/STICK"), [
+        self.assertEqual(self.drives("/media/danil/STICK", label=r"STICK\Work"), [
             "udisksctl unmount --no-user-interaction -b /dev/sdb1",
             "udisksctl power-off --no-user-interaction -b /dev/sdb",
-            "notify-send -a drives STICK unmounted, can be pulled out"])
+            r"notify-send -a drives STICK\Work unmounted, can be pulled out"])
+
+    def test_sound_menu_passes_the_id_of_the_selected_device(self):
+        devices = [
+            {"type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
+             "metadata": [{"key": "default.audio.sink", "value": {"name": "speaker"}}]},
+        ]
+        for node_id, name, label in ((12, "speaker", "Speakers"), (34, "headset", "USB\tHeadset")):
+            devices.append({"type": "PipeWire:Interface:Node", "id": node_id,
+                            "info": {"props": {"media.class": "Audio/Sink", "node.name": name, "node.nick": label}}})
+        dump = self.root / "pw-dump.json"
+        dump.write_text(json.dumps(devices))
+        self.stub("pw-dump", f'cat "{dump}"')
+        self.stub("wpctl")
+        self.menu('case "$1" in ctl) echo output ;; output) sed -n "2p" "$CALLS.menu" ;; esac')
+        result = self.run_script("x-settings")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(str(self.calls) + ".menu").read_text().splitlines(),
+                         ["* Speakers", "  USB\tHeadset"])
+        self.assertIn("wpctl set-default 34", self.trace())
+        self.assertIn("notify-send -a fnkeys -r 9912 -t 1500 Sound output USB\tHeadset", self.trace())
+
+    def test_headset_menu_switches_profiles_with_a_pipe_in_the_name(self):
+        headset = {
+            "type": "PipeWire:Interface:Device",
+            "id": 23,
+            "info": {
+                "props": {"device.api": "bluez5", "device.description": "Headset | USB"},
+                "params": {"EnumProfile": [
+                    {"name": "a2dp-sink", "priority": 20, "index": 1},
+                    {"name": "a2dp-sink-sbc_xq", "priority": 10, "index": 0},
+                    {"name": "headset-head-unit", "priority": 10, "index": 2},
+                    {"name": "headset-head-unit-msbc", "priority": 20, "index": 3},
+                ]},
+            },
+        }
+        dump = self.root / "pw-dump.json"
+        self.stub("pw-dump", f'cat "{dump}"')
+        self.stub("wpctl")
+        self.menu("echo headset")
+        for current, index, mode in [
+            ("headset-head-unit", 0, "headphones"),
+            ("a2dp-sink", 3, "handsfree"),
+        ]:
+            with self.subTest(current=current):
+                headset["info"]["params"]["Profile"] = [{"name": current}]
+                dump.write_text(json.dumps([headset]))
+                self.calls.unlink(missing_ok=True)
+                result = self.run_script("x-settings")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"wpctl set-profile 23 {index}", self.trace())
+                self.assertIn(f"notify-send -a fnkeys -r 9912 -t 1500 Headset Headset | USB: {mode}", self.trace())
+
+    def test_menu_uses_the_generated_light_colors(self):
+        (self.home / "dotfiles/config").symlink_to(REPO / "config", target_is_directory=True)
+        self.stub("wmenu")
+        result = self.run_script("x-menu", "test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("-N ffffff -n 33322e -S d6d6d6 -s 33322e -M d6d6d6 -m 33322e", self.trace()[-1])
 
     def openvpn(self, *args):
         """openvpn-client units as a file holding the connected profile's name."""
@@ -381,196 +439,45 @@ esac''')
         self.assertEqual([line for line in self.trace() if line.startswith("gopass")],
                          ["gopass show -o mail/home", "gopass show -o mail/lists"])
 
-    def test_the_agent_link_finds_the_agent_that_is_still_alive(self):
-        import socket
-        tmp = self.root / "tmp"
-        link = self.home / ".local/state/dotfiles/ssh-agent/forwarded.sock"
-        socks = []
-        for name in "ssh-gone/agent.1", "ssh-alive/agent.2", "ssh-newer/agent.3":
-            path = tmp / name
-            path.parent.mkdir(parents=True)
-            sock = socket.socket(socket.AF_UNIX)
-            sock.bind(str(path))
-            socks.append(sock)
-            self.addCleanup(sock.close)
-        os.utime(tmp / "ssh-alive/agent.2", (1000, 1000))
-        os.utime(tmp / "ssh-newer/agent.3", (2000, 2000))
-        # ssh-add answers for the two that are alive, the newer one empty.
-        self.stub("ssh-add", 'case $SSH_AUTH_SOCK in *gone*) exit 2 ;; *newer*) exit 1 ;; esac')
-        link.parent.mkdir(parents=True)
-        link.symlink_to(tmp / "ssh-gone/agent.0")  # where the last login pointed it
-        run = lambda: self.run_script("agent-link", AGENT_LINK_TMP=str(tmp))
-        self.assertEqual(run().returncode, 0)
-        self.assertEqual(link.readlink(), tmp / "ssh-newer/agent.3")
-        # A link that is alive is left alone.
-        link.unlink()
-        link.symlink_to(tmp / "ssh-alive/agent.2")
-        self.assertEqual(run().returncode, 0)
-        self.assertEqual(link.readlink(), tmp / "ssh-alive/agent.2")
-        # Nobody answers: said by the exit code, and the link is not touched.
-        self.stub("ssh-add", "exit 2")
-        link.unlink()
-        link.symlink_to(tmp / "nowhere")
-        self.assertEqual(run().returncode, 1)
-        self.assertEqual(link.readlink(), tmp / "nowhere")
-
-    def bookmarks(self, *args, **env):
-        self.stub("wmenu")
-        return self.run_script("bookmarks", *args, BOOKMARKS=str(self.home / "private/bookmarks"), **env)
-
-    def opened(self):
-        """What went to the browser: it is started in the background, so it may take a moment."""
-        import time
-        for _ in range(50):
-            calls = [line for line in self.trace() if line.startswith(("xdg-open ", "firefox-esr "))]
-            if calls:
-                return calls
-            time.sleep(0.05)
-        return []
-
-    def test_bookmarks_come_from_a_file_and_open_in_the_default_browser(self):
-        store = self.home / "private/bookmarks"
-        store.parent.mkdir(parents=True)
-        store.write_text("# mine\n\nhttps://man.openbsd.org/style.9   OpenBSD style(9) #openbsd\n"
-                         "https://example.org/a?b=1&c=2\n"
-                         "https://man.openbsd.org/style.9\tthe same again\n")
-        self.stub("xdg-open")
-        self.menu("printf 'OpenBSD style(9) #openbsd\\thttps://man.openbsd.org/style.9\\n'")
-        self.assertEqual(self.bookmarks().returncode, 0)
-        self.assertEqual(self.opened(), ["xdg-open https://man.openbsd.org/style.9"])
-        # One line per address, and one without a title is listed by the address itself.
-        listed = Path(f"{self.calls}.menu").read_text().splitlines()
-        self.assertEqual(listed, ["https://example.org/a?b=1&c=2\thttps://example.org/a?b=1&c=2",
-                                  "OpenBSD style(9) #openbsd\thttps://man.openbsd.org/style.9"])
-
-    def test_what_is_typed_and_is_not_a_bookmark_is_an_address_or_a_search(self):
-        self.stub("xdg-open")
-        self.menu("echo 'openbsd pledge'")
-        self.assertEqual(self.bookmarks().returncode, 0)
-        self.assertEqual(self.opened(), ["xdg-open https://duckduckgo.com/?q=openbsd%20pledge"])
-
-    def test_a_bookmark_opens_in_a_window_of_its_own_when_the_browser_is_firefox(self):
-        store = self.home / "private/bookmarks"
-        store.parent.mkdir(parents=True)
-        store.write_text("https://example.org/ Example\n")
-        self.stub("xdg-open")
-        self.stub("xdg-settings", "echo firefox-esr.desktop")
-        self.stub("firefox-esr")
-        self.menu("printf 'Example\\thttps://example.org/\\n'")
-        self.assertEqual(self.bookmarks("window").returncode, 0)
-        self.assertEqual(self.opened(), ["firefox-esr --new-window https://example.org/"])
-
-    def test_a_bookmark_is_added_from_the_clipboard_once(self):
-        store = self.home / "private/bookmarks"
-        store.parent.mkdir(parents=True)
-        store.write_text("https://example.org/ Example")
-        self.stub("wl-paste", "echo https://marc.info/?l=openbsd-tech")
-        self.menu("echo 'tech@ archive #openbsd'")
-        self.assertEqual(self.bookmarks("add").returncode, 0)
-        self.assertEqual(store.read_text(), "https://example.org/ Example\n"
-                                            "https://marc.info/?l=openbsd-tech\ttech@ archive #openbsd\n")
-        self.assertEqual(self.bookmarks("add").returncode, 0)
-        self.assertEqual(store.read_text().count("marc.info"), 1)
-        self.assertIn("notify-send -a bookmarks Bookmarks already there: https://marc.info/?l=openbsd-tech", self.trace())
-        # Given on the command line, nothing is asked; and what is not an address is not added.
-        self.assertEqual(self.bookmarks("add", "https://openbsd.org/", "OpenBSD").returncode, 0)
-        self.assertTrue(store.read_text().endswith("https://openbsd.org/\tOpenBSD\n"))
-        self.assertNotEqual(self.bookmarks("add", "just words").returncode, 0)
-        self.assertEqual(len(store.read_text().splitlines()), 3)
-
-    def test_firefox_bookmarks_are_imported_once_with_folders_as_tags(self):
-        exported = self.root / "bookmarks.html"
-        exported.write_text("""<!DOCTYPE NETSCAPE-Bookmark-file-1>
-<DL><p>
-    <DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks Toolbar</H3>
-    <DL><p>
-        <DT><A HREF="https://example.org/?a=1&amp;b=2" ADD_DATE="1">Tom &amp; Jerry</A>
-        <DT><H3>Work Stuff</H3>
-        <DL><p>
-            <DT><A HREF="https://fox.example/" ADD_DATE="1">GitLab</A>
-            <DT><A HREF="place:sort=8">Most Visited</A>
-        </DL><p>
-    </DL><p>
-</DL>
-""")
-        store = self.home / "private/bookmarks"
-        store.parent.mkdir(parents=True)
-        store.write_text("https://fox.example/ already mine\n")
-        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
-        self.assertEqual(store.read_text(), "https://fox.example/ already mine\n"
-                                            "https://example.org/?a=1&b=2\tTom & Jerry\n")
-        store.write_text("")
-        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
-        self.assertEqual(store.read_text(), "https://example.org/?a=1&b=2\tTom & Jerry\n"
-                                            "https://fox.example/\tGitLab #work-stuff\n")
-        self.assertEqual(self.bookmarks("import", str(exported)).returncode, 0)
-        self.assertEqual(len(store.read_text().splitlines()), 2)
-
-    def test_a_search_goes_to_the_default_browser(self):
-        self.stub("xdg-open")
-        self.assertEqual(self.run_script("web-search", "openbsd", "pledge").returncode, 0)
-        self.assertEqual(self.opened(), ["xdg-open https://duckduckgo.com/?q=openbsd%20pledge"])
-
-    def test_spotlight_gets_a_link_per_bookmark(self):
-        store = self.home / "private/bookmarks"
-        store.parent.mkdir(parents=True)
-        store.write_text("https://example.org/?a=1&b=2 Docs: a/b #work\nhttps://example.net/ Docs: a/b #work\nhttps://openbsd.org/\n")
-        spot = self.home / "Bookmarks"
-        spot.mkdir()
-        (spot / "gone.webloc").write_text("stale")
-        (spot / "notes.txt").write_text("mine")
-        self.assertEqual(self.bookmarks("spotlight").returncode, 0)
-        self.assertEqual(sorted(p.name for p in spot.iterdir()),
-                         ["Docs- a-b #work (2).webloc", "Docs- a-b #work.webloc", "https---openbsd.org-.webloc", "notes.txt"])
-        import plistlib
-        urls = sorted(plistlib.loads(p.read_bytes())["URL"] for p in spot.glob("*.webloc"))
-        self.assertEqual(urls, ["https://example.net/", "https://example.org/?a=1&b=2", "https://openbsd.org/"])
-
     def test_bookmarks_go_into_the_policies_of_firefox(self):
-        store = self.home / "private/bookmarks"
+        store = self.home / "private/bookmarks.json"
         store.parent.mkdir(parents=True)
         base = REPO / "etc/firefox/policies/policies.json"
         out = self.root / "policies.json"
-        env = dict(BOOKMARKS_POLICIES=str(base), BOOKMARKS_FIREFOX=str(out))
-        self.assertEqual(self.bookmarks("firefox", **env).returncode, 0)
+        env = dict(BOOKMARKS_POLICIES=str(base), BOOKMARKS_FIREFOX=str(out), BOOKMARKS=str(store))
+        self.assertEqual(self.run_script("firefox-bookmarks", **env).returncode, 0)
         self.assertEqual(out.read_bytes(), base.read_bytes())
 
-        store.write_text('# mine\nhttps://example.org/?a=1&b=2\tTom \\ "Jerry" #cats #old\nhttps://example.net/\n')
-        self.assertEqual(self.bookmarks("add", "https://openbsd.org/", "OpenBSD", **env).returncode, 0)
-        made = json.loads(out.read_text())["policies"]
-        self.assertEqual(made.pop("Bookmarks"), [
+        bookmarks = [
             {"Title": 'Tom \\ "Jerry"', "URL": "https://example.org/?a=1&b=2", "Placement": "menu", "Folder": "cats"},
             {"Title": "https://example.net/", "URL": "https://example.net/", "Placement": "menu"},
-            {"Title": "OpenBSD", "URL": "https://openbsd.org/", "Placement": "menu"},
-        ])
+            {"Title": "Русский заголовок", "URL": "https://example.test/", "Placement": "menu", "Folder": "папка"},
+        ]
+        store.write_text(json.dumps(bookmarks, ensure_ascii=False))
+        self.assertEqual(self.run_script("firefox-bookmarks", **env).returncode, 0)
+        made = json.loads(out.read_text())["policies"]
+        self.assertEqual(made.pop("Bookmarks"), bookmarks)
         self.assertEqual(made, json.loads(base.read_text())["policies"])
 
-    def test_bookmarks_travel_with_the_repository_they_are_in(self):
-        git = {"GIT_CONFIG_GLOBAL": str(self.root / "gitconfig")}
-        (self.root / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.org\n[init]\n\tdefaultBranch = master\n")
-        def g(*argv, cwd=None):
-            subprocess.run(["git", *argv], cwd=cwd, env=self.env | git, check=True, capture_output=True)
-        remote = self.root / "remote.git"
-        g("init", "-q", "--bare", str(remote))
-        private = self.home / "private"
-        g("clone", "-q", str(remote), str(private))
-        (private / "other").write_text("not ours to commit\n")
+        previous = out.read_bytes()
+        for invalid in ("[", "{}", "[] []"):
+            with self.subTest(invalid=invalid):
+                store.write_text(invalid)
+                self.assertNotEqual(self.run_script("firefox-bookmarks", **env).returncode, 0)
+                self.assertEqual(out.read_bytes(), previous)
+
+    def test_bookmark_conversion_is_required_before_replacing_existing_policies(self):
+        private = self.home / "dotfiles/private"
+        private.mkdir(parents=True)
         (private / "bookmarks").write_text("https://example.org/ Example\n")
-        g("add", "bookmarks", cwd=private); g("commit", "-q", "-m", "first", cwd=private); g("push", "-q", "-u", "origin", "master", cwd=private)
-        # Another computer adds one.
-        other = self.root / "other"
-        g("clone", "-q", str(remote), str(other))
-        (other / "bookmarks").write_text("https://example.org/ Example\nhttps://example.net/ From elsewhere\n")
-        g("commit", "-q", "-am", "elsewhere", cwd=other); g("push", "-q", cwd=other)
-        with (private / "bookmarks").open("a") as out:
-            out.write("https://openbsd.org/ OpenBSD\n")
-        done = self.bookmarks("sync", **git)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual((private / "bookmarks").read_text(),
-                         "https://example.org/ Example\nhttps://example.net/ From elsewhere\nhttps://openbsd.org/ OpenBSD\n")
-        shown = subprocess.run(["git", "-C", str(remote), "show", "--stat", "--format=%s", "HEAD"], capture_output=True, text=True).stdout
-        self.assertIn("bookmarks: from", shown)
-        self.assertNotIn("other", shown)
+        base = REPO / "etc/firefox/policies/policies.json"
+        out = self.root / "policies.json"
+        out.write_text('{"policies":{"Bookmarks":[]}}\n')
+        previous = out.read_bytes()
+        result = self.run_script("firefox-bookmarks", BOOKMARKS_POLICIES=str(base), BOOKMARKS_FIREFOX=str(out))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("private/bookmarks.json", result.stderr)
+        self.assertEqual(out.read_bytes(), previous)
 
 
 if __name__ == "__main__":

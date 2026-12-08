@@ -1,4 +1,0 @@
-#!/bin/sh
-
-# kubectl delete -f, also available in noninteractive shells.
-exec kubectl delete -f "$@"

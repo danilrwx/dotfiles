@@ -48,7 +48,7 @@ exec "$@"
         path.chmod(0o755)
 
     def run_menu(self, **env):
-        return subprocess.run([REPO / "bin/x-ctl"], env=self.env | env,
+        return subprocess.run([REPO / "bin/x-settings"], env=self.env | env,
                               input="\n", capture_output=True, text=True, timeout=10)
 
     def test_kernel_profile_is_applied_after_opening_terminal(self):

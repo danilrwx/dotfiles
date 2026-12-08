@@ -53,15 +53,17 @@ headphones() {
 
 network() {
   local device address
-  device=$(ip -4 route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+  device=$(ip -j -4 route show default 2>/dev/null |
+    jq -r 'first(.[] | (.dev // .nexthops[]?.dev // empty))' 2>/dev/null)
   if [ -z "$device" ]; then row 'Connection' 'offline'; return; fi
   row 'Interface' "$device"
-  address=$(ip -4 -o addr show dev "$device" scope global | awk 'NR==1 {sub(/\/.*/, "", $4); print $4}')
+  address=$(ip -j -4 addr show dev "$device" scope global 2>/dev/null |
+    jq -r 'first(.[] | .addr_info[]? | .local // empty)' 2>/dev/null)
   [ -z "$address" ] || row 'IPv4' "$address"
 }
 
 calendar() {
-  local year month day bg='#000000' fg='#ffffff'
+  local year month day bg='#ffffff' fg='#33322e'
   # shellcheck source=/dev/null
   [ ! -r "$HOME/.config/dotfiles/theme/menu.sh" ] || . "$HOME/.config/dotfiles/theme/menu.sh"
   read -r year month day < <(date +'%Y %m %d')
@@ -96,7 +98,7 @@ calendar() {
 }
 
 status() {
-  local remaining l now
+  local remaining l
   read -r c st <<< "$(battery)"
   if [ -n "$c" ]; then
     remaining=$(LC_ALL=C upower -i /org/freedesktop/UPower/devices/DisplayDevice 2>/dev/null | awk '
@@ -116,12 +118,9 @@ status() {
     audio 'Microphone' @DEFAULT_AUDIO_SOURCE@
   fi
   if command -v bluetoothctl >/dev/null; then headphones; fi
-  if now=$(classical now 2>/dev/null) && [ -n "$now" ]; then
-    row 'Now playing' "$now"
-  fi
 
   printf '\n'
-  if command -v ip >/dev/null; then network; fi
+  if command -v ip >/dev/null && command -v jq >/dev/null; then network; fi
 
   printf '\n'
   if command -v free >/dev/null; then

@@ -55,10 +55,6 @@
         "Value": "blocked",
         "Status": "locked"
       },
-      "browser.bookmarks.autoExportHTML": {
-        "Value": true,
-        "Status": "locked"
-      },
       "browser.bookmarks.openInTabClosesMenu": {
         "Value": false,
         "Status": "default"
@@ -230,10 +226,6 @@
       "extensions.ml.enabled": {
         "Value": false,
         "Status": "locked"
-      },
-      "general.smoothScroll.msdPhysics.enabled": {
-        "Value": false,
-        "Status": "default"
       },
       "geo.enabled": {
         "Value": false,

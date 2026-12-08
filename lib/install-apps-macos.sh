@@ -57,12 +57,12 @@ install_firefox() {
 }
 
 # The policies live inside the app, so every run checks they are still there. They are
-# ours with the bookmarks added, which bin/bookmarks keeps up as they change.
+# ours with the bookmarks added, which bin/firefox-bookmarks keeps up as they change.
 firefox_policies() {
   for firefox_app in "$HOME/Applications/Firefox.app" /Applications/Firefox.app; do
     [ -d "$firefox_app" ] || continue
     BOOKMARKS_POLICIES=$PWD/etc/firefox/policies/policies.json \
-      BOOKMARKS_FIREFOX=$firefox_app/Contents/Resources/distribution/policies.json bin/bookmarks firefox
+      BOOKMARKS_FIREFOX=$firefox_app/Contents/Resources/distribution/policies.json bin/firefox-bookmarks
     return
   done
 }

@@ -2,38 +2,37 @@
 # Removable drives menu: pick one to mount it (udisksctl, no root), or to unmount it
 # and power it off before pulling it out.
 
-# ACTION, DEVICE, SIZE, LABEL, MOUNTPOINT, DISK per filesystem on a removable drive.
-mapfile -t rows < <(lsblk -J -p -o NAME,PKNAME,TYPE,RM,HOTPLUG,SIZE,LABEL,FSTYPE,MOUNTPOINT | jq -r '
-  [.blockdevices[] | ., (.children // [])[] ] | .[]
-  | select((.rm or .hotplug) and .fstype != null and (.type == "part" or .type == "disk"))
-  | [(if .mountpoint then "unmount" else "mount" end), .name, .size, (.label // "-"), (.mountpoint // ""), (.pkname // .name)]
-  | @tsv')
-if [ ${#rows[@]} -eq 0 ]; then
+drives=$(lsblk -J -p -o NAME,PKNAME,TYPE,RM,HOTPLUG,SIZE,LABEL,FSTYPE,MOUNTPOINT | jq -ce '
+  [.blockdevices[] | ., .children[]?
+   | select((.rm or .hotplug) and .fstype != null and (.type == "part" or .type == "disk"))
+   | {name, size, mountpoint, label: (.label // "-"), disk: (.pkname // .name),
+      action: (if .mountpoint then "unmount" else "mount" end)}
+   | .menu = ([.action, .name, .size, .label, (.mountpoint // "")] | @tsv | gsub("\t"; " "))]') || exit 1
+if [ "$drives" = '[]' ]; then
   notify-send -a drives "No drives" "nothing removable is plugged in"
   exit 0
 fi
 
-# A row as the menu shows it, without the disk.
-menu_line() { cut -f1-5 <<< "$1" | tr '\t' ' '; }
+pick=$(jq -r '.[].menu' <<< "$drives" | "$HOME/dotfiles/bin/x-menu" drives) || exit 0
+# NUL separators keep spaces, tabs and empty values intact in the selected fields.
+mapfile -d '' -t selected < <(jq -j --arg pick "$pick" '
+  first(.[] | select(.menu == $pick)) | (.action, .name, .label, .disk) | ., "\u0000"' <<< "$drives")
+[ "${#selected[@]}" -ne 0 ] || exit 0
+action=${selected[0]}
+device=${selected[1]}
+label=${selected[2]}
+disk=${selected[3]}
 
-pick=$(for row in "${rows[@]}"; do menu_line "$row"; done | "$HOME/dotfiles/bin/x-menu" drives) || exit 0
-
-for row in "${rows[@]}"; do
-  [ "$pick" = "$(menu_line "$row")" ] || continue
-  IFS=$'\t' read -r action device _ label _ disk <<< "$row"
-
-  if [ "$action" = mount ]; then
-    if output=$(udisksctl mount --no-user-interaction -b "$device" 2>&1); then
-      # "Mounted /dev/sdb1 at /media/user/LABEL"
-      notify-send -a drives "$label" "${output##* at }"
-    else
-      notify-send -u critical -a drives "$label" "$output"
-    fi
-  elif output=$(udisksctl unmount --no-user-interaction -b "$device" 2>&1 &&
-    udisksctl power-off --no-user-interaction -b "$disk" 2>&1); then
-    notify-send -a drives "$label" "unmounted, can be pulled out"
+if [ "$action" = mount ]; then
+  if output=$(udisksctl mount --no-user-interaction -b "$device" 2>&1); then
+    # "Mounted /dev/sdb1 at /media/user/LABEL"
+    notify-send -a drives "$label" "${output##* at }"
   else
     notify-send -u critical -a drives "$label" "$output"
   fi
-  break
-done
+elif output=$(udisksctl unmount --no-user-interaction -b "$device" 2>&1 &&
+  udisksctl power-off --no-user-interaction -b "$disk" 2>&1); then
+  notify-send -a drives "$label" "unmounted, can be pulled out"
+else
+  notify-send -u critical -a drives "$label" "$output"
+fi

@@ -1,42 +1,17 @@
 #!/bin/sh
-# Shared desktop theme, including live palettes on Foot 1.27 and newer.
+# Apply the light desktop theme at login.
 set -eu
-current=$HOME/.config/dotfiles/theme
-mode=${1:-toggle}
-case $mode in
-  toggle) if [ "$(cat "$current/name" 2>/dev/null || true)" = light ]; then mode=dark; else mode=light; fi ;;
-  dark|light) ;;
-  *) echo 'Usage: x-theme [dark|light|toggle]' >&2; exit 1 ;;
-esac
-mkdir -p "${current%/*}"
-case $(uname -s) in
-  OpenBSD) ln -shf "$HOME/dotfiles/config/themes/$mode" "$current" ;;
-  *) ln -sfnT "$HOME/dotfiles/config/themes/$mode" "$current" ;;
-esac
-
-if [ "$mode" = light ]; then
-  signal=USR2
-  gtk=Adwaita
-  scheme=prefer-light
-else
-  signal=USR1
-  gtk=Adwaita-dark
-  scheme=prefer-dark
-fi
-# Older Foot versions have no handler for these signals.
-if foot --check-config --config /dev/null --override=initial-color-theme=dark >/dev/null 2>&1; then
-  pkill -"$signal" -x -u "$(id -u)" foot || true
-fi
+[ "$#" -eq 0 ] || { printf '%s\n' 'Usage: x-theme' >&2; exit 2; }
 if command -v gsettings >/dev/null; then
-  gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || true
-  gsettings set org.gnome.desktop.interface color-scheme "$scheme" || true
+  gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true
+  gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
 fi
 dunstctl reload || true
 case ${XDG_CURRENT_DESKTOP:-} in
   *labwc*)
-    desktop=#000000
+    desktop=
     # shellcheck source=/dev/null
-    . "$current/menu.sh"
+    . "$HOME/dotfiles/config/themes/light/menu.sh"
 
     if command -v systemd-run >/dev/null; then
       systemctl --user stop x-background.service 2>/dev/null || true
@@ -49,4 +24,3 @@ case ${XDG_CURRENT_DESKTOP:-} in
     fi
     labwc --reconfigure ;;
 esac
-printf '%s\n' "$mode"

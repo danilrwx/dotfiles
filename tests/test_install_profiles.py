@@ -74,7 +74,7 @@ debian_base && debian_desktop
         self.assertIn("systemctl enable --force greetd", calls)
         # Enabled is not enough: without this a system installed with no desktop boots to a console.
         self.assertIn("systemctl set-default graphical.target", calls)
-        # Firefox reads its policies through a link to the file bin/bookmarks keeps.
+        # Firefox reads its policies through a link to the file bin/firefox-bookmarks keeps.
         made = Path(self.env["HOME"]) / ".local/state/dotfiles/firefox-policies.json"
         self.assertIn(f"ln -sfn {made} /etc/firefox/policies/policies.json", calls)
         self.assertEqual(made.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())

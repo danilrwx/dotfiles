@@ -56,8 +56,8 @@ seed() {
 case $1 in
   setup) vm_start; seed; vm_run 'cd ~/dotfiles && ./install' ;;
   start) vm_start ;;
-  work) vm_start; vm_run -t 'mkdir -p ~/w && exec tmux new-session -A -s work -c ~/w' ;;
-  shell) vm_start; vm_run -t 'exec bash -l' ;;
+  work) vm_start; vm_run 'mkdir -p ~/w && exec tmux new-session -A -s work -c ~/w' ;;
+  shell) vm_start; vm_run 'exec bash -l' ;;
   status) vm_status ;;
   stop) vm_stop ;;
   rm) vm_rm ;;

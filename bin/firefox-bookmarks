@@ -1,0 +1,49 @@
+#!/bin/sh
+# Render Firefox policies with bookmarks from the private list.
+set -eu
+
+case "$#:${1:-}" in
+  0:) ;;
+  1:-h|1:--help) printf '%s\n' 'Usage: firefox-bookmarks'; exit 0 ;;
+  *) printf '%s\n' 'Usage: firefox-bookmarks' >&2; exit 2 ;;
+esac
+
+base=${BOOKMARKS_POLICIES:-$HOME/dotfiles/etc/firefox/policies/policies.json}
+[ -f "$base" ] || exit 0
+out=${BOOKMARKS_FIREFOX:-}
+if [ -z "$out" ]; then
+  case $(uname -s) in
+    Darwin)
+      for app in "$HOME/Applications/Firefox.app" /Applications/Firefox.app; do
+        [ -d "$app" ] && out=$app/Contents/Resources/distribution/policies.json && break
+      done
+      [ -n "$out" ] || exit 0
+      ;;
+    *)
+      out=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/firefox-policies.json
+      ;;
+  esac
+fi
+src=${BOOKMARKS:-$HOME/dotfiles/private/bookmarks.json}
+if [ ! -f "$src" ] && [ -z "${BOOKMARKS:-}" ] && [ -s "$HOME/dotfiles/private/bookmarks" ]; then
+  printf '%s\n' 'Convert private/bookmarks to a JSON array in private/bookmarks.json.' >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$out")"
+rendered=$(mktemp "$out.XXXXXXXX")
+trap 'rm -f -- "$rendered"' 0
+if [ -f "$src" ]; then
+  if ! command -v jq >/dev/null 2>&1; then
+    printf '%s\n' 'firefox-bookmarks requires jq to merge the bookmarks.' >&2
+    exit 1
+  fi
+  jq -e --slurpfile bookmarks "$src" '
+    if ($bookmarks | length) == 1 and ($bookmarks[0] | type) == "array"
+    then .policies.Bookmarks = $bookmarks[0]
+    else error("the bookmarks file must contain one JSON array")
+    end' "$base" > "$rendered"
+else
+  cat "$base" > "$rendered"
+fi
+if ! cmp -s "$rendered" "$out"; then mv -f -- "$rendered" "$out"; fi

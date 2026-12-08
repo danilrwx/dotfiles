@@ -1,7 +1,0 @@
-#!/bin/sh
-
-# ls -lah, also available in noninteractive shells.
-if [ -t 1 ] && ls --color=auto -d . >/dev/null 2>&1; then
-  set -- --color=auto "$@"
-fi
-exec ls -lah "$@"

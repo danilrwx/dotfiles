@@ -27,7 +27,6 @@ class LauncherTest(unittest.TestCase):
             scripts = {
                 helpers / "x-menu": 'cat >/dev/null\nprintf "%s\\n" "$MENU_VALUE"',
                 helpers / "clip": 'echo clip >> "$FORBIDDEN"',
-                helpers / "web-url": 'echo search >> "$FORBIDDEN"',
                 stubs / "gtk-launch": 'printf "%s\\n" "$1" > "$RESULT"',
                 stubs / "launcher-test-command": 'printf "%s\\n" "$1" > "$RESULT"',
                 stubs / "xdg-open": 'echo browser >> "$FORBIDDEN"',

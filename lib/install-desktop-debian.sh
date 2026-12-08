@@ -7,7 +7,7 @@ debian_desktop() {
     wl-clipboard grim slurp xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-utils \
     dunst libnotify-bin libgtk-3-bin libglib2.0-bin brightnessctl dbus-user-session \
     pipewire-audio pipewire-alsa pipewire-pulse wireplumber libspa-0.2-bluetooth bluez alsa-utils \
-    alsa-ucm-conf upower opendoas fonts-noto-color-emoji fonts-noto-cjk mpv socat || return
+    alsa-ucm-conf upower opendoas fonts-noto-color-emoji fonts-noto-cjk || return
 
   install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" || return
   put /etc/greetd/config.toml 644 etc/greetd/debian.toml || return
@@ -22,14 +22,14 @@ debian_desktop() {
   done
 }
 
-# The policies Firefox reads are ours with the bookmarks added (bookmarks firefox): a
-# file of the user's own, which bin/bookmarks rewrites as they change. /etc only points
+# The policies Firefox reads are ours with the bookmarks added (firefox-bookmarks): a
+# file of the user's own, which bin/firefox-bookmarks rewrites as they change. /etc only points
 # at it.
 firefox_policies_link() {
   firefox_made=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/firefox-policies.json
   firefox_etc=/etc/firefox/policies/policies.json
   jq -e . etc/firefox/policies/policies.json >/dev/null || return
-  BOOKMARKS_POLICIES=$PWD/etc/firefox/policies/policies.json bin/bookmarks firefox || return
+  BOOKMARKS_POLICIES=$PWD/etc/firefox/policies/policies.json bin/firefox-bookmarks || return
   jq -e . "$firefox_made" >/dev/null || return
   if [ "$(readlink "$firefox_etc" 2>/dev/null)" = "$firefox_made" ]; then return 0; fi
   if admin test -e "$firefox_etc" || admin test -L "$firefox_etc"; then backup "$firefox_etc" root || return; fi

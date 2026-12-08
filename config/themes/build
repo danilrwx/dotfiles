@@ -1,10 +1,10 @@
 #!/bin/sh
-# Fill templates/ with each theme's colors. Run after changing a palette or a template:
+# Fill templates/ with the light theme's colors. Run after changing a palette or a template:
 #
 #   config/themes/build          rewrite the theme files
 #   config/themes/build --check  only tell whether they are up to date
 #
-# A theme's colors are its Foot palette (background, foreground, selection) plus its
+# The theme's colors are its Foot palette (background, foreground, selection) plus its
 # colors file. Templates name them as @color@.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -22,6 +22,7 @@ fill_script() {
     foot && $1 == "background" { print "s/@background@/#" $2 "/g" }
     foot && $1 == "foreground" { print "s/@foreground@/#" $2 "/g" }
     foot && $1 == "selection-background" { print "s/@selection@/#" $2 "/g" }
+    foot && $1 == "selection-foreground" { print "s/@selection_foreground@/#" $2 "/g" }
     !foot && /^[a-z_]+=/ { print "s/@" $1 "@/#" $2 "/g" }
   ' "$1" "$2"
 }
@@ -43,15 +44,10 @@ render() {
   fi
 }
 
-for theme in dark light; do
-  case $theme in
-    dark) foot=config/foot/pastel.ini ;;
-    light) foot=config/themes/light/foot.ini ;;
-  esac
-  fill_script "$foot" "config/themes/$theme/colors" > "$tmp/fill.sed"
-  for file in dunst.conf gtk.css labwc-themerc menu.sh; do
-    render "$file" "config/themes/$theme/$file"
-  done
+theme=config/themes/light
+fill_script "$theme/foot.ini" "$theme/colors" > "$tmp/fill.sed"
+for file in dunst.conf gtk.css labwc-themerc menu.sh; do
+  render "$file" "$theme/$file"
 done
 
 exit "$stale"

@@ -160,51 +160,6 @@ function! UpdateTags() abort
 endfunction
 command! Tags call UpdateTags()
 
-" :GoDoc, K in Go: go doc in a popup at the cursor. Explicit package/type names work;
-" local variable types are not inferred.
-function! GoDoc(query) abort
-  let query = empty(a:query) ? matchstr(expand('<cexpr>'), '\h\w*\%(\.\h\w*\)*') : a:query
-  let args = join(map(split(query), {_, arg -> shellescape(arg)}), ' ')
-  let command = 'go doc -C ' .. shellescape(expand('%:p:h')) .. ' ' .. args
-  let lines = systemlist(command)
-  if v:shell_error
-    echohl WarningMsg
-    echom join(lines, "\n")
-    echohl None
-    return 0
-  endif
-  if !exists('*popup_atcursor')
-    echo join(lines, "\n")
-    return 0
-  endif
-  let win = popup_atcursor(lines, {
-        \ 'maxheight': 20, 'maxwidth': min([100, &columns - 4]),
-        \ 'padding': [0,1,0,1], 'border': [1,1,1,1],
-        \ 'borderchars': ['─','│','─','│','╭','╮','╯','╰'],
-        \ 'highlight': 'DocPopup', 'borderhighlight': ['DocBorder'],
-        \ 'moved': 'any', 'mapping': 0, 'filter': 'GoDocFilter',
-        \})
-  return win
-endfunction
-command! -nargs=* GoDoc call GoDoc(<q-args>)
-
-" In the popup: Esc or q closes it, Ctrl-D/Ctrl-U and PageDown/PageUp scroll it.
-function! GoDocFilter(win, key) abort
-  if a:key ==# "\<Esc>" || a:key ==# 'q'
-    call popup_close(a:win)
-    return 1
-  endif
-  let direction = {"\<C-d>": 1, "\<C-u>": -1, "\<PageDown>": 1, "\<PageUp>": -1}
-  if !has_key(direction, a:key)
-    return 0
-  endif
-  let pos = popup_getpos(a:win)
-  let step = index(["\<C-d>", "\<C-u>"], a:key) >= 0 ? max([1, pos.core_height / 2]) : pos.core_height
-  let last = max([1, len(getbufline(winbufnr(a:win), 1, '$')) - pos.core_height + 1])
-  call popup_setoptions(a:win, {'firstline': min([last, max([1, pos.firstline + direction[a:key] * step])])})
-  return 1
-endfunction
-
 
 " ── 7. Clipboard ──────────────────────────────────────────────────────────────
 
@@ -291,7 +246,6 @@ augroup native_config
   autocmd FileType c,cpp setlocal omnifunc=ccomplete#Complete path+=/usr/include,/usr/local/include
   autocmd FileType go compiler go
   autocmd FileType go nnoremap <buffer> <silent> gd <C-]>
-  autocmd FileType go nnoremap <buffer> <silent> K <Cmd>GoDoc<CR>
   autocmd FileType markdown setlocal wrap linebreak
   autocmd BufRead,BufNewFile playbook.sh call PlaybookMappings()
 augroup END

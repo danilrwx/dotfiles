@@ -1,4 +1,0 @@
-#!/bin/sh
-
-# kubectl apply -f, also available in noninteractive shells.
-exec kubectl apply -f "$@"

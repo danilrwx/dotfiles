@@ -73,25 +73,25 @@ ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9
 KEYS
 }
 
-# Kitty follows the system appearance; its themes come from palettes written as Foot's.
-# Light is soft pastel (config/themes/light/pastel-light.ini), dark the same as Foot's.
+# Kitty uses the same light palette for every system appearance.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
   mkdir -p "$kitty_dir" || return
 
-  kitty_theme config/foot/pastel.ini "$kitty_dir/dark-theme.auto.conf" &&
-    kitty_theme config/themes/light/pastel-light.ini "$kitty_dir/light-theme.auto.conf" &&
+  kitty_theme config/themes/light/pastel-light.ini "$kitty_dir/light-theme.auto.conf" &&
+    link "$kitty_dir/light-theme.auto.conf" "$kitty_dir/dark-theme.auto.conf" &&
+    link "$kitty_dir/light-theme.auto.conf" "$kitty_dir/no-preference-theme.auto.conf" &&
     link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }
 
-# kitty_theme PALETTE FILE: a Foot [colors] section as a Kitty theme.
+# kitty_theme PALETTE FILE: Foot colors and cursor as a Kitty theme.
 kitty_theme() {
   kitty_tmp=$(mktemp "${2%/*}/.theme.XXXXXXXX") || return
   if ! awk -F '[= ]+' '
-    /^\[/ { colors = ($0 == "[colors]") }
-    !colors { next }
+    /^\[/ { section = $0 }
+    section == "[cursor]" && $1 == "color" { print "cursor", "#" $3; print "cursor_text_color", "#" $2 }
+    section != "[colors]" { next }
     $1 == "foreground" || $1 == "background" { print $1, "#" $2 }
-    $1 == "cursor" { print "cursor", "#" $3; print "cursor_text_color", "#" $2 }
     $1 ~ /^selection-(background|foreground)$/ { sub(/-/, "_", $1); print $1, "#" $2 }
     $1 ~ /^regular[0-7]$/ { print "color" substr($1, 8), "#" $2 }
     $1 ~ /^bright[0-7]$/ { print "color" (8 + substr($1, 7)), "#" $2 }
@@ -124,17 +124,11 @@ firefox_profiles() {
   done
 }
 
-# Link our preferences and remove the former stylesheet links in every profile.
+# Link our preferences in every initialized profile.
 firefox_configs() {
   while IFS= read -r firefox_profile; do
     [ -n "$firefox_profile" ] || continue
     link config/firefox/user.js "$firefox_profile/user.js" || return
-    for firefox_css in userChrome.css userContent.css; do
-      firefox_stylesheet=$firefox_profile/chrome/$firefox_css
-      if links_to "$firefox_stylesheet" "$HOME/dotfiles/config/firefox/chrome/$firefox_css"; then
-        rm -f -- "$firefox_stylesheet" || return
-      fi
-    done
   done <<PROFILES
 $(firefox_profiles)
 PROFILES

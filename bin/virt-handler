@@ -1,0 +1,29 @@
+#!/bin/sh
+# Pick a Kubernetes node, then read logs or forward its virt-handler debug port.
+
+usage() { printf '%s\n' 'Usage: virt-handler log [kubectl logs options] | virt-handler debug'; }
+
+case ${1:-} in
+  log|debug) action=$1; shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+if [ "$action" = debug ] && [ "$#" -ne 0 ]; then
+  usage >&2
+  exit 2
+fi
+
+namespace=d8-virtualization
+nodes=$(kubectl get node -o name) || exit $?
+node=$(printf '%s\n' "$nodes" | cut -d/ -f2 | fzf) || exit $?
+pods=$(kubectl get pod -n "$namespace" --field-selector "spec.nodeName=$node" -o name) || exit $?
+pod=$(printf '%s\n' "$pods" | awk '/^pod\/virt-handler-/ { print; exit }')
+if [ -z "$pod" ]; then
+  printf 'No virt-handler on %s.\n' "$node" >&2
+  exit 1
+fi
+
+case $action in
+  log) exec kubectl logs -n "$namespace" "$pod" "$@" ;;
+  debug) exec kubectl port-forward -n "$namespace" "$pod" 2345:2345 ;;
+esac

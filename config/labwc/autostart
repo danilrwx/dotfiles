@@ -15,6 +15,6 @@ else
     dunst &
 fi
 
-x-theme "$(cat "$HOME/.config/dotfiles/theme/name")"
+x-theme
 
 swayidle -w timeout 600 'x-lock' timeout 900 'wlopm --off \*' resume 'wlopm --on \*' before-sleep 'x-lock' &

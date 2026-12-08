@@ -8,30 +8,6 @@ desktop_configs_managed() {
   [ "$labwc_config" = "$(readlink -f "$HOME/dotfiles/config/labwc/rc.xml")" ]
 }
 
-foot_configs() {
-  foot_dir=$HOME/.config/foot
-  if ! foot --check-config --config /dev/null --override=initial-color-theme=dark >/dev/null 2>&1; then
-    link config/foot "$foot_dir"
-    return
-  fi
-
-  # Foot 1.27+ loads both palettes so running windows can switch by signal.
-  foot_settings=$(
-    sed 's@/theme/foot\.ini$@/theme/foot-modern.ini@' config/foot/foot.ini &&
-    sed 's/^\[colors\]$/[colors-dark]/' config/foot/pastel.ini &&
-    sed 's/^\[colors\]$/[colors-light]/' config/themes/light/foot.ini
-  ) || return
-  # An older Foot had the whole directory linked.
-  if [ -L "$foot_dir" ]; then backup "$foot_dir" || return; fi
-  mkdir -p "$foot_dir" || return
-  foot_config=$foot_dir/foot.ini
-  # Compare first: an unchanged run should not touch the directory.
-  if [ ! -L "$foot_config" ] && printf '%s\n' "$foot_settings" | cmp -s - "$foot_config"; then return 0; fi
-  foot_tmp=$(mktemp "$foot_dir/.foot.XXXXXXXX") || return
-  printf '%s\n' "$foot_settings" > "$foot_tmp" || { rm -f "$foot_tmp"; return 1; }
-  replace_file "$foot_tmp" "$foot_config"
-}
-
 labwc_configs() {
   labwc_dir=$HOME/.config/labwc
   for labwc_file in rc.xml autostart shutdown; do
@@ -41,12 +17,10 @@ labwc_configs() {
 }
 
 desktop_configs() {
-  if [ ! -e "$HOME/.config/dotfiles/theme" ]; then
-    link config/themes/dark "$HOME/.config/dotfiles/theme" || return
-  fi
+  link config/themes/light "$HOME/.config/dotfiles/theme" || return
 
   labwc_configs || return
-  foot_configs || return
+  link config/foot "$HOME/.config/foot" || return
 
   firefox_configs || return
   link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Quick settings on Super+X: sound, Bluetooth, music, VPN, drives, power, theme.
+# Quick settings on Super+X: sound, Bluetooth, VPN, drives and power.
 # Only what this machine has is offered.
 bin=$HOME/dotfiles/bin
 
@@ -12,32 +12,34 @@ card_error() { notify-send -a fnkeys -r 9912 -u critical "$1" "$2"; }
 
 # Sound
 
-# sound_devices Sink|Source: "ID<tab>NAME", the default first and marked "* ".
+# sound_devices Sink|Source: JSON devices with the default first and marked "* ".
 # Read from pw-dump: wpctl status hides the headset behind WirePlumber's own nodes.
 # Unplugged outputs (HDMI without a display) are skipped.
 sound_devices() {
-  pw-dump | jq -r --arg class "Audio/$1" --arg key "default.audio.$(echo "$1" | tr '[:upper:]' '[:lower:]')" '
-    ([.[] | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
+  pw-dump | jq -ce --arg kind "$1" '
+    ("default.audio." + ($kind | ascii_downcase)) as $key
+    | ([.[] | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
       | .metadata[] | select(.key == $key) | .value.name][0] // "") as $default
     | (map(select(.type == "PipeWire:Interface:Device"))
       | map({key: (.id | tostring), value: [.info.params.EnumRoute[]?]}) | from_entries) as $routes
-    | [.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == $class)
+    | [.[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == ("Audio/" + $kind))
       | .info.props as $p
       | ($p["node.name"] == $default) as $def
       | (($routes[$p["device.id"] | tostring] // []) | map(select(.devices | index($p["card.profile.device"])))) as $r
       | select($def or ($r | length) == 0 or any($r[]; .available != "no"))
-      | {def: $def, id, name: ($p["node.nick"] // $p["node.description"])}]
-    | sort_by(.def | not) | .[] | "\(.id)\t\(if .def then "* " else "  " end)\(.name)"'
+      | {def: $def, id, name: ($p["node.nick"] // $p["node.description"] // "")}
+      | .label = ((if .def then "* " else "  " end) + .name)]
+    | sort_by(.def | not)'
 }
 
 # sound Sink|Source TITLE: pick the default device.
 sound() {
-  sound_list=$(sound_devices "$1")
-  sound_name=$(printf '%s\n' "$sound_list" | cut -f2- | pick "$2") || exit 0
-  sound_id=$(printf '%s\n' "$sound_list" | awk -F '\t' -v name="$sound_name" '$2 == name {print $1; exit}')
-  [ -n "$sound_id" ] || exit 0
-
-  sound_name=${sound_name#[* ] }
+  sound_list=$(sound_devices "$1") || exit 1
+  sound_label=$(printf '%s\n' "$sound_list" | jq -r '.[].label' | pick "$2") || exit 0
+  sound_device=$(printf '%s\n' "$sound_list" | jq -ce --arg label "$sound_label" '
+    first(.[] | select(.label == $label))') || exit 0
+  sound_id=$(printf '%s\n' "$sound_device" | jq -r .id)
+  sound_name=$(printf '%s\n' "$sound_device" | jq -r .name)
   if wpctl set-default "$sound_id"; then
     card "Sound $2" "$sound_name"
   else
@@ -45,45 +47,35 @@ sound() {
   fi
 }
 
-# The Bluetooth headset as "ID|NAME|PROFILE|A2DP|HFP": its profile now and the best
-# profile of each kind. SBC-XQ wins for A2DP, though PipeWire ranks it lower.
-# "|" and not a tab: read would swallow an empty field.
+# Choose the opposite headset mode. Prefer SBC-XQ for A2DP, then use PipeWire's ranking.
 headset_info() {
-  pw-dump | jq -r '[.[] | select(.type == "PipeWire:Interface:Device" and .info.props["device.api"] == "bluez5")][0]
-    // empty | [.id, .info.props["device.description"], (.info.params.Profile[0].name // ""),
-    ([.info.params.EnumProfile[] | select(.name | startswith("a2dp-sink"))] | (map(select(.name | endswith("sbc_xq")))[0] // max_by(.priority)) | .index // ""),
-    ([.info.params.EnumProfile[] | select(.name | startswith("headset-head-unit"))] | max_by(.priority) | .index // "")]
-    | map(tostring) | join("|")'
+  pw-dump | jq -c '
+    first(.[] | select(.type == "PipeWire:Interface:Device" and .info.props["device.api"] == "bluez5"))
+    | ((.info.params.Profile[0].name // "") | startswith("headset-head-unit")) as $headphones
+    | (if $headphones then "a2dp-sink" else "headset-head-unit" end) as $prefix
+    | [.info.params.EnumProfile[]? | select(.name | startswith($prefix))] as $profiles
+    | (if $headphones then $profiles | map(select(.name | endswith("sbc_xq")))[0] else null end) as $preferred
+    | {id, name: .info.props["device.description"],
+       mode: (if $headphones then "headphones" else "handsfree" end),
+       target: (($preferred // ($profiles | max_by(.priority))).index)}'
 }
 
 # Flip the headset: headphones (good sound, no mic) or handsfree (with the mic).
 headset() {
-  headset_fields=$(headset_info)
-  if [ -z "$headset_fields" ]; then
+  headset_device=$(headset_info) || exit 1
+  if [ -z "$headset_device" ]; then
     card "Headset" "no Bluetooth headset"
     exit 0
   fi
-  IFS='|' read -r headset_id headset_name headset_profile headset_a2dp headset_hfp <<EOF
-$headset_fields
-EOF
-
-  case "$headset_profile" in
-    headset-head-unit*) headset_target=$headset_a2dp headset_mode=headphones ;;
-    *) headset_target=$headset_hfp headset_mode=handsfree ;;
-  esac
+  headset_id=$(printf '%s\n' "$headset_device" | jq -r .id)
+  headset_name=$(printf '%s\n' "$headset_device" | jq -r .name)
+  headset_mode=$(printf '%s\n' "$headset_device" | jq -r .mode)
+  headset_target=$(printf '%s\n' "$headset_device" | jq -r '.target // empty')
   if [ -z "$headset_target" ]; then
     card "Headset" "$headset_name has no $headset_mode mode"
     exit 0
   fi
   wpctl set-profile "$headset_id" "$headset_target" && card "Headset" "$headset_name: $headset_mode"
-}
-
-music() {
-  music_action=$(printf 'radio\nlocal\nstop\npause\nnext\n' | pick music) || exit 0
-  case "$music_action" in
-    radio|local|stop|pause|next)
-      music_error=$("$bin/classical" "$music_action" 2>&1) || card_error "Music" "$music_error" ;;
-  esac
 }
 
 # Offers only what would change the state; the state is the prompt.
@@ -143,6 +135,8 @@ power() {
   } | pick power) || exit 0
   [ -n "$power_pick" ] && [ "$power_pick" != "$power_current" ] || exit 0
 
+  # The arguments expand inside the shell started by Foot.
+  # shellcheck disable=SC2016
   exec foot -- sh -c '
     if "$1" set "$2"; then
       notify-send -a fnkeys -r 9912 -t 1500 "Power profile" "$2"
@@ -154,33 +148,24 @@ power() {
   ' sh "$bin/x-power" "$power_pick"
 }
 
-theme() {
-  theme_mode=$(printf 'dark\nlight\n' | pick theme) || exit 0
-  [ -z "$theme_mode" ] || "$bin/x-theme" "$theme_mode"
-}
-
 # What this machine can change.
 entries() {
   command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
   command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
-  if command -v mpv >/dev/null && command -v systemd-run >/dev/null; then printf 'music\n'; fi
   [ ! -x "$HOME/.local/bin/mihomo" ] || printf 'vless\n'
   [ -z "$("$bin/vpn-openvpn" list 2>/dev/null)" ] || printf 'openvpn\n'
   command -v udisksctl >/dev/null && printf 'drives\n'
   "$bin/x-power" available && printf 'power\n'
-  printf 'theme\n'
 }
 
 choice=$(entries | pick ctl) || exit 0
 case "$choice" in
-  bluetooth) exec "$bin/bt" ;;
+  bluetooth) exec "$bin/x-bluetooth" ;;
   output) sound Sink output ;;
   input) sound Source input ;;
   headset) headset ;;
-  music) music ;;
   vless) vless ;;
   openvpn) openvpn ;;
   drives) exec "$bin/x-drives" ;;
   power) power ;;
-  theme) theme ;;
 esac

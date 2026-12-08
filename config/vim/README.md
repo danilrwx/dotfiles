@@ -21,7 +21,7 @@ doas pkg_add vim-- fd
 
 Use packages for your installed OpenBSD release; availability and versions can
 vary with release and architecture. Text search uses `ugrep` when installed,
-otherwise `grep`. Install `zig` for Zig builds or `go` for Go documentation and builds.
+otherwise `grep`. Install `zig` for Zig builds or `go` for Go builds.
 
 ## Project navigation
 
@@ -65,11 +65,6 @@ Command-line completion uses a vertical popup menu. Tab opens it; Up/Down select
 | % | Also jumps between if/endif-style pairs and tags |
 | Ctrl-L | Clear search highlighting |
 | Space dd | Copy path:line, when a clipboard tool is available |
-| K in Go | Best-effort `go doc` popup |
-
-In the Go documentation popup, Ctrl-D/Ctrl-U scroll half a page and PageDown/PageUp
-scroll a full page. Esc or q closes it. With Vim mouse support enabled, the scrollbar
-also accepts mouse-wheel events.
 
 - Native autocomplete suggests words/tags, not types or project API members.
   Ctrl-N / Ctrl-P also trigger word completion. In C, Ctrl-X Ctrl-O uses Vim's
@@ -87,15 +82,3 @@ also accepts mouse-wheel events.
   Yanks remain in Vim registers when those tools/displays are absent.
 - In playbook.sh, Enter sends a line/selection to tmux. The target is
   `g:playbook_target` or `{last}`.
-
-## Go documentation limits
-
-`go doc` is a one-shot command, not a resident server. `:GoDoc os.Open` and
-`:GoDoc strings.Builder.WriteString` work for standard library declarations.
-`K` supplies the dotted expression at the cursor; `:GoDoc TypeName` looks in the
-current file's package. Imported aliases and local variable types are not
-resolved. For `cpu.Model`, explicitly supply the package/type, e.g.
-`:GoDoc example.org/project/pkg CPU.Model`. The popup command accepts explicit package and symbol arguments as well.
-
-No inline type errors, semantic rename, semantic references, code lens, signature
-help or type-aware completion. Compiler/build errors appear only when requested.
