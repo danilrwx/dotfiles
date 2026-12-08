@@ -309,8 +309,8 @@ _proxy_env; show
 esac''')
         self.messengers()
         run = self.root / "run"
-        # Through a login shell, for the PATH a bare tmux server does not have.
-        login = lambda name: f"""exec "${{SHELL:-/bin/sh}}" -lc 'exec "$0"' '{self.home}/.local/bin/{name}'"""
+        # A non-interactive login must still pass box's tools to both programs.
+        login = lambda name: f"""exec "${{SHELL:-/bin/sh}}" -lc 'export PATH="$HOME/.local/bin:$PATH"; exec "$0"' '{self.home}/.local/bin/{name}'"""
         self.assertEqual(self.chat("start", WINDOWS="").returncode, 0)
         self.assertIn(f"tmux new-session -d -s chat -n telega -e TUI_CHAT_STATUS_FILE={run}/chat/telega -e TELEGA_REACTIONS=emoji -e TUI_QUIT_COMMAND={self.home}/dotfiles/bin/tmux-chat back " + login("telega"),
                       self.trace())
