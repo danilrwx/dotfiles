@@ -1,0 +1,30 @@
+#!/bin/sh
+# Codex attaches a local image when it receives its path in a bracketed paste.
+set -eu
+
+pane=$1
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/codex-image.XXXXXXXX")
+image=$dir/image.png
+buffer=${dir##*/}
+
+cleanup() {
+  rm -f "$image"
+  rmdir "$dir"
+}
+trap cleanup EXIT
+
+PATH=$HOME/.local/bin:$PATH
+export PATH
+if ! { wl-paste --type image/png > "$image" 2>/dev/null && [ -s "$image" ]; } &&
+   ! { xclip -selection clipboard -o -t image/png > "$image" 2>/dev/null && [ -s "$image" ]; }; then
+  # Text and an empty clipboard are normal. Text paste is handled by the terminal.
+  exit 0
+fi
+
+printf '%s' "$image" | tmux load-buffer -b "$buffer" -
+if ! tmux paste-buffer -b "$buffer" -d -p -t "$pane"; then
+  tmux delete-buffer -b "$buffer" 2>/dev/null || :
+  exit 1
+fi
+# Leave the file available while the composer picks it up.
+trap - EXIT
