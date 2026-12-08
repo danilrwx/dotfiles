@@ -31,14 +31,12 @@ vm_go_tools() {
     log "Installing $vm_tool"
     GOFLAGS=-p=2 go install "$vm_tool" || return
   done <<'TOOLS'
-gopls golang.org/x/tools/gopls@v0.24.0
 gofumpt mvdan.cc/gofumpt@v0.12.0
 golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 crane github.com/google/go-containerregistry/cmd/crane@v0.22.1
 task github.com/go-task/task/v3/cmd/task@v3.54.0
 yq github.com/mikefarah/yq/v4@v4.54.3
 helm helm.sh/helm/v3/cmd/helm@v3.22.1
-k9s github.com/derailed/k9s@v0.51.0
 TOOLS
 }
 

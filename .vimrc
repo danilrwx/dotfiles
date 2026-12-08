@@ -3,7 +3,7 @@
 "    1. Basics          5. Finding          9. Autocommands
 "    2. Editing         6. Tags and Go     10. Keys
 "    3. Completion      7. Clipboard
-"    4. Colours         8. Playbook
+"    4. Display         8. Playbook
 
 
 " ── 1. Basics ─────────────────────────────────────────────────────────────────
@@ -11,7 +11,7 @@
 set nocompatible
 let mapleader = ' '
 filetype plugin indent on
-syntax enable
+syntax off
 
 set number
 set laststatus=0
@@ -21,6 +21,13 @@ set incsearch
 set undofile
 set undodir=~/.vim/undo//
 call mkdir(expand('~/.vim/undo'), 'p')
+
+" Store swap files and backups outside the directories being edited.
+let s:vim_state = (empty($XDG_STATE_HOME) ? expand('~/.local/state') : $XDG_STATE_HOME) .. '/vim'
+call mkdir(s:vim_state .. '/swap', 'p', 0700)
+call mkdir(s:vim_state .. '/backup', 'p', 0700)
+let &directory = escape(s:vim_state .. '/swap', ',') .. '//'
+let &backupdir = escape(s:vim_state .. '/backup', ',') .. '//'
 
 " Do not wait a full second after Esc for the rest of a key code.
 set ttimeout
@@ -38,9 +45,8 @@ silent! packadd! comment
 silent! packadd! matchit
 
 let g:netrw_banner = 0
+let g:netrw_cursor = 0
 let g:c_syntax_for_h = 1
-let g:markdown_syntax_conceal = 1
-let g:markdown_fenced_languages = ['bash=sh', 'sh', 'go', 'lua', 'python', 'json', 'yaml', 'vim', 'c', 'rust']
 
 
 " ── 2. Editing ────────────────────────────────────────────────────────────────
@@ -66,15 +72,11 @@ set pumheight=12
 set wildoptions=pum
 
 
-" ── 4. Colours ────────────────────────────────────────────────────────────────
+" ── 4. Display ────────────────────────────────────────────────────────────────
 
-" One theme (config/vim/colors/paper.vim): no colours of its own, the terminal's text
-" on the terminal's ground, so it suits any terminal theme. The end of a buffer is
-" blank: the theme has no colour to hide its ~ in.
-set notermguicolors
 set fillchars+=eob:\ 
-set runtimepath^=~/dotfiles/config/vim
-colorscheme paper
+highlight! link LineNr Normal
+highlight! link CursorLineNr Normal
 
 
 " ── 5. Finding ────────────────────────────────────────────────────────────────
@@ -158,31 +160,6 @@ function! UpdateTags() abort
 endfunction
 command! Tags call UpdateTags()
 
-" Go: the tags first, godef where they have nothing.
-function! GoTags(pattern, flags, info) abort
-  if exists('g:loaded_scip_tags') && !empty(&g:tagfunc) && &g:tagfunc !=# 'GoTags'
-    let indexed = call(function(&g:tagfunc), [a:pattern, a:flags, a:info])
-    if indexed isnot v:null
-      return indexed
-    endif
-  endif
-  if a:flags !~# 'c' || !executable('godef') || empty(expand('%:p'))
-    return v:null
-  endif
-  let offset = line2byte(line('.')) + col('.') - 2
-  let command = 'cd ' .. shellescape(expand('%:p:h')) .. ' && godef -json -i -f '
-        \ .. shellescape(expand('%:p')) .. ' -o ' .. offset
-  let output = system(command, join(getline(1, '$'), "\n") .. "\n")
-  if v:shell_error
-    echohl WarningMsg
-    echom trim(output)
-    echohl None
-    return []
-  endif
-  let pos = json_decode(output)
-  return [{'name': a:pattern, 'filename': pos.filename, 'cmd': string(pos.line)}]
-endfunction
-
 " :GoDoc, K in Go: go doc in a popup at the cursor. Explicit package/type names work;
 " local variable types are not inferred.
 function! GoDoc(query) abort
@@ -207,7 +184,6 @@ function! GoDoc(query) abort
         \ 'highlight': 'DocPopup', 'borderhighlight': ['DocBorder'],
         \ 'moved': 'any', 'mapping': 0, 'filter': 'GoDocFilter',
         \})
-  call setbufvar(winbufnr(win), '&syntax', 'go')
   return win
 endfunction
 command! -nargs=* GoDoc call GoDoc(<q-args>)
@@ -311,14 +287,12 @@ augroup native_config
 
   " Languages.
   autocmd BufRead,BufNewFile *.yaml,*.tpl setlocal filetype=helm
-  autocmd FileType helm setlocal syntax=yaml
   autocmd FileType c,cpp compiler gcc
   autocmd FileType c,cpp setlocal omnifunc=ccomplete#Complete path+=/usr/include,/usr/local/include
   autocmd FileType go compiler go
-  autocmd FileType go setlocal tagfunc=GoTags
   autocmd FileType go nnoremap <buffer> <silent> gd <C-]>
   autocmd FileType go nnoremap <buffer> <silent> K <Cmd>GoDoc<CR>
-  autocmd FileType markdown setlocal conceallevel=2 concealcursor= wrap linebreak
+  autocmd FileType markdown setlocal wrap linebreak
   autocmd BufRead,BufNewFile playbook.sh call PlaybookMappings()
 augroup END
 

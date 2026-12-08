@@ -30,8 +30,5 @@ user_pref("privacy.antitracking.isolateContentScriptResources", true);
 // Allow DRM-protected playback (Widevine).
 user_pref("media.eme.enabled", true);
 
-// Desktop palette for browser chrome and built-in pages.
-user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-
 // Keep inactive tabs loaded.
 user_pref("browser.tabs.unloadOnLowMemory", false);

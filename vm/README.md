@@ -73,7 +73,7 @@ cd ~/dotfiles && git pull && ./install --configs
 ```
 
 `./install` in the VM installs the development packages from Debian (Go,
-Clang, libbpf, kubectl, gh, glab and more), gopls, golangci-lint, helm, k9s and
+Clang, libbpf, kubectl, gh, glab and more), golangci-lint, helm and
 the other Go tools at pinned versions with `go install`, and Claude Code and
 Codex from npm. Update Debian, its kernel included, with `apt`. For a Go tool,
 raise its version in [`lib/install-vm.sh`](../lib/install-vm.sh) and rerun

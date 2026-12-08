@@ -7,6 +7,9 @@ Go reading. No ALE, plugin manager, external plugins or language servers.
 Options are applied to the native Vim filetypes of the files you open. File
 search uses fd and text search uses ugrep, with a grep fallback.
 
+Vim stores swap files and write backups under `~/.local/state/vim/`, or under
+`$XDG_STATE_HOME/vim/` when set.
+
 ## OpenBSD
 
 Use package Vim rather than the base system's vi (nvi). On OpenBSD-current the
@@ -18,45 +21,22 @@ doas pkg_add vim-- fd
 
 Use packages for your installed OpenBSD release; availability and versions can
 vary with release and architecture. Text search uses `ugrep` when installed,
-otherwise `grep`. Optional: `universal-ctags` for project navigation,
-`zig` for Zig builds, and `go` for Go documentation/builds.
-The OpenBSD Universal Ctags executable is named `uctags`:
-
-```sh
-uctags -R --languages=C,C++,Go,Zig --exclude=.git --exclude=build .
-```
-
-Run this explicitly from the project root and rerun when declarations change.
-Vim searches for `tags` up the current file's directory tree.
-OpenBSD's base ctags is a different implementation; do not assume it accepts `-R`.
+otherwise `grep`. Install `zig` for Zig builds or `go` for Go documentation and builds.
 
 ## Project navigation
 
 `./install` in the development VM installs `scip-tags`, `scip-go` and the `scip-tags` Vim package.
 Run `:Tags` (Space Shift-T) to refresh `tags`. For Go modules the command builds a
 SCIP index. Other languages can supply an `index.scip` in the project root.
-Projects without a SCIP index can use Universal Ctags if it is installed.
+Vim also reads existing `tags` files up the current file's directory tree.
 
 Ctrl-] jumps to the indexed definition, Ctrl-T returns, and Space t selects
 among matching names. `:ScipTagsReferences` puts indexed references in quickfix.
-For Go, `gd` also jumps to the indexed definition. When there is no SCIP match
-and `godef` is installed, Vim can query `godef` with the current buffer contents.
-
-To install godef, build it with `config/vim/godef/go.mod`, which updates the analysis
-dependency for Go 1.27 without changing upstream source:
-
-```sh
-cd ~/dotfiles/config/vim/godef
-mkdir -p ~/.local/bin
-GOWORK=off go build -mod=readonly -o ~/.local/bin/godef github.com/rogpeppe/godef
-```
+For Go, `gd` also jumps to the indexed definition.
 
 ## Theme
 
-One theme (`config/vim/colors/paper.vim`) with no colours of its own: the
-terminal's text on the terminal's ground, so it suits any terminal theme, light or
-dark. Keywords are bold, comments italic, the selection and the status line turned
-over (reverse).
+Code and Markdown display as plain text. The interface uses Vim's default colours.
 
 ## Keys and workflow
 
@@ -101,8 +81,8 @@ also accepts mouse-wheel events.
 - Go: `:make` runs `go build`; `gq` uses the bundled gofmt integration.
 - `:cnext` / `:cprevious` navigate build/search errors. The two share quickfix;
   `:colder` / `:cnewer` navigate earlier result lists.
-- Syntax and indentation use Vim's bundled files. YAML/TPL intentionally remain
-  Helm filetypes with YAML syntax; Markdown keeps conceal and word wrapping.
+- Indentation uses Vim's bundled filetype settings. YAML/TPL use the Helm
+  filetype, and Markdown wraps at word boundaries.
 - Plain yanks also copy through wl-copy on Wayland or xclip on X11, if present.
   Yanks remain in Vim registers when those tools/displays are absent.
 - In playbook.sh, Enter sends a line/selection to tmux. The target is

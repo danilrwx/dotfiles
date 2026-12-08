@@ -1,4 +1,4 @@
-# Configs every machine gets: Git, Vim, tmux, the shell; Kitty and Terminal on macOS; Firefox where it runs.
+# Configs every machine gets: Git, Vim, tmux, the shell; Kitty on macOS; Firefox where it runs.
 # shellcheck shell=sh
 
 base_configs() {
@@ -9,18 +9,15 @@ base_configs() {
   git_allowed_signers || return
   ssh_known_github || return
   if [ "${platform:-}" = macos ]; then
-    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs && terminal_configs && firefox_configs
+    link .zprofile "$HOME/.zprofile" && link .zshrc "$HOME/.zshrc" && kitty_configs && firefox_configs
     return
   fi
 
   for f in .profile .bash_profile .bashrc; do
     link "$f" "$HOME/$f" || return
   done
-  link config/ctags "$HOME/.config/ctags" || return
-  link config/nvim "$HOME/.config/nvim" || return
   link config/mutt "$HOME/.config/mutt" || return
   htop_monochrome || return
-  if [ -f /etc/dotfiles/dev-vm ]; then link config/k9s "$HOME/.config/k9s" || return; fi
 
   if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
 }
@@ -105,21 +102,6 @@ kitty_theme() {
   update_file "$kitty_tmp" "$2"
 }
 
-# Terminal.app has no theme per appearance: each of Kitty's palettes becomes a profile, and
-# the one for the appearance the system has right now opens by default. Terminal leaves
-# what is less than a line of the screen empty at the bottom: at 1.04 between the lines of
-# Iosevka 16 the laptop's screen is filled by whole lines.
-terminal_configs() {
-  osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Light' "$PWD/config/themes/light/pastel-light.ini" Iosevka 16 1.04 &&
-    osascript -l JavaScript lib/terminal-profile.js 'Dotfiles Dark' "$PWD/config/foot/pastel.ini" Iosevka 16 1.04 || return
-
-  terminal_default='Dotfiles Light'
-  if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = Dark ]; then terminal_default='Dotfiles Dark'; fi
-  defaults write com.apple.Terminal 'Default Window Settings' -string "$terminal_default" &&
-    defaults write com.apple.Terminal 'Startup Window Settings' -string "$terminal_default" || return
-  if pgrep -x Terminal >/dev/null; then log 'Restart Terminal (⌘Q) to apply its profiles.'; fi
-}
-
 # The private submodule, over SSH: needs a key in the agent or on disk.
 init_private() {
   if ! ssh-add -l >/dev/null 2>&1 &&
@@ -142,13 +124,17 @@ firefox_profiles() {
   done
 }
 
-# Our preferences and theme in every profile.
+# Link our preferences and remove the former stylesheet links in every profile.
 firefox_configs() {
   while IFS= read -r firefox_profile; do
     [ -n "$firefox_profile" ] || continue
     link config/firefox/user.js "$firefox_profile/user.js" || return
-    link config/firefox/chrome/userChrome.css "$firefox_profile/chrome/userChrome.css" || return
-    link config/firefox/chrome/userContent.css "$firefox_profile/chrome/userContent.css" || return
+    for firefox_css in userChrome.css userContent.css; do
+      firefox_stylesheet=$firefox_profile/chrome/$firefox_css
+      if links_to "$firefox_stylesheet" "$HOME/dotfiles/config/firefox/chrome/$firefox_css"; then
+        rm -f -- "$firefox_stylesheet" || return
+      fi
+    done
   done <<PROFILES
 $(firefox_profiles)
 PROFILES

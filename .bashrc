@@ -39,17 +39,9 @@ if command -v dircolors >/dev/null && command ls --color=auto -d . >/dev/null 2>
   eval "$(dircolors -b | sed 's/;3\([12]\):/;9\1:/g')"
   alias ls='ls --color=auto'
 fi
-alias ll='ls -lah'
 alias so='source ~/.bashrc'
 alias sp='source ~/.profile'
 alias untar='tar -zxvf '
-# Neovim where ./install has put it; Vim with .vimrc elsewhere.
-if command -v nvim >/dev/null 2>&1; then
-  alias vi=nvim vim=nvim
-fi
-alias k=kubectl
-alias kaf='kubectl apply -f'
-alias kad='kubectl delete -f'
 
 # In the VM sudo is Lima's own tool; at the prompt it is doas.
 if [ -f /etc/dotfiles/dev-vm ]; then

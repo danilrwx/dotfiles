@@ -20,16 +20,7 @@ class MacOSTest(unittest.TestCase):
                               env=self.env | extra_env, text=True, capture_output=True, check=True)
 
     def darwin(self):
-        """macOS as --configs sees it. Terminal's profiles go to a log of calls."""
-        self.terminal_calls = self.root / "terminal-calls"
-        self.env["TERMINAL_CALLS"] = str(self.terminal_calls)
         self.tool("uname", "echo Darwin")
-        self.tool("osascript", 'printf "%s\\n" "osascript $*" >> "$TERMINAL_CALLS"')
-        self.tool("defaults", """
-if [ "$1" = read ]; then [ -z "${MAC_APPEARANCE:-}" ] || echo "$MAC_APPEARANCE"; exit; fi
-printf '%s\\n' "defaults $*" >> "$TERMINAL_CALLS"
-""")
-        self.tool("pgrep", "exit 1")
 
     def test_darwin_config_uses_the_root_zsh_vim_and_tmux_files(self):
         self.darwin()
@@ -361,17 +352,3 @@ EOF'''
         original_mtime = dark.stat().st_mtime_ns
         self.shell("./install --configs")
         self.assertEqual(dark.stat().st_mtime_ns, original_mtime)
-
-    def test_terminal_gets_both_palettes_and_opens_in_the_current_appearance(self):
-        self.darwin()
-        self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
-        repo = self.home / "dotfiles"
-        script = "osascript -l JavaScript lib/terminal-profile.js"
-        profiles = [f"{script} Dotfiles Light {repo}/config/themes/light/pastel-light.ini Iosevka 16 1.04",
-                    f"{script} Dotfiles Dark {repo}/config/foot/pastel.ini Iosevka 16 1.04"]
-        for appearance, default in (("", "Dotfiles Light"), ("Dark", "Dotfiles Dark")):
-            self.terminal_calls.unlink(missing_ok=True)
-            self.shell("./install --configs", MAC_APPEARANCE=appearance)
-            self.assertEqual(self.terminal_calls.read_text().splitlines(), profiles + [
-                f"defaults write com.apple.Terminal Default Window Settings -string {default}",
-                f"defaults write com.apple.Terminal Startup Window Settings -string {default}"])

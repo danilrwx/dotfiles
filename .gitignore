@@ -2,5 +2,3 @@
 *.swo
 *.log
 
-config/k9s/clusters
-

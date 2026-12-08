@@ -32,6 +32,12 @@ class VMInstallTest(unittest.TestCase):
         profile = self.home / "Library/Application Support/Firefox/Profiles/abc.default"
         profile.mkdir(parents=True)
         (profile / "prefs.js").write_text("")
+        dotfiles = self.home / "dotfiles/config/firefox"
+        chrome = profile / "chrome"
+        chrome.mkdir()
+        (chrome / "userChrome.css").symlink_to(dotfiles / "chrome/userChrome.css")
+        custom = chrome / "userContent.css"
+        custom.write_text("/* custom styles */\n")
         fresh = profile.with_name("fresh.default")
         fresh.mkdir()
         script = ". ./lib/install.sh; . ./lib/install-base-configs.sh; . ./lib/install-apps-macos.sh; install_firefox"
@@ -41,9 +47,9 @@ class VMInstallTest(unittest.TestCase):
         self.assertFalse(self.calls.exists())
         policies = app / "Contents/Resources/distribution/policies.json"
         self.assertEqual(policies.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
-        dotfiles = self.home / "dotfiles/config/firefox"
         self.assertEqual((profile / "user.js").readlink(), dotfiles / "user.js")
-        self.assertEqual((profile / "chrome/userChrome.css").readlink(), dotfiles / "chrome/userChrome.css")
+        self.assertFalse((chrome / "userChrome.css").is_symlink())
+        self.assertEqual(custom.read_text(), "/* custom styles */\n")
         self.assertFalse((fresh / "user.js").exists())
 
     def test_type_is_installed_on_amd64_once(self):
@@ -169,12 +175,12 @@ install_d8
     def test_guest_skips_tools_already_at_the_pinned_version(self):
         bin_dir = self.home / "go/bin"
         bin_dir.mkdir(parents=True)
-        (bin_dir / "k9s").write_text("")
-        (bin_dir / "k9s").chmod(0o755)
-        self.env["INSTALLED"] = "v0.51.0"
+        (bin_dir / "helm").write_text("")
+        (bin_dir / "helm").chmod(0o755)
+        self.env["INSTALLED"] = "v3.22.1"
         installs = [line for line in self.shell(self.GUEST).stdout.splitlines() if line.startswith("go install")]
-        self.assertNotIn("go install github.com/derailed/k9s@v0.51.0", installs)
-        self.assertIn("go install golang.org/x/tools/gopls@v0.24.0", installs)
+        self.assertNotIn("go install helm.sh/helm/v3/cmd/helm@v3.22.1", installs)
+        self.assertIn("go install mvdan.cc/gofumpt@v0.12.0", installs)
 
     def test_guest_refuses_root(self):
         result = self.shell(". ./lib/install.sh; . ./lib/install-vm.sh; id() { echo 0; }; vm_guest", check=False)

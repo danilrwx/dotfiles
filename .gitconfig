@@ -1,5 +1,5 @@
 [core]
-  # no editor here: $VISUAL, nvim where it is installed (.profile)
+  # Git gets its editor from $VISUAL.
   excludesfile = ~/.gitignore_global
 
 [user]

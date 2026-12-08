@@ -54,9 +54,4 @@ for theme in dark light; do
   done
 done
 
-# Vim and Firefox have a theme of ours only when light; dark is their own.
-render vim.vim config/themes/light/vim.vim
-render userChrome.css config/firefox/chrome/userChrome.css
-render userContent.css config/firefox/chrome/userContent.css
-
 exit "$stale"

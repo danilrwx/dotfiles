@@ -57,7 +57,6 @@ desktop_configs() {
     link "$HOME/.config/dotfiles/theme/gtk.css" "$HOME/.config/$g/gtk.css" || return
     link "$HOME/.config/dotfiles/theme/settings.ini" "$HOME/.config/$g/settings.ini" || return
   done
-  link config/fontconfig/fonts.conf "$HOME/.config/fontconfig/fonts.conf" || return
   [ "${platform:-}" = debian ] || return 0
   link config/xdg-desktop-portal/labwc-portals.conf "$HOME/.config/xdg-desktop-portal/labwc-portals.conf" || return
   link config/environment.d/ssh-askpass.conf "$HOME/.config/environment.d/ssh-askpass.conf" || return

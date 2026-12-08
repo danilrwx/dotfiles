@@ -8,10 +8,7 @@ PATH=$(printf '%s' "$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/.local/opt/npm/bin
 export PATH
 
 export XDG_CONFIG_HOME="$HOME/.config"
-# Neovim where ./install has put it (config/nvim), Vim elsewhere (.vimrc).
-if command -v nvim >/dev/null 2>&1; then EDITOR=nvim; else EDITOR=vim; fi
-VISUAL=$EDITOR
-export EDITOR VISUAL
+export EDITOR=vim VISUAL=vim
 if [ -z "${LANG:-}${LC_ALL:-}${LC_CTYPE:-}" ]; then
   export LANG=C.UTF-8
 fi
