@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The caller uses the selected path to change its own working directory.
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/ide.sh"
+# shellcheck source=lib/ide-dirs.sh
+. "$ide_bin/../lib/ide-dirs.sh"
+
+scope
+if [[ -z $in_git && $root -ef $HOME ]]; then
+  root=$(cd -P -- "$HOME/w" 2>/dev/null && pwd -P) ||
+    die "project directory unavailable: $HOME/w"
+fi
+scratch
+list_directories projects || exit
+choose directory "$root" directory || exit
+printf '%s\0%s\0' "${items[selected]}" "$root"

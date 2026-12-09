@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
+# shellcheck source=lib/ide-open.sh
+. "$ide_bin/../lib/ide-open.sh"
+
+usage() {
+  printf '%s\n' 'Usage: v | v [-l N] -- PATH | v new PATH'
+}
+
+absolute_file() {
+  local dir
+  dir=$(cd -P -- "${1%/*}/" && pwd -P) || return
+  path=${dir%/}/${1##*/}
+}
+
+new_file() {
+  local path=$1 directory extra
+  [[ -n $path && $path != */ ]] || die 'supply a file name'
+  if [[ $path != */* ]]; then
+    scratch
+    # shellcheck source=lib/ide-dirs.sh
+    . "$ide_bin/../lib/ide-dirs.sh"
+    list_directories visible || return
+    choose directory "$root" directory || return
+    directory=${items[selected]}
+    [[ -d $directory ]] || die "directory no longer exists: $directory"
+    read_reply 'Subdirectories (Enter to use this directory)> ' </dev/tty || return
+    extra=$reply
+    case /$extra/ in
+      //*|*/../*) [[ -z $extra ]] || die 'use relative subdirectories without ..' ;;
+    esac
+    path=${directory%/}/${extra:+$extra/}$path
+  else
+    [[ $path = /* ]] || path=$PWD/$path
+    directory=
+  fi
+  [[ ! -e $path && ! -L $path ]] || die "file already exists: $path"
+  printf 'New file: %q\n' "$path" >&2
+  read_reply 'Open new buffer? [y/N] ' </dev/tty || return
+  [[ $reply == [yY] ]] || return 1
+  editor_args
+  mkdir -p -- "${path%/*}/" || return
+  absolute_file "$path" || return
+  [[ ! -e $path && ! -L $path ]] || die "file already exists: $path"
+  if open_file "$path" '' new "${editor[@]}"; then
+    [[ -z $directory ]] || remember directory "$root" "$directory" || :
+  else
+    return 1
+  fi
+}
+
+scope
+items=() labels=() line=
+case ${1-} in
+  -h|--help) usage; exit 0 ;;
+  new) [[ $# -eq 2 ]] || die 'usage: v new PATH'; new_file "$2"; exit ;;
+  -l)
+    [[ $# -eq 4 && $2 =~ ^[1-9][0-9]*$ ]] || die 'usage: v -l N -- PATH'
+    line=$2
+    shift 2 ;;
+esac
+if [[ ${1-} == -- && $# -eq 2 && -n $2 ]]; then
+  path=$2
+  [[ $path = /* ]] || path=$PWD/$path
+  absolute_file "$path" || exit
+elif [[ $# -eq 0 ]]; then
+  scratch
+  if [[ -n $in_git ]]; then
+    git -C "$root" ls-files -z --cached --others --exclude-standard --deduplicate > "$tmp/files" || exit
+  else
+    (cd -- "$root" && find . -name .git -prune -o -type f -print0) > "$tmp/files" || exit
+  fi
+  while IFS= read -r -d '' path; do
+    path=${path#./}
+    [[ -f ${root%/}/$path ]] || continue
+    items+=("${root%/}/$path")
+    labels+=("$path")
+  done < "$tmp/files"
+  choose file "$root" file || exit
+  path=${items[selected]}
+else
+  usage >&2
+  exit 2
+fi
+[[ -f $path ]] || die "not a file: $path"
+editor_args
+open_file "$path" "$line" existing "${editor[@]}"

@@ -22,8 +22,11 @@ fi
 
 pane=$(tmux display-message -p '#{pane_id}')
 
-out=$(tmux list-panes -F '#{pane_id}' \
-  | while read -r p; do tmux capture-pane -pJ -t "$p" -S -200; done | extract \
+# A window linked to multiple sessions can list the same pane more than once.
+out=$(tmux list-panes -a -F '#{pane_id}' | awk '!seen[$0]++' \
+  | while read -r p; do
+      tmux capture-pane -pJ -t "$p" -S - 2>/dev/null || continue
+    done | extract \
   | fzf --no-color --no-sort --tac --height=100% --expect=tab,enter \
         --input-label=' extract ' \
         --header='Enter: Copy   Tab: Insert   Esc: Cancel') || exit 0

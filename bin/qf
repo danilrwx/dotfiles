@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
+
+case ${1-} in
+  -h|--help)
+    printf '%s\n' 'Usage: qf [next | prev | colder | cnewer | cfilter TEXT | cdo EX | cfdo EX]'
+    exit ;;
+esac
+scope
+[[ -n $in_git ]] || die 'run in a Git worktree'
+command -v python3 >/dev/null 2>&1 || die 'Python 3 is required for quickfix state'
+exec python3 "$ide_bin/../lib/ide-qf.py" browse "$root" "$@"

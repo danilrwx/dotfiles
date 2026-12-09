@@ -4,8 +4,8 @@ The only editor here: the root [`.vimrc`](../../.vimrc), linked to `~/.vimrc` by
 `./install`, for recent Vim 9.1/9.2, focused on C and Zig, with occasional
 Go reading. No ALE, plugin manager, external plugins or language servers.
 
-Options are applied to the native Vim filetypes of the files you open. File
-search uses fd and text search uses ugrep, with a grep fallback.
+Open files and run project searches from the [shell](../../README.md#work-from-the-shell).
+Use `/` and `?` to search within the current Vim buffer.
 
 Vim stores swap files and write backups under `~/.local/state/vim/`, or under
 `$XDG_STATE_HOME/vim/` when set.
@@ -16,12 +16,11 @@ Use package Vim rather than the base system's vi (nvi). On OpenBSD-current the
 terminal Vim build is the default flavour:
 
 ```sh
-doas pkg_add vim-- fd
+doas pkg_add vim--
 ```
 
 Use packages for your installed OpenBSD release; availability and versions can
-vary with release and architecture. Text search uses `ugrep` when installed,
-otherwise `grep`. Install `zig` for Zig builds or `go` for Go builds.
+vary with release and architecture. Install `zig` for Zig builds or `go` for Go builds.
 
 ## Project navigation
 
@@ -44,18 +43,13 @@ Command-line completion uses a vertical popup menu. Tab opens it; Up/Down select
 
 | Key | Action |
 |---|---|
-| Space f / Space F | Fuzzy `:find`; type, Tab, Enter |
 | Space b | List buffers, then choose with `:buffer` |
-| Space / | Search pattern with ugrep/grep, results in quickfix |
-| Space / in visual mode | Search the first selected line |
-| Space ? | Search the word under the cursor |
 | Space q | Toggle quickfix |
 | Space m | `:make` using the current buffer's compiler settings |
 | Space t | Choose a matching tag for the word under the cursor |
 | Space Shift-T | Generate/update the project's tags file |
 | Ctrl-] / Ctrl-T | Jump to tag / return |
 | gd / Ctrl-] in Go | Go to the indexed definition |
-| - | Browse the file's directory using netrw |
 | Shift-H / Shift-L | Previous / next buffer |
 | Alt-Q | Delete buffer |
 | ]q / [q, ]l / [l | Next / previous quickfix, location list entry; ]Q / [Q, ]L / [L jump to the last / first |

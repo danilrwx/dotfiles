@@ -8,7 +8,8 @@ PATH=$(printf '%s' "$HOME/dotfiles/bin:$HOME/.local/bin:$HOME/.local/opt/npm/bin
 export PATH
 
 export XDG_CONFIG_HOME="$HOME/.config"
-export EDITOR=vim VISUAL=vim
+export EDITOR="${EDITOR:-vim}"
+export VISUAL="${VISUAL:-$EDITOR}"
 if [ -z "${LANG:-}${LC_ALL:-}${LC_CTYPE:-}" ]; then
   export LANG=C.UTF-8
 fi

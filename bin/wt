@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
+
+[[ $# -le 1 ]] || die 'usage: wt [BRANCH]'
+case ${1-} in -h|--help) printf '%s\n' 'Usage: wt [BRANCH]'; exit ;; esac
+scope
+[[ -n $in_git ]] || die 'run in a Git worktree'
+# shellcheck source=lib/ide-worktrees.sh
+. "$ide_bin/../lib/ide-worktrees.sh"
+scratch
+list_worktrees
+target=
+if [[ $# -eq 1 ]]; then
+  for ((i=0; i<${#branches[@]}; i++)); do
+    if [[ ${branches[i]} == "$1" && -n $1 ]]; then
+      target=${items[i]}
+      break
+    fi
+  done
+  for branch in "${unavailable_branches[@]}"; do
+    [[ -z $1 || $branch != "$1" ]] || die "worktree unavailable for branch: $1"
+  done
+fi
+
+if [[ $# -eq 0 ]]; then
+  choose worktree "$common" worktree || exit
+  target=${items[selected]}
+elif [[ -z $target ]]; then
+  name=$1
+  [[ $name != -* ]] && git check-ref-format "refs/heads/$name" || die "invalid branch name: $name"
+  target=$main.worktrees/$name
+  [[ ! -e $target && ! -L $target ]] || die "worktree path already exists: $target"
+  if git show-ref --verify --quiet "refs/heads/$name"; then
+    git worktree add --no-guess-remote -- "$target" "$name" || exit
+  else
+    base=$(git rev-parse --verify HEAD) || exit
+    printf 'Creating %s from %s\n' "$name" "$base"
+    git worktree add --no-guess-remote -b "$name" -- "$target" "$base" || exit
+  fi
+fi
+target=$(cd -P -- "$target" && pwd -P) || exit
+target_common=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir) || exit
+[[ $(cd -P -- "$target_common" && pwd -P) == "$common" &&
+   $(git -C "$target" rev-parse --show-toplevel) == "$target" ]] ||
+  die "worktree is no longer available: $target"
+
+focus_worktree() (
+  local session owner window existing_owner='' existing_window='' git_dir key
+  session=$(tmux display-message -p -t "$TMUX_PANE" '#{session_id}') || return
+  [[ -n $session ]] || return 1
+  git_dir=$(git -C "$target" rev-parse --absolute-git-dir) || return
+  # The trailing slash prevents tmux interpreting an argument ending in ";".
+  printf -v key '%q %q/' "$target" "$git_dir"
+  # Serialize window creation if two shells ask for the same worktree.
+  tmux wait-for -L dotfiles-wt || return
+  trap 'tmux wait-for -U dotfiles-wt' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  tmux list-windows -a -F '#{session_id} #{window_id}' > "$tmp/windows" || return
+  while read -r owner window; do
+    [[ $(tmux show-options -wqv -t "$window" @dotfiles-worktree) == "$key" ]] || continue
+    if [[ $owner == "$session" ]]; then
+      tmux select-window -t "$session:$window"
+      return
+    fi
+    existing_window=$window existing_owner=$owner
+  done < "$tmp/windows"
+  if [[ -n $existing_window ]]; then
+    tmux link-window -d -s "$existing_owner:$existing_window" -t "$session:" &&
+      tmux select-window -t "$session:$existing_window"
+    return
+  fi
+  window=$(tmux new-window -dP -F '#{window_id}' -t "$session:" -c "$(tmux_cwd "$target")") || return
+  tmux set-option -w -t "$window" @dotfiles-worktree "$key" &&
+    tmux select-window -t "$session:$window"
+)
+
+if [[ -n ${TMUX:-} ]]; then
+  focus_worktree || exit
+  remember worktree "$common" "$target" || :
+else
+  cd -- "$target" || exit
+  remember worktree "$common" "$target" || :
+  exec bash -il
+fi

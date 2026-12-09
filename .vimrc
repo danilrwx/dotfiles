@@ -1,6 +1,6 @@
 " Vim: no external plugins or language servers.
 "
-"    1. Basics          5. Finding          9. Autocommands
+"    1. Basics          5. Quickfix          9. Autocommands
 "    2. Editing         6. Tags and Go     10. Keys
 "    3. Completion      7. Clipboard
 "    4. Display         8. Playbook
@@ -44,8 +44,6 @@ silent! packadd! cfilter
 silent! packadd! comment
 silent! packadd! matchit
 
-let g:netrw_banner = 0
-let g:netrw_cursor = 0
 let g:c_syntax_for_h = 1
 
 
@@ -79,60 +77,7 @@ highlight! link LineNr Normal
 highlight! link CursorLineNr Normal
 
 
-" ── 5. Finding ────────────────────────────────────────────────────────────────
-
-" :find, fuzzy, with fd where there is one.
-function! NativeFind(text, completing) abort
-  if !a:completing && filereadable(a:text)
-    return [a:text]
-  endif
-  if executable('fd')
-    let command = 'fd --type f --color never'
-  else
-    let command = "find . ! -name . -name '.*' -prune -o -type f -print"
-  endif
-  " A directory that cannot be read, or a file gone while it was walked, makes find
-  " fail without its other answers being wrong: only nothing at all is a failure.
-  let files = systemlist(command .. ' 2>/dev/null')
-  if v:shell_error && empty(files)
-    echoerr 'File search failed: ' .. command
-    return []
-  endif
-  call map(files, {_, path -> substitute(path, '^\./', '', '')})
-  return empty(a:text) ? files : matchfuzzy(files, a:text)
-endfunction
-if exists('+findfunc') && exists('*matchfuzzy')
-  set findfunc=NativeFind
-endif
-
-" :Grepq, with ugrep where there is one, into the quickfix list.
-if executable('ugrep')
-  let &grepprg = "ugrep -RInkj --tabs=1 --ignore-files --exclude='zz_generated*' --exclude-dir='generated'"
-  let &grepformat = '%f:%l:%c:%m,%f+%l+%c+%m,%-G%f|%l|%c|%m'
-else
-  let &grepprg = "grep -RInH --exclude-dir=.git --exclude='*zz_generated*' --exclude-dir='generated'"
-  let &grepformat = '%f:%l:%m'
-endif
-
-function! Grepq(pattern) abort
-  let command = &grepprg .. ' -- ' .. shellescape(a:pattern)
-  let lines = systemlist(command)
-  if v:shell_error > 1
-    echoerr join(lines, "\n")
-    return
-  endif
-  call setqflist([], ' ', {'title': command, 'lines': lines, 'efm': &grepformat})
-  belowright cwindow
-endfunction
-command! -nargs=+ Grepq call Grepq(<q-args>)
-
-function! SearchSelection() abort
-  normal! "zy
-  let text = get(split(getreg('z'), "\n"), 0, '')
-  if !empty(text)
-    call Grepq(text)
-  endif
-endfunction
+" ── 5. Quickfix ────────────────────────────────────────────────────────────────
 
 function! ToggleQuickfix() abort
   if !empty(filter(getwininfo(), {_, w -> w.quickfix && !w.loclist}))
@@ -230,11 +175,25 @@ endfunction
 
 " ── 9. Autocommands ───────────────────────────────────────────────────────────
 
+" A file opened from the shell enters history on read or first save.
+function! s:RememberShellFile() abort
+  if empty($DOTFILES_IDE_REMEMBER) || expand('%:p') !=# $DOTFILES_IDE_RECENT_FILE
+        \ || !filereadable($DOTFILES_IDE_RECENT_FILE)
+    return
+  endif
+  let args = [$DOTFILES_IDE_REMEMBER, 'file', $DOTFILES_IDE_RECENT_CONTEXT, $DOTFILES_IDE_RECENT_FILE]
+  call system(join(map(args, {_, arg -> shellescape(arg)}), ' '))
+  if v:shell_error == 0
+    unlet $DOTFILES_IDE_REMEMBER
+  endif
+endfunction
+
 augroup native_config
   autocmd!
 
   " Every buffer.
   autocmd BufReadPost * call RestorePosition()
+  autocmd BufReadPost,BufWritePost * call s:RememberShellFile()
   autocmd TextYankPost * call OnYank()
   " Trailing whitespace, except right behind the cursor while typing.
   autocmd VimEnter,WinNew * call matchadd('ErrorMsg', '\s\+\%#\@<!$')
@@ -257,7 +216,6 @@ augroup END
 nnoremap <C-d> <C-d>zz
 nnoremap <C-u> <C-u>zz
 nnoremap <C-l> <Cmd>nohlsearch<Bar>diffupdate<CR><C-l>
-nnoremap <silent> - <Cmd>Explore %:p:h<CR>
 
 " Buffers.
 nnoremap <silent> <A-q> <Cmd>bdelete<CR>
@@ -284,13 +242,8 @@ nnoremap <silent> [t <Cmd>execute v:count1 .. 'tprevious'<CR>
 nnoremap <silent> ]<Space> <Cmd>call append(line('.'), repeat([''], v:count1))<CR>
 nnoremap <silent> [<Space> <Cmd>call append(line('.') - 1, repeat([''], v:count1))<CR>
 
-" <leader>: find, search, tags, the rest.
-nnoremap <leader>f :find<Space>
-nnoremap <leader>F :find<Space>
+" <leader>: buffers, quickfix and tags.
 nnoremap <leader>b :ls<CR>:buffer<Space>
-nnoremap <leader>/ :Grepq<Space>
-nnoremap <silent> <leader>? <Cmd>call Grepq(expand('<cword>'))<CR>
-xnoremap <silent> <leader>/ :<C-u>call SearchSelection()<CR>
 nnoremap <silent> <leader>q <Cmd>call ToggleQuickfix()<CR>
 nnoremap <silent> <leader>t :tselect /<C-r><C-w><CR>
 nnoremap <silent> <leader>T <Cmd>Tags<CR>

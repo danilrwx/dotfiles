@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs the editor in the current terminal.
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/ide.sh"
+
+file=$1 line=$2 context=$3 mode=$4
+shift 4
+if [[ $mode == new ]]; then
+  [[ ! -e $file && ! -L $file ]] || die "file already exists: $file"
+else
+  [[ -f $file ]] || die "not a file: $file"
+fi
+
+# Editors may record the open as soon as the file is read or saved.
+# Editors without a hook are recorded when they exit successfully.
+export DOTFILES_IDE_RECENT_FILE=$file DOTFILES_IDE_RECENT_CONTEXT=$context
+export DOTFILES_IDE_REMEMBER="$ide_bin/../lib/ide-remember"
+# A hook that records the file early leaves a receipt so closing the editor
+# later does not take precedence over files opened in the meantime.
+if receipt=$(mktemp "${TMPDIR:-/tmp}/dotfiles-ide-open.XXXXXXXX" 2>/dev/null); then
+  trap 'rm -f -- "$receipt"' EXIT
+fi
+export DOTFILES_IDE_RECENT_RECEIPT=$receipt
+editor=("$@")
+[[ -z $line ]] || editor+=("+$line")
+"${editor[@]}" "$file" || exit
+[[ -s $receipt || ! -f $file ]] || remember file "$context" "$file" || :

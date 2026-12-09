@@ -4,7 +4,7 @@
 debian_base() {
   admin apt-get update &&
     admin apt-get install -y --no-install-recommends git libcap2-bin wget zip unzip curl file \
-      procps bash bash-completion tmux gnupg2 ugrep fzf jq fd-find openssh-client pass vim mutt
+      procps bash bash-completion tmux gnupg2 fzf jq openssh-client pass vim mutt
 }
 
 openbsd_base() {

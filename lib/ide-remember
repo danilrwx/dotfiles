@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/ide.sh"
+case $1 in
+  file) [[ -f $3 ]] || exit 1 ;;
+  directory) [[ -d $3 ]] || exit 1 ;;
+  *) exit 2 ;;
+esac
+remember "$@" || exit
+if [[ $1 == file && -n ${DOTFILES_IDE_RECENT_RECEIPT:-} ]]; then
+  printf 'recorded\n' > "$DOTFILES_IDE_RECENT_RECEIPT"
+fi

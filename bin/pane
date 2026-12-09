@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
+
+[[ -n ${TMUX:-} ]] || die 'run inside tmux'
+dir=$(pwd -P) || exit
+if [[ $# -eq 0 ]]; then
+  split_command "$dir"
+else
+  # The login profile and interactive .bashrc initialize SSH, box-env and
+  # shell functions such as codex. Keep command arguments separate.
+  bash_path=$(command -v bash) || exit
+  split_command "$dir" "$bash_path" -ilc '"$@"' bash "$@"
+fi

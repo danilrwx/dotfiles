@@ -9,6 +9,7 @@ HISTSIZE=10000
 SAVEHIST=10000
 setopt SHARE_HISTORY HIST_IGNORE_DUPS
 bindkey -e
+. "$HOME/dotfiles/config/shell/projects.sh"
 if [ -f /etc/dotfiles/dev-vm ]; then
     PROMPT='[%F{13}dev%f] '
 else

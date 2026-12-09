@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# shellcheck source=lib/ide.sh
+. "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
+# shellcheck source=lib/ide-open.sh
+. "$ide_bin/../lib/ide-open.sh"
+
+pattern=-F
+quickfix=
+location=(-n)
+usage='Usage: s [--qf] [-E|--regex] [--] QUERY'
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -E|--regex) pattern=-E ;;
+    --qf) quickfix=1 ;;
+    -h|--help) printf '%s\n' "$usage"; exit ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+  shift
+done
+[[ $# -eq 1 && -n $1 ]] || die "$usage"
+
+scope
+if [[ -n $quickfix ]]; then
+  [[ -n $in_git ]] || die 'quickfix requires a Git worktree'
+  command -v python3 >/dev/null 2>&1 || die 'Python 3 is required for quickfix state'
+  location+=(--column)
+fi
+scratch
+if [[ -n $quickfix ]]; then
+  : > "$tmp/search-start" || exit
+fi
+if [[ -n $in_git ]]; then
+  git -C "$root" grep --untracked --exclude-standard --no-color --no-heading -I "${location[@]}" -z \
+    "$pattern" -e "$1" -- ':(exclude,glob)**/generated/**' ':(exclude,glob)**/zz_generated*' \
+    > "$tmp/matches"
+else
+  (cd -- "$root" && grep -rInHZ --color=never --exclude-dir=.git --exclude-dir=generated \
+    --exclude='zz_generated*' "$pattern" -e "$1" -- .) > "$tmp/matches"
+fi
+case $? in
+  0) ;;
+  1) printf '%s\n' 's: no matches' >&2; exit 1 ;;
+  *) exit 2 ;;
+esac
+
+if [[ -n $quickfix ]]; then
+  python3 "$ide_bin/../lib/ide-qf.py" save "$root" "$pattern" "$1" "$tmp/search-start" < "$tmp/matches"
+  exit
+fi
+
+items=() labels=() lines=()
+while IFS= read -r -d '' path; do
+  if [[ -n $in_git ]]; then
+    IFS= read -r -d '' line && IFS= read -r content || die 'invalid Git search result'
+  else
+    IFS= read -r content || die 'invalid grep search result'
+    line=${content%%:*}
+    content=${content#*:}
+  fi
+  path=${path#./}
+  [[ -f ${root%/}/$path ]] || continue
+  items+=("${root%/}/$path")
+  lines+=("$line")
+  labels+=("$path:$line: $content")
+done < "$tmp/matches"
+
+choose file "$root" match || exit
+[[ ${lines[selected]} =~ ^[1-9][0-9]*$ ]] || die 'invalid search line'
+[[ -f ${items[selected]} ]] || die "file no longer exists: ${items[selected]}"
+editor_args
+open_file "${items[selected]}" "${lines[selected]}" existing "${editor[@]}"

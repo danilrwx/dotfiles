@@ -43,6 +43,9 @@ alias so='source ~/.bashrc'
 alias sp='source ~/.profile'
 alias untar='tar -zxvf '
 
+# shellcheck source=config/shell/projects.sh
+. "$HOME/dotfiles/config/shell/projects.sh"
+
 # In the VM sudo is Lima's own tool; at the prompt it is doas.
 if [ -f /etc/dotfiles/dev-vm ]; then
   sudo() { echo 'sudo is for Lima here: use doas.' >&2; return 1; }

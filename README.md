@@ -53,6 +53,81 @@ matching key into the agent with confirmation on every use
 `./install --configs` initializes `~/.ssh/allowed_signers` for local verification.
 If you already maintain that file, add new signing keys there as needed.
 
+## Work from the shell
+
+Enter the development VM with `box` and use `cd` to reach the repository. Open
+the task's worktree with `wt`, then use `v` and `s` to find files and search
+their contents.
+
+| Command | Action |
+|---|---|
+| `wt fix-receiver` | Open or focus the worktree for this exact local branch. If the branch is new, use the current HEAD and print its SHA. |
+| `wt` | From a subdirectory, return to the current worktree root. From the root, pick an existing worktree. |
+| `z` | Pick a directory and change to it in the current shell. |
+| `v` | Pick a file from the worktree, including saved untracked files that Git does not ignore. |
+| `v -- 'path with spaces.go'` | Open a known path relative to the current directory. |
+| `v -l 42 -- 'path with spaces.go'` | Open a known path at line 42. |
+| `v new 'new file.go'` | Pick a directory, optionally add subdirectories, then confirm the final path. |
+| `v new pkg/'new file.go'` | Confirm a path relative to the current directory and open a new buffer. |
+| `s 'a.b'` / `s -E 'a.b'` | Find literal text or an extended regular expression and open a selected match at its line. |
+| `pane [command [args...]]` | Open a shell or run a command beside the current pane, in the same directory. For example, `pane codex` or `pane make test`. |
+
+The worktree list puts branches first and detached worktrees last.
+New worktrees go under `<main-checkout>.worktrees/` next to the main checkout.
+Outside tmux, `wt` starts a shell in the selected worktree. Both `v` and
+`s` use the current terminal. Run `pane v` or `pane s QUERY` to pick and
+edit in a separate tmux pane.
+The editor comes from `VISUAL`, then `EDITOR`, then `vi`. To open at a given
+line, `v -l` and `s` pass `+N` before the path. If your editor uses a different
+syntax, set `VISUAL` or `EDITOR` to a wrapper that translates it. A new file
+appears when you save the buffer.
+Use separate worktrees for agents that edit in parallel.
+
+`z` lists directories in the current worktree. Outside Git it lists Git
+checkouts under the current directory, or under `~/w` when run from home.
+It shares directory history with `v new`. When `wt` returns to the worktree
+root, `z` remembers the directory you came from.
+
+From a subdirectory, `v` and `s` list candidates from the worktree root.
+Outside Git they start in the current directory. `s` skips `generated/` and
+`zz_generated*`. Recent choices appear first, with the full list still
+available to search. `pick` uses fzy if available, then fzf, then a numbered
+menu. Esc cancels the selection. If you already know the path, use
+`v -- PATH`.
+
+In tmux, `Prefix+Tab` searches tokens in the full scrollback of every pane on
+the server. Enter copies the selection. Tab inserts it in the pane where
+you opened the picker.
+
+Run builds and tests from the shell with the project's usual commands,
+such as `make` or `go test ./...`. See [Vim setup](config/vim/README.md)
+for editing, tags and code review.
+
+### Shell quickfix
+
+```sh
+s --qf old
+qf
+qf next
+qf cfilter KVVM
+qf colder
+qf cnewer
+qf cdo 's/old/new/gc'
+qf cfdo '%s/old/new/gc'
+```
+
+`qf` opens a selected result through `v`. Use `next` and `prev` to move within
+the current list. `cfilter` creates a list by matching literal text in the
+path or result. `colder` and `cnewer` restore a list and its position. Each
+worktree keeps up to ten lists in `$XDG_STATE_HOME/dotfiles/quickfix.sqlite3`
+(default `~/.local/state/dotfiles/quickfix.sqlite3`). If a file changed since
+the search, run `s --qf` again to get current line numbers.
+
+`cdo` and `cfdo` open an interactive Vim with a copy of the active list.
+Vim shows the prepared command and its entry or file count. Run `:QfApply`
+to execute it, then use Vim's write commands if you want to save the changes.
+Python 3 is required for shell quickfix. Vim is required for the batch edits.
+
 ## Layout
 
 - `install`, `lib/`: the installer for every host and the development VM.
@@ -106,7 +181,7 @@ from [`config/themes/templates`](config/themes/templates) using the
 Run `config/themes/build` after changing a color.
 Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
 Color Emoji as a fallback.
-The editor is Vim, configured by [`.vimrc`](.vimrc) ([notes](config/vim/README.md)).
+The default editor is Vim, configured by [`.vimrc`](.vimrc) ([notes](config/vim/README.md)).
 Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 
 Firefox loads bookmarks through its policies. Edit `private/bookmarks.json`, a
@@ -251,7 +326,7 @@ files with `sudo cp -p` or `doas cp -p` from the archive.
 ## Checks
 
 The tests use Python and expect Debian; run them in the development VM. The
-installer and scripts in `bin/` run without Python.
+installer runs without Python.
 GitHub Actions runs the same checks on every push
 ([`checks.yml`](.github/workflows/checks.yml)).
 

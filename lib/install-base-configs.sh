@@ -17,9 +17,7 @@ base_configs() {
     link "$f" "$HOME/$f" || return
   done
   link config/mutt "$HOME/.config/mutt" || return
-  htop_monochrome || return
-
-  if [ -x /usr/bin/fdfind ]; then link /usr/bin/fdfind "$HOME/.local/bin/fd" || return; fi
+  htop_monochrome
 }
 
 # allowed_signers, so Git can verify our own signatures. Written once, then yours.

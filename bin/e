@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Compatibility for the previous editor command.
+bin=${BASH_SOURCE[0]%/*}
+case ${1-} in
+  -h|--help) printf '%s\n' 'Usage: e [file | +line file | -g [-F] pattern]'; exit ;;
+  -g)
+    shift
+    if [[ ${1-} == -F ]]; then
+      shift
+      exec "$bin/s" -- "$@"
+    fi
+    exec "$bin/s" -E -- "$@" ;;
+  +[0-9]*) exec "$bin/v" -l "${1:1}" -- "${@:2}" ;;
+  --) exec "$bin/v" "$@" ;;
+esac
+if [[ $# -eq 0 ]]; then
+  exec "$bin/v"
+fi
+exec "$bin/v" -- "$@"
