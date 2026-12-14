@@ -77,6 +77,42 @@ class InstallerTest(unittest.TestCase):
         labwc.mkdir(parents=True)
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
 
+    def test_pomera_desktop_refresh(self):
+        script = """
+        set -e
+        platform=debian
+        pomera=1
+        . ./lib/install.sh
+        . ./lib/install-pomera.sh
+        . ./lib/install-session.sh
+        desktop_configs
+        desktop_configs
+        """
+        subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
+        config = self.home / ".config"
+        for destination, source in {
+            "foot": "foot",
+            "dotfiles/theme": "themes/light",
+            "labwc/rc.xml": "labwc/rc.xml",
+            "labwc/autostart": "pomera/autostart",
+            "labwc/environment": "pomera/environment",
+            "mpv/mpv.conf": "pomera/mpv.conf",
+        }.items():
+            self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
+        environment = (config / "labwc/environment").read_text()
+        self.assertIn("grp:rwin_toggle", environment)
+        self.assertIn("XCURSOR_THEME=Pomera", environment)
+        self.assertNotIn("altwin:menu_win", environment)
+        startup = (config / "labwc/autostart").read_text()
+        self.assertIn("foot -m &", startup)
+        self.assertIn("dunst &", startup)
+        self.assertNotIn("labwc -e", startup)
+        self.assertNotIn("xdg-desktop-portal", startup)
+        self.assertIn("ao=alsa", (config / "mpv/mpv.conf").read_text())
+        for path in ("xdg-desktop-portal", "gtk-3.0"):
+            self.assertFalse((config / path).exists())
+        self.assertFalse(self.calls.exists())
+
     def test_apply_and_repeat_are_idempotent(self):
         self.run_install("--configs")
         self.assertEqual((self.home / ".vimrc").readlink(), self.home / "dotfiles/.vimrc")

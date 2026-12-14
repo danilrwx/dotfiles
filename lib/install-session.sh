@@ -17,6 +17,10 @@ labwc_configs() {
 }
 
 desktop_configs() {
+  if [ "${pomera:-0}" = 1 ]; then
+    pomera_desktop
+    return
+  fi
   link config/themes/light "$HOME/.config/dotfiles/theme" || return
 
   labwc_configs || return

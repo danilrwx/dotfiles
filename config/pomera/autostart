@@ -1,0 +1,4 @@
+#!/bin/sh
+# The compositor owns the session, not the terminal.
+dunst &
+foot -m &
