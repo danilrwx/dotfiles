@@ -92,6 +92,7 @@ class InstallerTest(unittest.TestCase):
         config = self.home / ".config"
         for destination, source in {
             "foot": "foot",
+            "dunst/dunstrc": "dunst/dunstrc",
             "dotfiles/theme": "themes/light",
             "labwc/rc.xml": "labwc/rc.xml",
             "labwc/autostart": "pomera/autostart",
@@ -99,6 +100,9 @@ class InstallerTest(unittest.TestCase):
             "mpv/mpv.conf": "pomera/mpv.conf",
         }.items():
             self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
+        palette = config / "dunst/dunstrc.d/theme.conf"
+        self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
+        self.assertTrue(palette.samefile(REPO / "config/themes/light/dunst.conf"))
         environment = (config / "labwc/environment").read_text()
         self.assertIn("grp:rwin_toggle", environment)
         self.assertIn("XCURSOR_THEME=Pomera", environment)

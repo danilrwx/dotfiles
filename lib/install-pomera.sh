@@ -2,7 +2,7 @@
 pomera_host() {
   admin apt-get update &&
     admin apt-get install -y --no-remove --no-install-recommends git vim tmux htop curl bash-completion mutt \
-      greetd tuigreet labwc foot dunst libnotify-bin dbus-user-session wl-clipboard \
+      greetd tuigreet labwc foot wmenu libgtk-3-bin dunst libnotify-bin dbus-user-session wl-clipboard \
       mpv alsa-utils libgl1-mesa-dri xkb-data fonts-dejavu-mono fonts-noto-color-emoji unzip python3 adwaita-icon-theme &&
     install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 }
@@ -20,6 +20,7 @@ pomera_desktop() (
   link config/pomera/autostart "$HOME/.config/labwc/autostart"
   link config/labwc/rc.xml "$HOME/.config/labwc/rc.xml"
   link config/themes/light "$HOME/.config/dotfiles/theme"
+  dunst_configs || exit 1
   link config/foot "$HOME/.config/foot"
   link config/pomera/mpv.conf "$HOME/.config/mpv/mpv.conf"
 )

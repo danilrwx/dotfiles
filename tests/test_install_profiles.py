@@ -90,7 +90,8 @@ pomera_host && pomera_login
         result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
                                 capture_output=True, text=True, check=True, timeout=10)
         calls = result.stdout.splitlines()
-        self.assertTrue({"greetd", "tuigreet", "labwc", "foot", "dunst", "alsa-utils", "mutt"}
+        self.assertTrue({"greetd", "tuigreet", "labwc", "foot", "wmenu", "libgtk-3-bin",
+                         "dunst", "alsa-utils", "mutt"}
                         .issubset(calls[1].split()))
         self.assertTrue({"gopass", "openvpn", "mihomo", "anicli-ru", "firefox-esr", "pipewire-audio",
                          "xdg-desktop-portal-wlr", "xserver-xorg", "fbterm"}.isdisjoint(calls[1].split()))
