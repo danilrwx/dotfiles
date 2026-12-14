@@ -3,6 +3,10 @@
 # x-status battery: one battery-only check, invoked by the user timer once a minute.
 # Warning state lives in the runtime directory and resets while not discharging.
 export LC_NUMERIC=C   # wpctl prints 0.45; awk under ru_RU reads that as 0
+compact=0
+if [[ -r /proc/device-tree/model && $(tr -d '\000' </proc/device-tree/model) == *"Pomera DM250" ]]; then
+  compact=1
+fi
 text_mode=0
 if [ "${1:-}" = --text ]; then
   text_mode=1
@@ -22,6 +26,8 @@ battery() {
 row() {
   if [ "$text_mode" = 1 ]; then
     printf '%s: %s\n' "$1" "$2"
+  elif (( compact )); then
+    printf '<b>%-11s</b> %s\n' "$1" "$(printf '%s' "$2" | cut -c1-30 | sed 's/\&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
   else
     printf '<b>%s</b>\n%s\n' "$1" "$(printf '%s' "$2" | sed 's/\&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
   fi
@@ -101,7 +107,7 @@ status() {
   local remaining l
   read -r c st <<< "$(battery)"
   if [ -n "$c" ]; then
-    remaining=$(LC_ALL=C upower -i /org/freedesktop/UPower/devices/DisplayDevice 2>/dev/null | awk '
+    remaining=$( (( compact )) || LC_ALL=C upower -i /org/freedesktop/UPower/devices/DisplayDevice 2>/dev/null | awk '
       /time to (empty|full):/ {sub(/^.*:[[:space:]]*/, ""); gsub(/hours?/, "h");
         gsub(/minutes?/, "min"); gsub(/seconds?/, "s"); gsub(/[[:space:]]/, ""); print}')
     row 'Battery' "$c% · ${st,,}${remaining:+ · $remaining}"
@@ -165,6 +171,14 @@ if [ "$text_mode" = 1 ]; then
   date '+%H:%M %A, %e %B %Y'
   status
   exit
+fi
+
+if (( compact )); then
+  # Fit the clock, system status and six calendar weeks on a 600px display.
+  body=$(status | sed '/^$/d; /Dummy Output/d')
+  month=$(calendar | sed 's/line_height="1.35"/line_height="1.0"/; /^$/d')
+  exec notify-send -a x-status -r 9915 -t 10000 'Status' \
+    "$(printf '<b>%s</b>\n\n%s\n\n%s' "$(date +'%H:%M  %A, %-d %B')" "$body" "$month")"
 fi
 
 body=$(status)
