@@ -10,3 +10,9 @@ Run `./install` from the dotfiles checkout on the Japanese DM250 Debian SD image
 - Browser, portals, VPN, the private submodule and `anicli-ru` are not installed. Mutt's config is available, but this profile does not provision mail secrets.
 
 Use `git pull --ff-only` and then `./install --configs` to refresh user configuration without reinstalling packages or changing Greetd.
+
+## Bluetooth audio
+
+On a full install, `./install` adds [Cypress coexistence settings](https://github.com/raspberrypi/linux/issues/1402#issuecomment-413554448) to the original DM250 `/lib/firmware/brcm/brcmfmac43430-sdio.txt`. This reduced A2DP stutter in our test. Wi-Fi throughput can decrease during playback. Reboot to apply the settings.
+
+The installer skips missing files, symlinks and files with a different SHA-256 hash. `./install --configs` does not change firmware settings. To undo the change, restore the original file from the backup path the installer prints. Then reboot.

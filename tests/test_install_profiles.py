@@ -99,6 +99,7 @@ debian_base && debian_desktop
 admin() { printf '%s\\n' "$*"; }
 put() { printf '%s\\n' "$*"; }
 install_iosevka() { printf 'iosevka %s\\n' "$1"; }
+pomera_coexistence() { echo "coexistence $1"; }
 pomera_host && pomera_login
 """
         result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
@@ -112,9 +113,47 @@ pomera_host && pomera_login
                          "xdg-desktop-portal-wlr", "xserver-xorg", "fbterm", "labwc", "foot",
                          "wl-clipboard", "wmenu", "xwayland"}.isdisjoint(calls[1].split()))
         self.assertEqual(calls[2], f"iosevka {self.home}/.local/share/fonts")
-        self.assertEqual(calls[3:], ["/usr/local/bin/pomera-startx 755 etc/greetd/pomera-startx",
+        self.assertEqual(calls[3], "coexistence /lib/firmware/brcm/brcmfmac43430-sdio.txt")
+        self.assertEqual(calls[4:], ["/usr/local/bin/pomera-startx 755 etc/greetd/pomera-startx",
                                      "/etc/greetd/config.toml 644 etc/greetd/pomera.toml",
                                      "systemctl enable --force greetd", "systemctl set-default graphical.target"])
+
+    def test_pomera_coexistence_only_patches_stock_nvram_once(self):
+        nvram = self.root / "nvram"
+        script = """
+. ./lib/install.sh
+. ./lib/install-pomera.sh
+admin() { "$@"; }
+sha256sum() {
+  if [ "$(cat "$1")" = stock ]; then
+    echo f7ab3c146da63cd41ab3bc3b07b748704b606372b36930652eef3a1507ae8d99
+  else
+    command sha256sum "$1"
+  fi
+}
+pomera_coexistence "$1"
+"""
+        def apply():
+            subprocess.run(["sh", "-ec", script, "sh", nvram], cwd=REPO, env=self.env, check=True)
+
+        apply()
+        self.assertFalse(nvram.exists())
+        target = self.root / "shared"
+        target.write_text("stock")
+        nvram.symlink_to(target)
+        apply()
+        self.assertTrue(nvram.is_symlink())
+        nvram.unlink()
+        nvram.write_text("btc_mode=0")
+        apply()
+        self.assertEqual(nvram.read_text(), "btc_mode=0")
+        nvram.write_text("stock")
+        apply()
+        apply()
+        self.assertEqual(nvram.read_text().splitlines(),
+                         ["stock", "btc_mode=1", "btc_params8=0x4e20", "btc_params1=0x7530"])
+        backups = list(self.home.rglob("nvram"))
+        self.assertEqual([p.read_text() for p in backups], ["stock"])
 
     def test_pomera_greeter_starts_bspwm(self):
         config = (REPO / "etc/greetd/pomera.toml").read_text()

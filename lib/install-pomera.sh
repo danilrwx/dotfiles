@@ -7,8 +7,27 @@ pomera_host() {
       xserver-xorg-core xserver-xorg-input-libinput xinit xauth x11-xkb-utils x11-xserver-utils bspwm sxhkd xterm \
       suckless-tools jq xclip xdotool maim \
       mpv alsa-utils libgl1-mesa-dri xkb-data fonts-dejavu-mono fonts-noto-color-emoji unzip python3 adwaita-icon-theme &&
-    install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+    install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" &&
+    pomera_coexistence /lib/firmware/brcm/brcmfmac43430-sdio.txt
 }
+
+# Only patch the DM250 image's original Armbian NVRAM, never a shared symlink.
+pomera_coexistence() (
+  nvram=$1
+  if [ -L "$nvram" ] || [ ! -f "$nvram" ]; then return 0; fi
+  hash=$(sha256sum "$nvram") || return
+  case ${hash%% *} in
+    f7ab3c146da63cd41ab3bc3b07b748704b606372b36930652eef3a1507ae8d99) ;;
+    *) return 0 ;;
+  esac
+  tmp=$(mktemp) || return
+  trap 'rm -f "$tmp"' EXIT
+  cat "$nvram" > "$tmp" || return
+  # https://github.com/raspberrypi/linux/issues/1402#issuecomment-413554448
+  printf '\nbtc_mode=1\nbtc_params8=0x4e20\nbtc_params1=0x7530\n' >> "$tmp" || return
+  put "$nvram" 644 "$tmp" || return
+  log 'Reboot to apply the DM250 Wi-Fi and Bluetooth settings.'
+)
 
 pomera_login() {
   put /usr/local/bin/pomera-startx 755 etc/greetd/pomera-startx &&
