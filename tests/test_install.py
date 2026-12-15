@@ -7,7 +7,6 @@ import stat
 import subprocess
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -79,6 +78,12 @@ class InstallerTest(unittest.TestCase):
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
 
     def test_pomera_desktop_refresh(self):
+        config = self.home / ".config"
+        (config / "labwc").mkdir(parents=True)
+        (config / "labwc/autostart").symlink_to(self.home / "dotfiles/config/pomera/autostart")
+        (config / "labwc/rc.xml").symlink_to(self.home / ".local/share/dotfiles/pomera/rc.xml")
+        (config / "labwc/environment").write_text("personal")
+        (config / "foot").symlink_to(self.home / "dotfiles/config/foot")
         script = """
         set -e
         platform=debian
@@ -92,35 +97,22 @@ class InstallerTest(unittest.TestCase):
         subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
         config = self.home / ".config"
         for destination, source in {
-            "foot": "foot",
             "dunst/dunstrc": "dunst/dunstrc",
             "dotfiles/theme": "themes/light",
             "bspwm": "pomera/bspwm",
-            "labwc/autostart": "pomera/autostart",
-            "labwc/environment": "pomera/environment",
             "mpv/mpv.conf": "pomera/mpv.conf",
         }.items():
             self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
-        rc = config / "labwc/rc.xml"
-        self.assertEqual(rc.readlink(), self.home / ".local/share/dotfiles/pomera/rc.xml")
-        tree = ET.parse(rc)
-        for key in "hjkl":
-            self.assertIsNone(tree.find(f"keyboard/keybind[@key='W-S-{key}']"))
-            action = tree.find(f"keyboard/keybind[@key='W-{key}']/action")
-            self.assertEqual(action.get("name"), "SnapToEdge")
-        self.assertEqual({a.get("direction") for a in tree.findall(".//action[@name='SnapToEdge']")},
-                         {"left", "right", "up", "down"})
+        for name in ("foot", "labwc/autostart", "labwc/rc.xml"):
+            self.assertFalse(os.path.lexists(config / name))
+        self.assertEqual((config / "labwc/environment").read_text(), "personal")
         palette = config / "dunst/dunstrc.d/theme.conf"
         self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
         self.assertTrue(palette.samefile(REPO / "config/themes/light/dunst.conf"))
-        environment = (config / "labwc/environment").read_text()
-        self.assertIn("grp:rwin_toggle", environment)
-        self.assertIn("XCURSOR_THEME=Pomera", environment)
-        self.assertNotIn("altwin:menu_win", environment)
-        startup = (config / "labwc/autostart").read_text()
-        self.assertIn("foot -m &", startup)
+        startup = (config / "bspwm/bspwmrc").read_text()
+        self.assertIn("grp:rwin_toggle", startup)
+        self.assertIn("sxhkd -m 1", startup)
         self.assertIn("dunst &", startup)
-        self.assertNotIn("labwc -e", startup)
         self.assertNotIn("xdg-desktop-portal", startup)
         self.assertIn("ao=alsa", (config / "mpv/mpv.conf").read_text())
         for path in ("xdg-desktop-portal", "gtk-3.0"):

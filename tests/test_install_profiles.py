@@ -79,7 +79,7 @@ debian_base && debian_desktop
         self.assertIn(f"ln -sfn {made} /etc/firefox/policies/policies.json", calls)
         self.assertEqual(made.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
 
-    def test_pomera_installs_both_sessions_without_other_host_services(self):
+    def test_pomera_installs_bspwm_without_other_host_services(self):
         script = """
 . ./lib/install-pomera.sh
 admin() { printf '%s\\n' "$*"; }
@@ -90,23 +90,30 @@ pomera_host && pomera_login
         result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
                                 capture_output=True, text=True, check=True, timeout=10)
         calls = result.stdout.splitlines()
-        self.assertTrue({"greetd", "tuigreet", "labwc", "foot", "wmenu", "libgtk-3-bin",
+        self.assertTrue({"greetd", "tuigreet", "libgtk-3-bin",
                          "dunst", "alsa-utils", "mutt", "bspwm", "sxhkd", "xterm", "xinit",
                          "xserver-xorg-core", "xserver-xorg-input-libinput"}
                         .issubset(calls[1].split()))
         self.assertTrue({"gopass", "openvpn", "mihomo", "anicli-ru", "firefox-esr", "pipewire-audio",
-                         "xdg-desktop-portal-wlr", "xserver-xorg", "fbterm"}.isdisjoint(calls[1].split()))
+                         "xdg-desktop-portal-wlr", "xserver-xorg", "fbterm", "labwc", "foot",
+                         "wl-clipboard", "wmenu", "xwayland"}.isdisjoint(calls[1].split()))
         self.assertEqual(calls[2], f"iosevka {self.home}/.local/share/fonts")
         self.assertEqual(calls[3:], ["/usr/local/bin/pomera-startx 755 etc/greetd/pomera-startx",
                                      "/etc/greetd/config.toml 644 etc/greetd/pomera.toml",
                                      "systemctl enable --force greetd", "systemctl set-default graphical.target"])
 
-    def test_pomera_greeter_keeps_labwc_default(self):
+    def test_pomera_greeter_starts_bspwm(self):
         config = (REPO / "etc/greetd/pomera.toml").read_text()
-        for option in ("--cmd /usr/bin/labwc", "--sessions /usr/share/wayland-sessions",
+        for option in ("--cmd /usr/local/bin/pomera-startx",
                        "--xsessions /usr/share/xsessions", "--xsession-wrapper /usr/local/bin/pomera-startx"):
             self.assertIn(option, config)
-        self.assertNotIn("--remember-session", config)
+        self.assertNotIn("wayland-sessions", config)
+        self.assertNotIn("labwc", config)
+        fixture.InstallerTest.tool(self, "startx", 'printf "%s\\n" "$*"')
+        for args in ([], ["bspwm"]):
+            result = subprocess.run([REPO / "etc/greetd/pomera-startx", *args], env=self.env,
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.strip(), "/usr/bin/env bspwm -- -nolisten tcp -nocursor")
         for script in ("etc/greetd/pomera-startx", "config/pomera/bspwm/bspwmrc",
                        "config/pomera/bspwm/terminal"):
             path = REPO / script
