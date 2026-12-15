@@ -1,0 +1,6 @@
+[terminal]
+vt = 7
+
+[default_session]
+command = "tuigreet --time --remember --asterisks --sessions /usr/share/wayland-sessions --xsessions /usr/share/xsessions --xsession-wrapper /usr/local/bin/pomera-startx --cmd /usr/bin/labwc"
+user = "_greetd"

@@ -95,6 +95,7 @@ class InstallerTest(unittest.TestCase):
             "foot": "foot",
             "dunst/dunstrc": "dunst/dunstrc",
             "dotfiles/theme": "themes/light",
+            "bspwm": "pomera/bspwm",
             "labwc/autostart": "pomera/autostart",
             "labwc/environment": "pomera/environment",
             "mpv/mpv.conf": "pomera/mpv.conf",

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+unset WAYLAND_DISPLAY GDK_BACKEND QT_QPA_PLATFORM
+export XDG_SESSION_TYPE=x11
+exec startx /usr/bin/env "$@" -- -nolisten tcp -nocursor

@@ -1,0 +1,26 @@
+super + shift + q
+  bspc node -c
+super + {_,shift + }{h,j,k,l}
+  bspc node -{f,s} {west,south,north,east}
+super + f
+  bspc node -t ~fullscreen
+super + shift + space
+  bspc node -t ~floating
+# monocle: one window at a time, the next and back
+super + w
+  bspc desktop -l next
+super + Tab
+  bspc desktop -f last
+super + {_,shift + }{1-9,0}
+  bspc {desktop -f,node -d} '^{1-9,10}'
+
+# resize: grow with super+alt, shrink with super+alt+shift
+super + alt + {h,j,k,l}
+  bspc node -z {left -40 0,bottom 0 40,top 0 -40,right 40 0}
+super + alt + shift + {h,j,k,l}
+  bspc node -z {right -40 0,top 0 40,bottom 0 -40,left 40 0}
+
+super + Return
+  "$HOME/.config/bspwm/terminal"
+super + shift + e
+  bspc quit

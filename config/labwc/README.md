@@ -27,7 +27,8 @@ Run `./install` from the dotfiles checkout on the Japanese DM250 Debian SD image
 
 - Menu acts as Super; Menu+Return opens another Foot window. Caps acts as Ctrl, and 変換 switches US/Russian. Hold 無変換 for the Fn layer. The working keyd map is recorded in [`config/pomera/keyd.conf`](../pomera/keyd.conf); the installer does not overwrite the image's keyd or its `pomera-backlight` helper.
 - Foot uses the shared light palette and Iosevka. This does not activate a desktop theme. The pointer is transparent. Dunst handles notifications; Menu+N dismisses one.
-- `mpv` uses Wayland and ALSA. Connect USB headphones before opening `mpv`; `aplay -l` lists the available devices.
+- At the login prompt, press F3 to choose bspwm (Xorg) instead of Labwc. Menu+Return opens xterm, Menu+H/J/K/L focuses a neighbour, Menu+Shift+Q closes a window and Menu+Shift+E logs out.
+- `mpv` selects the display backend automatically and uses ALSA. Connect USB headphones before opening `mpv`; `aplay -l` lists the available devices.
 - Browser, portals, custom visual themes, VPN, the private submodule and `anicli-ru` are not installed. Mutt's config is available, but this profile does not provision mail secrets.
 
 Use `git pull --ff-only` and then `./install --configs` to refresh user configuration without reinstalling packages or changing Greetd.
