@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+unset WAYLAND_DISPLAY WAYLAND_SOCKET MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT GDK_BACKEND QT_QPA_PLATFORM
+export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=bspwm XDG_SESSION_DESKTOP=bspwm
+if [ "$#" -eq 0 ]; then set -- bspwm; fi
+exec startx /usr/bin/env "$@" -- -nolisten tcp

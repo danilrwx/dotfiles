@@ -1,4 +1,8 @@
 #!/bin/sh
 # Lock the screen. Always black: the displays are OLED or mini-LED.
+if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ]; then
+  # xss-lock starts i3lock for this session, including before suspend.
+  exec loginctl lock-session
+fi
 pgrep -x -u "$(id -u)" swaylock >/dev/null && exit 0
 exec swaylock -f -c 000000

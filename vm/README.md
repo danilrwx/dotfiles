@@ -142,9 +142,9 @@ in the VM, list the file under `sync` in the box target
 - **Text into the VM:** paste in the terminal.
 - **Text out of the VM:** yank in Vim, copy in tmux (mouse or `y`) or pipe
   to `clip`. It reaches the host clipboard through the terminal (OSC 52),
-  which Kitty and foot accept, also through a tmux on the host.
+  when the host terminal allows it. Otherwise use the host terminal’s selection.
 - **Screenshots and images into the VM:** a screenshot goes to the clipboard
-  as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on Labwc. With the VM
+  as usual: Cmd+Shift+4 (or 3, or 5) on the Mac, Print on bspwm. With the VM
   open through [`box`](https://github.com/danilrwx/box), applications that read
   images via `xclip` or `wl-paste` can paste from the host clipboard. In remote
   Codex, save the screenshot in `~/vm-exchange` on the host and pass its

@@ -1,15 +1,17 @@
-# Labwc desktop and graphical login on Debian.
+# Xorg and bspwm desktop and graphical login on Debian.
 # shellcheck shell=sh
 
 debian_desktop() {
   admin apt-get install -y --no-install-recommends \
-    labwc foot wmenu greetd tuigreet firefox-esr xwayland swaybg swayidle swaylock wlopm \
-    wl-clipboard grim slurp xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-utils \
+    greetd tuigreet firefox-esr xserver-xorg xinit xauth x11-xkb-utils x11-xserver-utils xserver-xorg-input-libinput \
+    bspwm sxhkd xterm suckless-tools xclip maim xss-lock i3lock xdg-desktop-portal-gtk xdg-utils \
     dunst libnotify-bin libgtk-3-bin libglib2.0-bin brightnessctl dbus-user-session \
     pipewire-audio pipewire-alsa pipewire-pulse wireplumber libspa-0.2-bluetooth bluez alsa-utils \
     alsa-ucm-conf upower opendoas fonts-noto-color-emoji fonts-noto-cjk || return
 
   install_iosevka "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" || return
+  put /etc/X11/xorg.conf.d/90-dotfiles-touchpad.conf 644 || return
+  put /usr/local/bin/dotfiles-startx 755 etc/greetd/debian-startx || return
   put /etc/greetd/config.toml 644 etc/greetd/debian.toml || return
   admin systemctl enable --force greetd || return
   # greetd is started by the graphical target and by nothing else. A system installed

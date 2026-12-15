@@ -1,0 +1,37 @@
+#!/bin/sh
+config=$HOME/.config/bspwm
+if [ "$1" = 0 ]; then
+  outputs=$HOME/.config/dotfiles/outputs.sh
+  if [ -r "$outputs" ]; then sh "$outputs"; fi
+  bspc monitor -d 1 2 3 4 5 6 7 8 9 10
+  setxkbmap -layout us,ru -option "" -option grp:ctrl_space_toggle,grp_led:scroll,ctrl:nocaps
+  xset s 600 600
+  if xset q | grep -q "DPMS is"; then xset +dpms; xset dpms 900 900 900; fi
+  xss-lock -- i3lock -n -c 000000 &
+  sxhkd -m 1 -c "$config/sxhkdrc" &
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user unset-environment WAYLAND_DISPLAY WAYLAND_SOCKET
+    dbus-update-activation-environment --systemd DISPLAY "XAUTHORITY=${XAUTHORITY:-}" XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE
+    systemctl --user restart dunst.service
+    systemctl --user --no-block restart xdg-desktop-portal.service
+    systemctl --user start x-battery.timer x-battery.service
+  else
+    dunst &
+  fi
+  "$config/terminal" &
+else
+  dunstctl reload
+fi
+
+bg='' fg=''
+# shellcheck source=/dev/null
+. "$HOME/.config/dotfiles/theme/menu.sh"
+bspc config focused_border_color "$fg"
+bspc config normal_border_color "$bg"
+bspc config border_width 1
+bspc config window_gap 0
+bspc config borderless_monocle true
+bspc config gapless_monocle true
+bspc config single_monocle true
+bspc config focus_follows_pointer true
+x-theme

@@ -9,7 +9,7 @@ if [ "$(uname -s)" = Darwin ] && command -v pbcopy >/dev/null; then
 fi
 
 if [ "${XDG_SESSION_TYPE:-}" != tty ]; then
-  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then
+  if [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then
     exec wl-copy "$@"
   elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null; then
     exec xclip -selection clipboard -i "$@"

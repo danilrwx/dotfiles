@@ -135,9 +135,14 @@ power() {
   } | pick power) || exit 0
   [ -n "$power_pick" ] && [ "$power_pick" != "$power_current" ] || exit 0
 
-  # The arguments expand inside the shell started by Foot.
+  if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ]; then
+    set -- "$HOME/.config/bspwm/terminal" -e
+  else
+    set -- foot --
+  fi
+  # The arguments expand inside the shell started by the terminal.
   # shellcheck disable=SC2016
-  exec foot -- sh -c '
+  exec "$@" sh -c '
     if "$1" set "$2"; then
       notify-send -a fnkeys -r 9912 -t 1500 "Power profile" "$2"
     else

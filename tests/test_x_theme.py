@@ -15,7 +15,7 @@ class ThemeTest(unittest.TestCase):
             stubs = home / 'stubs'
             stubs.mkdir()
             calls = home / 'calls'
-            for name in ('foot', 'pkill', 'gsettings', 'dunstctl', 'labwc', 'systemctl', 'systemd-run'):
+            for name in ('xsetroot', 'foot', 'pkill', 'gsettings', 'dunstctl', 'labwc', 'systemctl', 'systemd-run'):
                 tool = stubs / name
                 tool.write_text('#!/bin/sh\nprintf "%s\\n" "${0##*/} $*" >> "$CALLS"\n')
                 tool.chmod(0o755)
@@ -37,3 +37,12 @@ class ThemeTest(unittest.TestCase):
                                     text=True, capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 2)
             self.assertEqual(calls.read_text(), before)
+
+            calls.unlink()
+            env.update(XDG_CURRENT_DESKTOP='bspwm', XDG_SESSION_TYPE='x11', DISPLAY=':1')
+            del env['WAYLAND_DISPLAY']
+            result = subprocess.run([REPO / 'bin/x-theme'], env=env, text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('xsetroot -solid #b9a477', calls.read_text())
+            self.assertNotIn('swaybg', calls.read_text())
+            self.assertNotIn('labwc', calls.read_text())

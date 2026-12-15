@@ -77,6 +77,30 @@ class InstallerTest(unittest.TestCase):
         labwc.mkdir(parents=True)
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
 
+    def test_debian_bspwm_install_and_refresh(self):
+        script = """
+        platform=debian
+        . ./lib/install.sh
+        . ./lib/install-base-configs.sh
+        . ./lib/install-session.sh
+        desktop_configs
+        desktop_configs_managed
+        """
+        subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, check=True)
+        config = self.home / ".config"
+        self.assertTrue((config / "bspwm").samefile(REPO / "config/bspwm"))
+        for name in ("bspwmrc", "terminal"):
+            self.assertTrue(os.access(config / "bspwm" / name, os.X_OK))
+        for name in ("foot", "labwc", "xdg-desktop-portal/labwc-portals.conf"):
+            self.assertFalse(os.path.lexists(config / name))
+        self.assertTrue((config / "systemd/user/x-battery.timer").exists())
+        self.tool("bspc", 'echo "bspc $*"')
+        self.tool("pkill", 'echo "pkill $*"')
+        self.env.update(XDG_CURRENT_DESKTOP="bspwm", DISPLAY=":42")
+        output = self.run_install("--configs").stdout
+        self.assertIn("bspc wm -r", output)
+        self.assertIn("-x sxhkd", output)
+
     def test_pomera_desktop_refresh(self):
         config = self.home / ".config"
         (config / "labwc").mkdir(parents=True)

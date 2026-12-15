@@ -1,0 +1,5 @@
+#!/bin/sh
+bg='' fg=''
+# shellcheck source=/dev/null
+. "$HOME/.config/dotfiles/theme/menu.sh"
+exec xterm -u8 -fa Iosevka -fs 12 -xrm 'XTerm*selectToClipboard: true' -bg "$bg" -fg "$fg" -cr "$fg" -bw 0 -b 10 -sl 10000 +sb -ls -xrm 'XTerm*backarrowKey: false' "$@"

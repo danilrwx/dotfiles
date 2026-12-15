@@ -6,8 +6,13 @@ if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true
   gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
 fi
-dunstctl reload || true
+if [ "${XDG_CURRENT_DESKTOP:-}" != bspwm ]; then dunstctl reload || true; fi
 case ${XDG_CURRENT_DESKTOP:-} in
+  bspwm)
+    desktop=
+    # shellcheck source=/dev/null
+    . "$HOME/dotfiles/config/themes/light/menu.sh"
+    xsetroot -solid "$desktop" ;;
   *labwc*)
     desktop=
     # shellcheck source=/dev/null

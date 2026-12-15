@@ -1,0 +1,57 @@
+super + d
+  x-run
+super + x
+  x-settings
+super + shift + x
+  x-lock
+super + i
+  x-status
+super + {_,shift + }n
+  dunstctl {close,close-all}
+super + shift + i
+  dunstctl close-all
+XF86Audio{RaiseVolume,LowerVolume,Mute}
+  x-media-keys vol-{up,down,mute}
+super + XF86Audio{RaiseVolume,LowerVolume}
+  x-media-keys mic-{up,down}
+{super + shift + m,XF86AudioMicMute}
+  x-media-keys mic
+XF86MonBrightness{Up,Down}
+  x-media-keys bright-{up,down}
+super + {Up,Down}
+  x-media-keys vol-{up,down}
+super + shift + {Up,Down}
+  x-media-keys mic-{up,down}
+{Print,super + shift + s}
+  image=$(mktemp) || exit; trap 'rm -f "$image"' EXIT; maim -s -f png > "$image" && xclip -selection clipboard -t image/png -i < "$image"
+alt + {_,shift + }Tab
+  bspc node -f {next,prev}.local.!hidden.window
+super + m
+  bspc desktop -l next
+
+super + shift + q
+  bspc node -c
+super + {_,shift + }{h,j,k,l}
+  bspc node -{f,s} {west,south,north,east}
+super + f
+  bspc node -t ~fullscreen
+super + shift + space
+  bspc node -t ~floating
+# monocle: one window at a time, the next and back
+super + w
+  bspc desktop -l next
+super + Tab
+  bspc desktop -f last
+super + {_,shift + }{1-9,0}
+  bspc {desktop -f,node -d} '^{1-9,10}'
+
+# resize: grow with super+alt, shrink with super+alt+shift
+super + alt + {h,j,k,l}
+  bspc node -z {left -40 0,bottom 0 40,top 0 -40,right 40 0}
+super + alt + shift + {h,j,k,l}
+  bspc node -z {right -40 0,top 0 40,bottom 0 -40,left 40 0}
+
+super + Return
+  "$HOME/.config/bspwm/terminal"
+super + shift + e
+  bspc quit

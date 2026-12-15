@@ -78,5 +78,8 @@ if run_bluetoothctl --agent NoInputNoOutput --timeout 20 pair "$mac" >/dev/null 
   attempt "paired and connected $name" "paired, connect failed" connect "$mac"
 else
   note 3000 "pairing failed; opening bluetoothctl"
+  if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ]; then
+    exec "${X_TERM:-$HOME/.config/bspwm/terminal}" -title "Bluetooth: $name" -e "${BLUETOOTHCTL:-bluetoothctl}"
+  fi
   exec "${X_TERM:-foot}" --app-id x-settings --title "Bluetooth: $name" "${BLUETOOTHCTL:-bluetoothctl}"
 fi

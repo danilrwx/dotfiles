@@ -25,7 +25,7 @@ class DesktopScriptsTest(unittest.TestCase):
         self.calls = self.root / "calls"
         self.env = dict(os.environ, HOME=str(self.home), PATH=f"{self.stubs}:/usr/bin:/bin",
                         CALLS=str(self.calls), STATE=str(self.root / "state"),
-                        XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-test")
+                        XDG_CURRENT_DESKTOP="labwc", XDG_SESSION_TYPE="wayland", WAYLAND_DISPLAY="wayland-test")
         # The scripts look under the test home, whatever the shell running the tests has set.
         for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
             self.env.pop(name, None)
@@ -51,6 +51,25 @@ class DesktopScriptsTest(unittest.TestCase):
 
     def trace(self):
         return self.calls.read_text().splitlines() if self.calls.exists() else []
+
+    def bspwm(self):
+        self.env.update(XDG_CURRENT_DESKTOP="bspwm", XDG_SESSION_TYPE="x11", DISPLAY=":1", WAYLAND_DISPLAY="")
+
+    def test_bspwm_lock_requests_the_session_locker(self):
+        self.bspwm()
+        self.stub("loginctl", "exit 7")
+        self.stub("swaylock")
+        self.assertEqual(self.run_script("x-lock").returncode, 7)
+        self.assertEqual(self.trace(), ["loginctl lock-session"])
+
+    def test_clip_uses_the_session_clipboard_when_both_displays_are_set(self):
+        self.stub("wl-copy")
+        self.stub("xclip")
+        self.assertEqual(self.run_script("clip", "-t", "image/png", DISPLAY=":1").returncode, 0)
+        self.bspwm()
+        result = self.run_script("clip", "--desktop", "-t", "image/png", WAYLAND_DISPLAY="wayland-test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.trace(), ["wl-copy -t image/png", "xclip -selection clipboard -i -t image/png"])
 
     def test_theme_files_match_their_templates(self):
         result = subprocess.run([str(REPO / "config/themes/build"), "--check"], capture_output=True, text=True)
@@ -114,6 +133,15 @@ esac
         self.calls.unlink()
         calls = self.bluetooth("AA:BB:CC:00:00:02 Mouse", PAIRED="no", PAIRING="refused")
         self.assertEqual(calls[-1], "foot --app-id x-settings --title Bluetooth: Mouse bluetoothctl")
+
+    def test_bspwm_bluetooth_pairing_uses_xterm_options(self):
+        self.bspwm()
+        self.stub("terminal", '[ "$#" = 4 ]')
+        terminal = self.home / ".config/bspwm/terminal"
+        terminal.parent.mkdir(parents=True)
+        terminal.symlink_to(self.stubs / "terminal")
+        calls = self.bluetooth("AA:BB:CC:00:00:02 Mouse", PAIRED="no", PAIRING="refused")
+        self.assertEqual(calls[-1], "terminal -title Bluetooth: Mouse -e bluetoothctl")
 
     def drives(self, mountpoint, label="STICK"):
         devices = {"blockdevices": [
@@ -197,6 +225,15 @@ esac
         result = self.run_script("x-menu", "test")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("-N ffffff -n 33322e -S d6d6d6 -s 33322e -M d6d6d6 -m 33322e", self.trace()[-1])
+
+    def test_bspwm_menu_passes_rows_and_colors_to_dmenu(self):
+        self.bspwm()
+        (self.home / "dotfiles/config").symlink_to(REPO / "config", target_is_directory=True)
+        self.stub("dmenu", "exit 1")
+        result = self.run_script("x-menu", "pick one", "15")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("dmenu -i -p pick one -l 15", self.trace()[0])
+        self.assertIn("-nb #ffffff -nf #33322e -sb #d6d6d6 -sf #33322e", self.trace()[0])
 
     def openvpn(self, *args):
         """openvpn-client units as a file holding the connected profile's name."""

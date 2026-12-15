@@ -1,4 +1,5 @@
 # Debian on the Japanese DM250. Keep the SD image's keyd and recovery console.
+# shellcheck shell=sh
 pomera_host() {
   admin apt-get update &&
     admin apt-get install -y --no-remove --no-install-recommends git vim tmux htop curl bash-completion mutt \

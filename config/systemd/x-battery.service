@@ -1,7 +1,8 @@
 [Unit]
 Description=Check battery warning thresholds once
 
-ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=|DISPLAY
+ConditionEnvironment=|WAYLAND_DISPLAY
 
 [Service]
 Type=oneshot

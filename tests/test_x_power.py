@@ -21,7 +21,7 @@ class PowerProfileTest(unittest.TestCase):
         self.calls = root / "calls"
         self.env = dict(os.environ, HOME=str(self.bin.parent.parent),
                         PATH=f"{self.stubs}:/usr/bin:/bin", CALLS=str(self.calls),
-                        PROFILE_FILE=str(self.profile), SELECTED="performance")
+                        PROFILE_FILE=str(self.profile), SELECTED="performance", XDG_CURRENT_DESKTOP="labwc")
         # Point the copy at disposable sysfs data. The installed script uses
         # the fixed kernel path even when launched with a custom environment.
         source = (REPO / "bin/x-power").read_text()
@@ -62,6 +62,17 @@ exec "$@"
             f"doas /usr/bin/tee {self.profile}",
             "notify -a fnkeys -r 9912 -t 1500 Power profile performance",
         ])
+
+    def test_bspwm_runs_the_profile_command_in_xterm(self):
+        terminal = Path(self.env["HOME"]) / ".config/bspwm/terminal"
+        terminal.parent.mkdir(parents=True)
+        self.script(terminal, '[ "$1" = -e ] || exit 91\nshift\nexec "$@"')
+        self.profile.write_text("balanced\n")
+        self.profile.with_name("platform_profile_choices").write_text("balanced performance\n")
+        result = self.run_menu(XDG_CURRENT_DESKTOP="bspwm", XDG_SESSION_TYPE="x11")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.profile.read_text(), "performance\n")
+        self.assertEqual(self.calls.read_text().splitlines()[0], f"doas /usr/bin/tee {self.profile}")
 
     def test_current_profile_does_not_open_terminal(self):
         self.profile.write_text("balanced\n")

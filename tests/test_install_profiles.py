@@ -66,10 +66,14 @@ debian_base && debian_desktop
         self.assertEqual(calls[0], "apt-get update")
         self.assertIn("--no-install-recommends", calls[1])
         self.assertIn("openssh-client", calls[1].split())
-        self.assertTrue({"greetd", "tuigreet", "labwc", "foot", "wmenu", "firefox-esr", "upower"}
+        self.assertTrue({"greetd", "tuigreet", "xserver-xorg", "xinit", "xauth", "bspwm", "sxhkd",
+                         "xterm", "suckless-tools", "xclip", "maim", "xss-lock", "i3lock", "firefox-esr", "upower"}
                         .issubset(calls[2].split()))
         self.assertTrue({"polkitd", "iwd", "docker.io", "golang", "power-profiles-daemon"}
                         .isdisjoint(result.stdout.split()))
+        self.assertTrue({"labwc", "foot", "wmenu", "wl-clipboard", "swaylock", "xdg-desktop-portal-wlr"}
+                        .isdisjoint(calls[2].split()))
+        self.assertIn("/usr/local/bin/dotfiles-startx 755 etc/greetd/debian-startx", calls)
         self.assertIn("/etc/greetd/config.toml 644 etc/greetd/debian.toml", calls)
         self.assertIn("systemctl enable --force greetd", calls)
         # Enabled is not enough: without this a system installed with no desktop boots to a console.
@@ -78,6 +82,16 @@ debian_base && debian_desktop
         made = Path(self.env["HOME"]) / ".local/state/dotfiles/firefox-policies.json"
         self.assertIn(f"ln -sfn {made} /etc/firefox/policies/policies.json", calls)
         self.assertEqual(made.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
+
+    def test_debian_xsession(self):
+        config = (REPO / "etc/greetd/debian.toml").read_text()
+        self.assertIn("--cmd /usr/local/bin/dotfiles-startx", config)
+        self.assertNotIn("wayland-sessions", config)
+        fixture.InstallerTest.tool(self, "startx", 'echo "$XDG_SESSION_TYPE $XDG_CURRENT_DESKTOP $*"')
+        for args in ([], ["bspwm"]):
+            run = subprocess.run([REPO / "etc/greetd/debian-startx", *args], env=self.env,
+                                 check=True, capture_output=True, text=True)
+            self.assertEqual(run.stdout.strip(), "x11 bspwm /usr/bin/env bspwm -- -nolisten tcp")
 
     def test_pomera_installs_bspwm_without_other_host_services(self):
         script = """
