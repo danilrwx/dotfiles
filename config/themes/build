@@ -50,4 +50,8 @@ for file in dunst.conf gtk.css labwc-themerc menu.sh; do
   render "$file" "$theme/$file"
 done
 
+for theme in config/pomera/themes/light config/pomera/themes/dark; do
+  fill_script /dev/null "$theme/colors" > "$tmp/fill.sed"
+  for file in dunst.conf menu.sh; do render "$file" "$theme/$file"; done
+done
 exit "$stale"

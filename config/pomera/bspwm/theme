@@ -1,0 +1,34 @@
+#!/bin/sh
+# Switch the managed palette without restarting bspwm or terminal sessions.
+set -eu
+root=$HOME/dotfiles/config/pomera/themes
+link=$HOME/.config/dotfiles/theme
+[ "$#" -le 1 ] || exit 2
+case $(readlink "$link") in
+  "$root/dark") current=dark; other=light ;;
+  "$root/light"|"$HOME/dotfiles/config/themes/light") current=light; other=dark ;;
+  *) echo 'Unmanaged theme; run ./install --configs' >&2; exit 1 ;;
+esac
+case ${1:-$current} in
+  toggle) mode=$other ;;
+  light|dark) mode=${1:-$current} ;;
+  *) echo 'Usage: x-theme [toggle|light|dark]' >&2; exit 2 ;;
+esac
+bg='' fg=''
+# shellcheck source=/dev/null
+. "$root/$mode/menu.sh"
+ln -sfnT "$root/$mode" "$link"
+xsetroot -solid "$bg"
+bspc config focused_border_color "$fg"
+bspc config normal_border_color "$bg"
+dunstctl reload || :
+# Send OSC colors only to the PTYs of xterm windows on this display.
+for pid in $(xdotool search --class '^XTerm$' getwindowpid %@ 2>/dev/null | sort -u); do
+  [ "$(ps -p "$pid" -o comm=)" = xterm ] || continue
+  for tty in $(ps --ppid "$pid" -o tty=); do
+    case $tty in pts/[0-9]*)
+      [ -w "/dev/$tty" ] || continue
+      printf '\033]10;%s\007\033]11;%s\007\033]12;%s\007' "$fg" "$bg" "$fg" > "/dev/$tty" || : ;;
+    esac
+  done
+done

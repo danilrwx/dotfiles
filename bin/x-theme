@@ -1,6 +1,9 @@
 #!/bin/sh
 # Apply the light desktop theme at login.
 set -eu
+if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ] && [ -x "$HOME/.config/bspwm/theme" ]; then
+  exec "$HOME/.config/bspwm/theme" "$@"
+fi
 [ "$#" -eq 0 ] || { printf '%s\n' 'Usage: x-theme' >&2; exit 2; }
 if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true

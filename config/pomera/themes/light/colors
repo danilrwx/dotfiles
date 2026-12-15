@@ -1,0 +1,9 @@
+background=ffffff
+foreground=000000
+selection_foreground=000000
+selection=d6d6d6
+frame=000000
+frame_low=767676
+frame_critical=000000
+menu_text=000000
+desktop=ffffff

@@ -4,8 +4,10 @@
 # x-menu PROMPT [LINES]: pick a line from stdin using dmenu or wmenu.
 # LINES makes it a vertical list of that many rows; the callers with a single prompt (bin/x-run, bin/x-settings,
 # bin/x-drives) leave it out.
+palette=$HOME/.config/dotfiles/theme/menu.sh
+[ -r "$palette" ] || palette=$HOME/dotfiles/config/themes/light/menu.sh
 # shellcheck source=/dev/null
-. "$HOME/dotfiles/config/themes/light/menu.sh" || exit 1
+. "$palette" || exit 1
 # A key binding can pass a tty as stdin. The menu needs an input list or EOF.
 [ -t 0 ] && exec 0< /dev/null
 prompt=$1

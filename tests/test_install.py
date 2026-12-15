@@ -122,7 +122,7 @@ class InstallerTest(unittest.TestCase):
         config = self.home / ".config"
         for destination, source in {
             "dunst/dunstrc": "dunst/dunstrc",
-            "dotfiles/theme": "themes/light",
+            "dotfiles/theme": "pomera/themes/light",
             "bspwm": "pomera/bspwm",
             "mpv/mpv.conf": "pomera/mpv.conf",
         }.items():
@@ -132,7 +132,15 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((config / "labwc/environment").read_text(), "personal")
         palette = config / "dunst/dunstrc.d/theme.conf"
         self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
-        self.assertTrue(palette.samefile(REPO / "config/themes/light/dunst.conf"))
+        self.assertTrue(palette.samefile(REPO / "config/pomera/themes/light/dunst.conf"))
+        bindings = (config / "bspwm/sxhkdrc").read_text()
+        for command in ("x-run", "x-settings", "x-status", "x-theme toggle"):
+            self.assertIn(command, bindings)
+        theme = config / "dotfiles/theme"
+        theme.unlink()
+        theme.symlink_to(self.home / "dotfiles/config/pomera/themes/dark")
+        subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
+        self.assertTrue(palette.samefile(REPO / "config/pomera/themes/dark/dunst.conf"))
         startup = (config / "bspwm/bspwmrc").read_text()
         self.assertIn("grp:rwin_toggle", startup)
         self.assertIn("sxhkd -m 1", startup)

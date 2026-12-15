@@ -155,6 +155,7 @@ power() {
 
 # What this machine can change.
 entries() {
+  [ ! -x "$HOME/.config/bspwm/theme" ] || printf 'theme\n'
   command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
   command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
   [ ! -x "$HOME/.local/bin/mihomo" ] || printf 'vless\n'
@@ -165,6 +166,7 @@ entries() {
 
 choice=$(entries | pick ctl) || exit 0
 case "$choice" in
+  theme) exec "$bin/x-theme" toggle ;;
   bluetooth) exec "$bin/x-bluetooth" ;;
   output) sound Sink output ;;
   input) sound Source input ;;

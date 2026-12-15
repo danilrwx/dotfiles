@@ -1,3 +1,32 @@
+super + d
+  x-run
+super + x
+  x-settings
+super + shift + t
+  x-theme toggle
+super + i
+  x-status
+super + {_,shift + }n
+  dunstctl {close,close-all}
+super + shift + i
+  dunstctl close-all
+XF86Audio{RaiseVolume,LowerVolume,Mute}
+  x-media-keys vol-{up,down,mute}
+super + XF86Audio{RaiseVolume,LowerVolume}
+  x-media-keys mic-{up,down}
+{super + shift + m,XF86AudioMicMute}
+  x-media-keys mic
+super + {Up,Down}
+  x-media-keys vol-{up,down}
+super + shift + {Up,Down}
+  x-media-keys mic-{up,down}
+{Print,super + shift + s}
+  image=$(mktemp) || exit; trap 'rm -f "$image"' EXIT; maim -f png > "$image" && xclip -selection clipboard -t image/png -i < "$image"
+alt + {_,shift + }Tab
+  bspc node -f {next,prev}.local.!hidden.window
+super + m
+  bspc desktop -l next
+
 super + shift + q
   bspc node -c
 super + {_,shift + }{h,j,k,l}
