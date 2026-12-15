@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -94,12 +95,20 @@ class InstallerTest(unittest.TestCase):
             "foot": "foot",
             "dunst/dunstrc": "dunst/dunstrc",
             "dotfiles/theme": "themes/light",
-            "labwc/rc.xml": "labwc/rc.xml",
             "labwc/autostart": "pomera/autostart",
             "labwc/environment": "pomera/environment",
             "mpv/mpv.conf": "pomera/mpv.conf",
         }.items():
             self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
+        rc = config / "labwc/rc.xml"
+        self.assertEqual(rc.readlink(), self.home / ".local/share/dotfiles/pomera/rc.xml")
+        tree = ET.parse(rc)
+        for key in "hjkl":
+            self.assertIsNone(tree.find(f"keyboard/keybind[@key='W-S-{key}']"))
+            action = tree.find(f"keyboard/keybind[@key='W-{key}']/action")
+            self.assertEqual(action.get("name"), "SnapToEdge")
+        self.assertEqual({a.get("direction") for a in tree.findall(".//action[@name='SnapToEdge']")},
+                         {"left", "right", "up", "down"})
         palette = config / "dunst/dunstrc.d/theme.conf"
         self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
         self.assertTrue(palette.samefile(REPO / "config/themes/light/dunst.conf"))

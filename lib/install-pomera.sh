@@ -18,7 +18,7 @@ pomera_desktop() (
   python3 config/pomera/desktop.py
   link config/pomera/environment "$HOME/.config/labwc/environment"
   link config/pomera/autostart "$HOME/.config/labwc/autostart"
-  link config/labwc/rc.xml "$HOME/.config/labwc/rc.xml"
+  link "$HOME/.local/share/dotfiles/pomera/rc.xml" "$HOME/.config/labwc/rc.xml"
   link config/themes/light "$HOME/.config/dotfiles/theme"
   dunst_configs || exit 1
   link config/foot "$HOME/.config/foot"

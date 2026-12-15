@@ -1,6 +1,18 @@
-"""Create the transparent pointer theme for the Pomera."""
+"""Generate the Pomera Labwc configuration and transparent pointer theme."""
 from pathlib import Path
 import struct
+import xml.etree.ElementTree as ET
+
+# Labwc 0.8.3 rejects diagonal SnapToEdge directions.
+config = ET.parse(Path(__file__).resolve().parents[1] / "labwc/rc.xml")
+keyboard = config.find("keyboard")
+for binding in keyboard.findall("keybind"):
+    if binding.get("key") in ("W-S-h", "W-S-j", "W-S-k", "W-S-l"):
+        keyboard.remove(binding)
+output = Path.home() / ".local/share/dotfiles/pomera/rc.xml"
+output.parent.mkdir(parents=True, exist_ok=True)
+ET.indent(config)
+config.write(output, encoding="utf-8", xml_declaration=True)
 
 cursors = Path.home() / ".icons/Pomera/cursors"
 cursors.mkdir(parents=True, exist_ok=True)
