@@ -16,7 +16,7 @@ vm_guest() {
     ssh_vm_config &&
     mkdir -p "$HOME/w" &&
     vm_go_tools &&
-    install_scip_tags &&
+    { [ "${DOTFILES_INSTALL_SCIP_TAGS:-0}" != 1 ] || install_scip_tags; } &&
     install_d8 &&
     vm_agents
 }
@@ -61,7 +61,7 @@ vm_agents() {
 
 install_scip_tags() (
   scip_tags_module=github.com/danilrwx/scip-tags
-  scip_tags_version=v0.0.0-20261206052313-933e956f9880
+  scip_tags_version=v0.0.0-20261210003707-1c1e1c8e58f5
   scip_go_version=v0.2.10
   scip_bin=$HOME/.local/bin
   scip_plugin=$HOME/.vim/pack/dotfiles/start/scip-tags/plugin
