@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -76,6 +77,61 @@ class InstallerTest(unittest.TestCase):
         labwc = self.home / ".config/labwc"
         labwc.mkdir(parents=True)
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
+
+    def test_pomera_desktop_refresh(self):
+        script = """
+        set -e
+        platform=debian
+        pomera=1
+        . ./lib/install.sh
+        . ./lib/install-pomera.sh
+        . ./lib/install-session.sh
+        desktop_configs
+        desktop_configs
+        """
+        subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
+        config = self.home / ".config"
+        for destination, source in {
+            "foot": "foot",
+            "dunst/dunstrc": "dunst/dunstrc",
+            "dotfiles/theme": "pomera/themes/light",
+            "labwc/autostart": "pomera/autostart",
+            "labwc/environment": "pomera/environment",
+            "mpv/mpv.conf": "pomera/mpv.conf",
+        }.items():
+            self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
+        rc = config / "labwc/rc.xml"
+        self.assertEqual(rc.readlink(), self.home / ".local/share/dotfiles/pomera/rc.xml")
+        tree = ET.parse(rc)
+        for key in "hjkl":
+            self.assertIsNone(tree.find(f"keyboard/keybind[@key='W-S-{key}']"))
+            action = tree.find(f"keyboard/keybind[@key='W-{key}']/action")
+            self.assertEqual(action.get("name"), "SnapToEdge")
+        self.assertEqual({a.get("direction") for a in tree.findall(".//action[@name='SnapToEdge']")},
+                         {"left", "right", "up", "down"})
+        palette = config / "dunst/dunstrc.d/theme.conf"
+        self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
+        self.assertTrue(palette.samefile(REPO / "config/pomera/themes/light/dunst.conf"))
+        theme = config / "dotfiles/theme"
+        theme.unlink()
+        theme.symlink_to(self.home / "dotfiles/config/pomera/themes/dark")
+        subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
+        self.assertTrue(palette.samefile(REPO / "config/pomera/themes/dark/dunst.conf"))
+        frame = self.home / ".local/share/themes/Dotfiles/openbox-3/themerc"
+        self.assertTrue(frame.samefile(theme / "labwc-themerc"))
+        environment = (config / "labwc/environment").read_text()
+        self.assertIn("grp:rwin_toggle", environment)
+        self.assertIn("XCURSOR_THEME=Pomera", environment)
+        self.assertNotIn("altwin:menu_win", environment)
+        startup = (config / "labwc/autostart").read_text()
+        self.assertIn("foot -m &", startup)
+        self.assertIn("dunst &", startup)
+        self.assertNotIn("labwc -e", startup)
+        self.assertNotIn("xdg-desktop-portal", startup)
+        self.assertIn("ao=alsa", (config / "mpv/mpv.conf").read_text())
+        for path in ("xdg-desktop-portal", "gtk-3.0"):
+            self.assertFalse((config / path).exists())
+        self.assertFalse(self.calls.exists())
 
     def test_apply_and_repeat_are_idempotent(self):
         self.run_install("--configs")
@@ -193,6 +249,25 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.assertEqual((self.home / ".config/mutt").readlink(), self.home / "dotfiles/config/mutt")
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".ssh").exists())
+
+    def test_openbsd_armv7_uses_release_packages_without_box_or_gopass(self):
+        self.openbsd()
+        self.tool("uname", 'case "$1" in -m) echo armv7;; -r) echo 7.9;; *) echo OpenBSD;; esac')
+        self.tool("id", "echo 1000")
+        self.tool("doas", 'echo "$*" >> "$HOME/calls"')
+        for name in "telega", "loop":
+            program = self.home / ".local/bin" / name
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.touch(mode=0o755)
+        self.run_install()
+        self.assertEqual((self.home / "calls").read_text().splitlines(), [
+            "env PKG_PATH=https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/arm/ pkg_add bash git vim-- fzy mutt-- curl iosevka mlterm neofetch"
+        ])
+        self.assertTrue((self.home / ".tmux.conf").is_symlink())
+
+        for name in "main", "aafont", "color":
+            self.assertEqual((self.home / ".mlterm" / name).readlink(),
+                             self.home / "dotfiles/config/pomera/mlterm" / name)
 
     def test_conflicts_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")

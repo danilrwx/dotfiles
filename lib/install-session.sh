@@ -16,15 +16,27 @@ labwc_configs() {
   link config/labwc/environment "$labwc_dir/environment" || return
 }
 
+dunst_configs() {
+  link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" &&
+    link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf"
+}
+
 desktop_configs() {
-  link config/themes/light "$HOME/.config/dotfiles/theme" || return
+  if [ "${pomera:-0}" = 1 ]; then
+    pomera_desktop
+    return
+  fi
+  theme=light
+  if [ "$platform" = debian ] && links_to "$HOME/.config/dotfiles/theme" "$HOME/dotfiles/config/themes/dark"; then
+    theme=dark
+  fi
+  link "config/themes/$theme" "$HOME/.config/dotfiles/theme" || return
 
   labwc_configs || return
   link config/foot "$HOME/.config/foot" || return
 
   firefox_configs || return
-  link config/dunst/dunstrc "$HOME/.config/dunst/dunstrc" || return
-  link "$HOME/.config/dotfiles/theme/dunst.conf" "$HOME/.config/dunst/dunstrc.d/theme.conf" || return
+  dunst_configs || return
   link "$HOME/.config/dotfiles/theme/labwc-themerc" "$HOME/.local/share/themes/Dotfiles/openbox-3/themerc" || return
 
   for g in gtk-3.0 gtk-4.0; do

@@ -33,6 +33,13 @@ case $(uname -s) in
   *) platform=other ;;
 esac
 
+pomera=0
+if [ "$platform" = debian ] && [ -r /proc/device-tree/model ] &&
+  tr -d '\000' </proc/device-tree/model | grep -Eiq 'pomera.*dm250$'; then
+  pomera=1
+  . ./lib/install-pomera.sh
+fi
+
 # Say no before anything changes.
 case $mode:$platform in
   host:debian)
@@ -42,6 +49,7 @@ case $mode:$platform in
     fi
     case $(dpkg --print-architecture) in
       amd64|arm64) ;;
+      armhf) [ "$pomera" = 1 ] || { log 'armhf requires a Pomera DM250.'; exit 1; } ;;
       *) log 'Supported Debian architectures: amd64 and arm64.'; exit 1 ;;
     esac ;;
   host:macos|host:openbsd|configs:*|private:*|remove_agent:macos) ;;
@@ -56,7 +64,7 @@ install_configs() {
   desktop=0
   case $platform in
     debian|openbsd)
-      if desktop_configs_managed; then
+      if [ "$pomera" = 1 ] || desktop_configs_managed; then
         desktop_configs || return
         desktop=1
       fi ;;
@@ -77,6 +85,11 @@ install_macos() {
 
 # /etc/dotfiles/dev-vm marks the development VM (vm/lima.yaml).
 install_debian() {
+  if [ "$pomera" = 1 ]; then
+    . ./lib/install-session.sh
+    pomera_host && base_configs && desktop_configs && pomera_login
+    return
+  fi
   . ./lib/install-base.sh
   . ./lib/install-box.sh
   . ./lib/install-chat.sh
@@ -104,7 +117,11 @@ install_openbsd() {
   . ./lib/install-box.sh
   . ./lib/install-gopass.sh
   . ./lib/install-chat.sh
-  openbsd_base && base_configs && install_box && install_gopass && install_telega && install_loop
+  openbsd_base && base_configs || return
+  if [ "$(uname -m)" != armv7 ]; then
+    install_box && install_gopass || return
+  fi
+  install_telega && install_loop
 }
 
 if [ "$mode" = remove_agent ]; then

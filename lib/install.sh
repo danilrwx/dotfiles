@@ -26,9 +26,11 @@ fetch() {
     return 1
   fi
 
-  # Linux has sha256sum, macOS has shasum.
+  # Linux has sha256sum, OpenBSD sha256, macOS shasum.
   if command -v "sha${fetch_bits}sum" >/dev/null; then
     fetch_sum=$("sha${fetch_bits}sum" "$fetch_file" | awk '{print $1}')
+  elif command -v "sha${fetch_bits}" >/dev/null; then
+    fetch_sum=$("sha${fetch_bits}" -q "$fetch_file")
   else
     fetch_sum=$(shasum -a "$fetch_bits" "$fetch_file" | awk '{print $1}')
   fi

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+case ${1-} in
+  status)
+    read -r charge </sys/class/power_supply/BATTERY/capacity
+    read -r link </sys/class/net/wlan0/operstate
+    read -r light </sys/class/backlight/backlight/brightness
+    read -r max </sys/class/backlight/backlight/max_brightness
+    printf 'BAT %s%%  Wi-Fi %s  LCD %s%%' "$charge" "$link" "$((light * 100 / max))"
+    exit ;;
+  menu)
+    pick=$(printf '%s\n' 'Shell' 'Vim' 'System status' 'htop' 'Fastfetch' 'Exit framebuffer' | fzy -p '> ') || exit 0
+    case $pick in
+      Shell) tmux new-window ;;
+      Vim) tmux new-window vim ;;
+      'System status') tmux new-window 'x-status --text; read -r _' ;;
+      htop) tmux new-window htop ;;
+      Fastfetch) tmux new-window 'fastfetch; read -r _' ;;
+      'Exit framebuffer') tmux detach-client ;;
+    esac
+    exit ;;
+esac
+case $(tty) in
+  /dev/tty[0-9]*) ;;
+  *) echo 'Run pomera-fb from a Linux virtual console.' >&2; exit 1 ;;
+esac
+unset DISPLAY WAYLAND_DISPLAY TMUX
+export LANG=C.UTF-8 LC_ALL=C.UTF-8 TERM=linux
+export PATH="$HOME/dotfiles/bin:$PATH"
+exec fbterm -n Iosevka -s 16 --font-width=8 -f 15 -b 0 -- tmux -u -L pomera-fb -f "$HOME/dotfiles/config/pomera/fb.conf" new-session -A -s main

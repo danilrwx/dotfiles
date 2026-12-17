@@ -1,0 +1,9 @@
+#!/bin/sh
+# Start from the DM250 console. Keep the local layout bindings off SSH clients.
+set -eu
+case $(tty) in
+  /dev/console|/dev/ttyC0) ;;
+  *) echo 'Run pomera on the built-in console.' >&2; exit 1 ;;
+esac
+export LANG=C.UTF-8 LC_CTYPE=C.UTF-8
+exec mlterm-fb -e /usr/bin/tmux -L pomera -f "$HOME/dotfiles/config/pomera/tmux.conf" new-session -A -s main

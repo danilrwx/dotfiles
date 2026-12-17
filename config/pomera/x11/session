@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+export PATH="$HOME/dotfiles/bin:$PATH" LANG=C.UTF-8
+export XDG_CURRENT_DESKTOP=bspwm XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY GDK_BACKEND QT_QPA_PLATFORM
+setxkbmap -layout us,ru -option '' -option grp:ctrl_space_toggle -option ctrl:nocaps -option altwin:menu_win
+if [ -n "${XDG_SESSION_ID:-}" ]; then
+  systemctl --user unset-environment WAYLAND_DISPLAY
+  dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+  systemctl --user restart dunst
+  xset s 600 600 dpms 900 900 900
+  xss-lock -- i3lock -n -c 000000 &
+fi
+unclutter --timeout 1 --hide-on-touch &
+sxhkd -m 1 -c "$HOME/dotfiles/config/pomera/x11/sxhkdrc" &
+exec bspwm -c "$HOME/dotfiles/config/pomera/x11/bspwmrc"

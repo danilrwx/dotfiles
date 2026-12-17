@@ -1,0 +1,3 @@
+#!/bin/sh
+. "$HOME/.config/dotfiles/theme/menu.sh"
+exec xterm -u8 -fa Iosevka -fs 12 -bg "$bg" -fg "$fg" -cr "$fg" -bw 0 -b 6 +sb -ls -xrm 'XTerm*colorMode: false' -xrm 'XTerm*backarrowKey: false' "$@"

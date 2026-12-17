@@ -1,0 +1,17 @@
+surface=000000
+sidebar=0f0f0f
+card=171717
+accent=ffffff
+error=ffffff
+frame=ffffff
+frame_low=898989
+frame_critical=ffffff
+border=ffffff
+border_inactive=898989
+label_inactive=898989
+separator=898989
+menu_text=ffffff
+desktop=000000
+ink=ffffff
+paper=000000
+ink_hover=191919

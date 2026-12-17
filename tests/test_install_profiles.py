@@ -79,6 +79,26 @@ debian_base && debian_desktop
         self.assertIn(f"ln -sfn {made} /etc/firefox/policies/policies.json", calls)
         self.assertEqual(made.read_bytes(), (REPO / "etc/firefox/policies/policies.json").read_bytes())
 
+    def test_pomera_installs_a_wayland_session_without_other_host_services(self):
+        script = """
+. ./lib/install-pomera.sh
+admin() { printf '%s\\n' "$*"; }
+put() { printf '%s\\n' "$*"; }
+install_iosevka() { printf 'iosevka %s\\n' "$1"; }
+pomera_host && pomera_login
+"""
+        result = subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env,
+                                capture_output=True, text=True, check=True, timeout=10)
+        calls = result.stdout.splitlines()
+        self.assertTrue({"greetd", "tuigreet", "labwc", "foot", "wmenu", "libgtk-3-bin",
+                         "dunst", "alsa-utils", "mutt"}
+                        .issubset(calls[1].split()))
+        self.assertTrue({"gopass", "openvpn", "mihomo", "anicli-ru", "firefox-esr", "pipewire-audio",
+                         "xdg-desktop-portal-wlr", "xserver-xorg", "fbterm"}.isdisjoint(calls[1].split()))
+        self.assertEqual(calls[2], f"iosevka {self.home}/.local/share/fonts")
+        self.assertEqual(calls[3:], ["/etc/greetd/config.toml 644 etc/greetd/debian.toml",
+                                     "systemctl enable --force greetd", "systemctl set-default graphical.target"])
+
     def test_posix_syntax(self):
         for script in [REPO / "install", *sorted((REPO / "lib").glob("install*.sh"))]:
             with self.subTest(script=script.name):
