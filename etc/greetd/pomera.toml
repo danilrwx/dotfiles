@@ -2,5 +2,5 @@
 vt = 7
 
 [default_session]
-command = "tuigreet --time --remember --asterisks --xsessions /usr/share/xsessions --xsession-wrapper /usr/local/bin/pomera-startx --cmd /usr/local/bin/pomera-startx"
+command = "tuigreet --time --remember --asterisks --sessions /usr/share/wayland-sessions --cmd /usr/bin/labwc"
 user = "_greetd"

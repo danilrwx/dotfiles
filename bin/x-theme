@@ -1,13 +1,28 @@
 #!/bin/sh
-# Apply the light desktop theme at login.
+# The theme link is also the saved preference used on the next login.
 set -eu
-if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ] && [ -x "$HOME/.config/bspwm/theme" ]; then
-  exec "$HOME/.config/bspwm/theme" "$@"
+case $(readlink "$HOME/.config/dotfiles/theme" 2>/dev/null || :) in
+  "$HOME"/dotfiles/config/pomera/themes/*) exec sh "$HOME/dotfiles/config/pomera/theme" "$@" ;;
+esac
+themes=$HOME/dotfiles/config/themes
+active=$HOME/.config/dotfiles/theme
+name=light
+if [ "$(readlink "$active" 2>/dev/null || :)" = "$themes/dark" ]; then name=dark; fi
+case "$#:${1-}" in
+  0:) ;;
+  1:light|1:dark) name=$1 ;;
+  1:toggle) if [ "$name" = light ]; then name=dark; else name=light; fi ;;
+  *) echo 'Usage: x-theme [light|dark|toggle]' >&2; exit 2 ;;
+esac
+if [ "$#" -gt 0 ]; then
+  mkdir -p "${active%/*}"
+  ln -sfnT "$themes/$name" "$active"
 fi
-[ "$#" -eq 0 ] || { printf '%s\n' 'Usage: x-theme' >&2; exit 2; }
+gtk=Adwaita
+if [ "$name" = dark ]; then gtk=Adwaita-dark; fi
 if command -v gsettings >/dev/null; then
-  gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true
-  gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
+  gsettings set org.gnome.desktop.interface gtk-theme "$gtk" || true
+  gsettings set org.gnome.desktop.interface color-scheme "prefer-$name" || true
 fi
 if [ "${XDG_CURRENT_DESKTOP:-}" != bspwm ]; then dunstctl reload || true; fi
 case ${XDG_CURRENT_DESKTOP:-} in
@@ -19,7 +34,7 @@ case ${XDG_CURRENT_DESKTOP:-} in
   *labwc*)
     desktop=
     # shellcheck source=/dev/null
-    . "$HOME/dotfiles/config/themes/light/menu.sh"
+    . "$themes/$name/menu.sh"
 
     if command -v systemd-run >/dev/null; then
       systemctl --user stop x-background.service 2>/dev/null || true
@@ -32,3 +47,25 @@ case ${XDG_CURRENT_DESKTOP:-} in
     fi
     labwc --reconfigure ;;
 esac
+
+# Foot 1.21 reads its palette at startup. Update existing local windows over OSC.
+if [ "$#" -gt 0 ] && [ -d /proc/self ]; then
+  palette=$(awk -F= '
+    function set(code, value) { printf "\033]%s;#%s\007", code, value }
+    $1=="foreground" { set(10, $2) }
+    $1=="background" { set(11, $2) }
+    $1=="color" { split($2, cursor, " "); set(12, cursor[2]) }
+    $1=="selection-background" { set(17, $2) }
+    $1=="selection-foreground" { set(19, $2) }
+    /^regular[0-7]=/ { set("4;" substr($1,8), $2) }
+    /^bright[0-7]=/ { set("4;" (8+substr($1,7)), $2) }
+  ' "$themes/$name/foot.ini")
+  for pid in $(pgrep -u "$(id -u)" -x foot || :); do
+    for child in $(pgrep -P "$pid" || :); do
+      device=$(readlink "/proc/$child/fd/0" 2>/dev/null) || continue
+      case $device in
+        /dev/pts/[0-9]*) printf '%s' "$palette" > "$device" || true ;;
+      esac
+    done
+  done
+fi

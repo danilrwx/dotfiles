@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -77,37 +78,7 @@ class InstallerTest(unittest.TestCase):
         labwc.mkdir(parents=True)
         (labwc / "rc.xml").symlink_to(self.home / "dotfiles/config/labwc/rc.xml")
 
-    def test_debian_bspwm_install_and_refresh(self):
-        script = """
-        platform=debian
-        . ./lib/install.sh
-        . ./lib/install-base-configs.sh
-        . ./lib/install-session.sh
-        desktop_configs
-        desktop_configs_managed
-        """
-        subprocess.run(["sh", "-ec", script], cwd=REPO, env=self.env, check=True)
-        config = self.home / ".config"
-        self.assertTrue((config / "bspwm").samefile(REPO / "config/bspwm"))
-        for name in ("bspwmrc", "terminal"):
-            self.assertTrue(os.access(config / "bspwm" / name, os.X_OK))
-        for name in ("foot", "labwc", "xdg-desktop-portal/labwc-portals.conf"):
-            self.assertFalse(os.path.lexists(config / name))
-        self.assertTrue((config / "systemd/user/x-battery.timer").exists())
-        self.tool("bspc", 'echo "bspc $*"')
-        self.tool("pkill", 'echo "pkill $*"')
-        self.env.update(XDG_CURRENT_DESKTOP="bspwm", DISPLAY=":42")
-        output = self.run_install("--configs").stdout
-        self.assertIn("bspc wm -r", output)
-        self.assertIn("-x sxhkd", output)
-
     def test_pomera_desktop_refresh(self):
-        config = self.home / ".config"
-        (config / "labwc").mkdir(parents=True)
-        (config / "labwc/autostart").symlink_to(self.home / "dotfiles/config/pomera/autostart")
-        (config / "labwc/rc.xml").symlink_to(self.home / ".local/share/dotfiles/pomera/rc.xml")
-        (config / "labwc/environment").write_text("personal")
-        (config / "foot").symlink_to(self.home / "dotfiles/config/foot")
         script = """
         set -e
         platform=debian
@@ -121,30 +92,41 @@ class InstallerTest(unittest.TestCase):
         subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
         config = self.home / ".config"
         for destination, source in {
+            "foot": "foot",
             "dunst/dunstrc": "dunst/dunstrc",
             "dotfiles/theme": "pomera/themes/light",
-            "bspwm": "pomera/bspwm",
+            "labwc/autostart": "pomera/autostart",
+            "labwc/environment": "pomera/environment",
             "mpv/mpv.conf": "pomera/mpv.conf",
         }.items():
             self.assertEqual((config / destination).readlink(), self.home / "dotfiles/config" / source)
-        for name in ("foot", "labwc/autostart", "labwc/rc.xml"):
-            self.assertFalse(os.path.lexists(config / name))
-        self.assertEqual((config / "labwc/environment").read_text(), "personal")
+        rc = config / "labwc/rc.xml"
+        self.assertEqual(rc.readlink(), self.home / ".local/share/dotfiles/pomera/rc.xml")
+        tree = ET.parse(rc)
+        for key in "hjkl":
+            self.assertIsNone(tree.find(f"keyboard/keybind[@key='W-S-{key}']"))
+            action = tree.find(f"keyboard/keybind[@key='W-{key}']/action")
+            self.assertEqual(action.get("name"), "SnapToEdge")
+        self.assertEqual({a.get("direction") for a in tree.findall(".//action[@name='SnapToEdge']")},
+                         {"left", "right", "up", "down"})
         palette = config / "dunst/dunstrc.d/theme.conf"
         self.assertEqual(palette.readlink(), config / "dotfiles/theme/dunst.conf")
         self.assertTrue(palette.samefile(REPO / "config/pomera/themes/light/dunst.conf"))
-        bindings = (config / "bspwm/sxhkdrc").read_text()
-        for command in ("x-run", "x-settings", "x-status", "x-theme toggle"):
-            self.assertIn(command, bindings)
         theme = config / "dotfiles/theme"
         theme.unlink()
         theme.symlink_to(self.home / "dotfiles/config/pomera/themes/dark")
         subprocess.run(["sh", "-c", script], cwd=REPO, env=self.env, check=True)
         self.assertTrue(palette.samefile(REPO / "config/pomera/themes/dark/dunst.conf"))
-        startup = (config / "bspwm/bspwmrc").read_text()
-        self.assertIn("grp:rwin_toggle", startup)
-        self.assertIn("sxhkd -m 1", startup)
+        frame = self.home / ".local/share/themes/Dotfiles/openbox-3/themerc"
+        self.assertTrue(frame.samefile(theme / "labwc-themerc"))
+        environment = (config / "labwc/environment").read_text()
+        self.assertIn("grp:rwin_toggle", environment)
+        self.assertIn("XCURSOR_THEME=Pomera", environment)
+        self.assertNotIn("altwin:menu_win", environment)
+        startup = (config / "labwc/autostart").read_text()
+        self.assertIn("foot -m &", startup)
         self.assertIn("dunst &", startup)
+        self.assertNotIn("labwc -e", startup)
         self.assertNotIn("xdg-desktop-portal", startup)
         self.assertIn("ao=alsa", (config / "mpv/mpv.conf").read_text())
         for path in ("xdg-desktop-portal", "gtk-3.0"):
@@ -267,6 +249,25 @@ printf '%s\n' "$*" >> "$INSTALL_CALLS"
         self.assertEqual((self.home / ".config/mutt").readlink(), self.home / "dotfiles/config/mutt")
         self.assertFalse((self.home / ".config/labwc").exists())
         self.assertFalse((self.home / ".ssh").exists())
+
+    def test_openbsd_armv7_uses_release_packages_without_box_or_gopass(self):
+        self.openbsd()
+        self.tool("uname", 'case "$1" in -m) echo armv7;; -r) echo 7.9;; *) echo OpenBSD;; esac')
+        self.tool("id", "echo 1000")
+        self.tool("doas", 'echo "$*" >> "$HOME/calls"')
+        for name in "telega", "loop":
+            program = self.home / ".local/bin" / name
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.touch(mode=0o755)
+        self.run_install()
+        self.assertEqual((self.home / "calls").read_text().splitlines(), [
+            "env PKG_PATH=https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/arm/ pkg_add bash git vim-- fzy mutt-- curl iosevka mlterm neofetch"
+        ])
+        self.assertTrue((self.home / ".tmux.conf").is_symlink())
+
+        for name in "main", "aafont", "color":
+            self.assertEqual((self.home / ".mlterm" / name).readlink(),
+                             self.home / "dotfiles/config/pomera/mlterm" / name)
 
     def test_conflicts_are_preserved(self):
         (self.home / ".bashrc").write_text("old bash config\n")

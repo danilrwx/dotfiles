@@ -124,7 +124,13 @@ vm_guest
             "npm install --global @openai/codex",
         ])
         self.assertTrue((self.home / "w").is_dir())
+        self.assertNotIn("scip", calls)
         self.assertFalse(self.calls.exists())
+
+    def test_guest_can_opt_in_to_scip_tags(self):
+        self.env["DOTFILES_INSTALL_SCIP_TAGS"] = "1"
+        calls = self.shell(self.GUEST).stdout.splitlines()
+        self.assertIn("scip", calls)
 
     D8 = r'''
 . ./lib/install.sh

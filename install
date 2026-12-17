@@ -117,7 +117,11 @@ install_openbsd() {
   . ./lib/install-box.sh
   . ./lib/install-gopass.sh
   . ./lib/install-chat.sh
-  openbsd_base && base_configs && install_box && install_gopass && install_telega && install_loop
+  openbsd_base && base_configs || return
+  if [ "$(uname -m)" != armv7 ]; then
+    install_box && install_gopass || return
+  fi
+  install_telega && install_loop
 }
 
 if [ "$mode" = remove_agent ]; then

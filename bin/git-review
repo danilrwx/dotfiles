@@ -1,0 +1,137 @@
+#!/bin/sh
+# Review committed changes in Vim from a detached worktree.
+set -eu
+
+usage() {
+  printf '%s\n' 'Usage: git-review mr [number]' \
+    '       git-review pr [number]' \
+    '       git-review branch [branch [base]]'
+}
+
+die() {
+  printf 'git-review: %s\n' "$*" >&2
+  exit 1
+}
+
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  mr|pr) [ "$#" -le 2 ] || { usage >&2; exit 2; } ;;
+  branch) [ "$#" -le 3 ] || { usage >&2; exit 2; } ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+for tool in git python3 vim; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
+done
+review_support=$(CDPATH='' cd -- "$(dirname -- "$0")/../config/vim" && pwd)
+repo=$(git rev-parse --show-toplevel)
+cd "$repo"
+if [ "$1" != branch ]; then
+  command -v jq >/dev/null 2>&1 || die 'jq is required for MR and PR review'
+  remote_url=$(git remote get-url origin)
+fi
+
+if [ "$#" -eq 1 ]; then
+  command -v fzf >/dev/null 2>&1 || die 'fzf is required to pick a review target'
+  case $1 in
+    mr)
+      requests=$(glab mr list --repo "$remote_url" --per-page 100 --output json)
+      candidates=$(printf '%s\n' "$requests" |
+        jq -r '.[] | [.iid, .title, .source_branch] | @tsv')
+      ;;
+    pr)
+      candidates=$(gh pr list --repo "$remote_url" --state open --limit 100 --json number,title,headRefName \
+        --jq '.[] | [.number, .title, .headRefName] | @tsv')
+      ;;
+    branch)
+      branches=$(git ls-remote --heads origin)
+      candidates=$(printf '%s\n' "$branches" | awk 'NF { sub(/^refs\/heads\//, "", $2); print $2 }')
+      ;;
+  esac
+  [ -n "$candidates" ] || die "no results for $1"
+  if selection=$(printf '%s\n' "$candidates" | fzf --no-multi --prompt "$1> "); then
+    set -- "$1" "$(printf '%s\n' "$selection" | cut -f 1)"
+  else
+    status=$?
+    case $status in 1|130) exit 0 ;; *) exit "$status" ;; esac
+  fi
+fi
+
+review_dir=$(mktemp -d "${TMPDIR:-/tmp}/git-review.XXXXXXXX")
+worktree=$review_dir/worktree
+review_refs=refs/git-review/${review_dir##*/}
+head=
+cleanup() {
+  if [ -e "$worktree/.git" ]; then
+    if [ "$(git -C "$worktree" rev-parse HEAD)" = "$head" ] &&
+      changes=$(git -C "$worktree" status --porcelain --ignored) && [ -z "$changes" ] &&
+      git -C "$repo" worktree remove -- "$worktree"; then
+      :
+    else
+      printf 'git-review: kept worktree at %s\n' "$worktree" >&2
+    fi
+  fi
+  git -C "$repo" update-ref -d "$review_refs/head"
+  git -C "$repo" update-ref -d "$review_refs/base"
+  rm -f -- "$review_dir/changes.diff" "$review_dir/locations.json" \
+    "$review_dir/remote.json" "$review_dir/review.json"
+  rmdir "$review_dir" 2>/dev/null || :
+}
+trap cleanup 0
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+case $1 in
+  mr)
+    case $2 in ''|*[!0-9]*) die 'pass the MR number' ;; esac
+    metadata=$(glab mr view "$2" --repo "$remote_url" --output json)
+    printf '%s\n' "$metadata" > "$review_dir/remote.json"
+    expected_head=$(printf '%s\n' "$metadata" | jq -er '.diff_refs.head_sha | select(length > 0)')
+    base=$(printf '%s\n' "$metadata" | jq -er '.diff_refs.base_sha | select(length > 0)')
+    git fetch --no-tags --no-write-fetch-head --refmap= origin \
+      "refs/merge-requests/$2/head:$review_refs/head"
+    head=$(git rev-parse "$review_refs/head")
+    [ "$head" = "$expected_head" ] || die 'MR changed while loading it. Run the command again.'
+    ;;
+  pr)
+    case $2 in ''|*[!0-9]*) die 'pass the PR number' ;; esac
+    gh pr view "$2" --repo "$remote_url" --json headRefOid,baseRefName,url > "$review_dir/remote.json"
+    expected_head=$(jq -er .headRefOid "$review_dir/remote.json")
+    target_branch=$(jq -er .baseRefName "$review_dir/remote.json")
+    git fetch --no-tags --no-write-fetch-head --refmap= origin \
+      "refs/pull/$2/head:$review_refs/head" "refs/heads/$target_branch:$review_refs/base"
+    head=$(git rev-parse "$review_refs/head")
+    [ "$head" = "$expected_head" ] || die 'PR head differs from origin. Check the remote or retry.'
+    base=$(git merge-base "$review_refs/base" "$head")
+    ;;
+  branch)
+    printf '%s\n' '{}' > "$review_dir/remote.json"
+    branch=${2#origin/}
+    git check-ref-format "refs/heads/$branch" || die "invalid branch: $2"
+    target_ref=HEAD
+    if [ "$#" -eq 3 ]; then
+      target=${3#origin/}
+      target_ref=refs/heads/$target
+      git check-ref-format "$target_ref" || die "invalid base branch: $3"
+    fi
+    git fetch --no-tags --no-write-fetch-head --refmap= origin \
+      "refs/heads/$branch:$review_refs/head" "$target_ref:$review_refs/base"
+    head=$(git rev-parse "$review_refs/head")
+    base=$(git merge-base "$review_refs/base" "$head")
+    ;;
+esac
+
+git -c core.quotePath=true diff --no-color --no-ext-diff --no-textconv --find-renames \
+  --src-prefix=a/ --dst-prefix=b/ --unified=3 "$base" "$head" -- > "$review_dir/changes.diff"
+
+python3 "$review_support/review.py" prepare "$review_dir" "$1" "$2" "$head"
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+patch_hash=$(git hash-object -- "$review_dir/changes.diff")
+draft_key=$(printf '%s\n' "$common_dir" "$1" "$2" "$head" "$base" "$patch_hash" | git hash-object --stdin)
+
+git worktree add --quiet --detach "$worktree" "$head"
+cd "$worktree"
+GIT_REVIEW_DIR=$review_dir GIT_REVIEW_TITLE="$1 $2" \
+  GIT_REVIEW_DRAFTS=${XDG_STATE_HOME:-$HOME/.local/state}/vim/reviews/$draft_key \
+  GIT_REVIEW_HELPER=$review_support/review.py vim -S "$review_support/review.vim"

@@ -30,7 +30,11 @@ desktop_configs() {
     pomera_desktop
     return
   fi
-  link config/themes/light "$HOME/.config/dotfiles/theme" || return
+  theme=light
+  if [ "$platform" = debian ] && links_to "$HOME/.config/dotfiles/theme" "$HOME/dotfiles/config/themes/dark"; then
+    theme=dark
+  fi
+  link "config/themes/$theme" "$HOME/.config/dotfiles/theme" || return
 
   if [ "${platform:-}" = debian ]; then
     link config/bspwm "$HOME/.config/bspwm" || return

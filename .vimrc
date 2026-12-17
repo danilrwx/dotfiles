@@ -1,19 +1,8 @@
-" Vim: no external plugins or language servers.
-"
-"    1. Basics          5. Quickfix          9. Autocommands
-"    2. Editing         6. Tags and Go     10. Keys
-"    3. Completion      7. Clipboard
-"    4. Display         8. Playbook
-
-
 " ── 1. Basics ─────────────────────────────────────────────────────────────────
 
-set nocompatible
 let mapleader = ' '
 filetype plugin indent on
-syntax off
 
-set number
 set laststatus=0
 set hidden
 set hlsearch
@@ -33,14 +22,7 @@ let &backupdir = escape(s:vim_state .. '/backup', ',') .. '//'
 set ttimeout
 set ttimeoutlen=50
 
-" Kitty reports xterm-256color, whose terminfo has no undercurl.
-if &term =~# '^\(xterm\|tmux\|foot\)'
-  let &t_Cs = "\e[4:3m"
-  let &t_Ce = "\e[4:0m"
-endif
-
-" Bundled optional packages: :Cfilter/:Lfilter, gc commenting, % over if/endif and tags.
-silent! packadd! cfilter
+" Bundled optional packages: gc commenting, % over if/endif and tags.
 silent! packadd! comment
 silent! packadd! matchit
 
@@ -50,7 +32,6 @@ let g:c_syntax_for_h = 1
 " ── 2. Editing ────────────────────────────────────────────────────────────────
 
 set autoindent
-set smartindent
 set expandtab
 set tabstop=2
 set shiftwidth=2
@@ -72,43 +53,23 @@ set wildoptions=pum
 
 " ── 4. Display ────────────────────────────────────────────────────────────────
 
-set fillchars+=eob:\ 
+syntax off
+set number norelativenumber nocursorline nocursorcolumn
 highlight! link LineNr Normal
 highlight! link CursorLineNr Normal
 
 
-" ── 5. Quickfix ────────────────────────────────────────────────────────────────
+" ── 5. Tags and Go ────────────────────────────────────────────────────────────
 
-function! ToggleQuickfix() abort
-  if !empty(filter(getwininfo(), {_, w -> w.quickfix && !w.loclist}))
-    cclose
-  elseif !empty(getqflist())
-    execute 'botright copen' min([10, len(getqflist())])
-  else
-    echo 'quickfix is empty'
-  endif
-endfunction
-
-
-" ── 6. Tags and Go ────────────────────────────────────────────────────────────
-
-" ./tags is made by scip-tags (bin/scip-tags-update): :Tags, or <leader>T.
 set tags=./tags;,tags
+let g:scip_tags_cached_go = 1
 let g:scip_tags_update_command = shellescape(expand('~/dotfiles/bin/scip-tags-update'))
-
-function! UpdateTags() abort
-  if exists(':ScipTagsUpdate')
-    ScipTagsUpdate
-  else
-    execute '!' .. g:scip_tags_update_command
-  endif
-endfunction
-command! Tags call UpdateTags()
+command! Tags ScipTagsUpdate
 
 
-" ── 7. Clipboard ──────────────────────────────────────────────────────────────
+" ── 6. Clipboard ──────────────────────────────────────────────────────────────
 
-" A yank also goes to the clipboard (bin/clip), and what was yanked flashes.
+" A plain yank also goes to the clipboard through bin/clip.
 function! CopyText(text) abort
   call system(shellescape(expand('~/dotfiles/bin/clip')), a:text)
 endfunction
@@ -118,27 +79,9 @@ function! CopyPosition() abort
 endfunction
 
 function! OnYank() abort
-  if v:event.operator != 'y'
-    return
-  endif
-  if v:event.regname == ''
+  if v:event.operator ==# 'y' && v:event.regname ==# ''
     call CopyText(join(v:event.regcontents, "\n") .. (v:event.regtype == 'V' ? "\n" : ''))
   endif
-  if !exists('*getregionpos')
-    return
-  endif
-  let positions = map(getregionpos(getpos("'["), getpos("']"), {'type': v:event.regtype}),
-        \ {_, r -> [r[0][1], r[0][2], max([1, r[1][2] - r[0][2] + 1])]})
-  let win = win_getid()
-  while !empty(positions)
-    let chunk = remove(positions, 0, min([7, len(positions)-1]))
-    let id = matchaddpos('IncSearch', chunk)
-    call timer_start(200, function('ClearYank', [win, id]))
-  endwhile
-endfunction
-
-function! ClearYank(win, id, timer) abort
-  silent! call win_execute(a:win, 'silent! call matchdelete(' .. a:id .. ')')
 endfunction
 
 function! RestorePosition() abort
@@ -149,7 +92,7 @@ function! RestorePosition() abort
 endfunction
 
 
-" ── 8. Playbook ───────────────────────────────────────────────────────────────
+" ── 7. Playbook ───────────────────────────────────────────────────────────────
 
 " In ~/playbook.sh (prefix p in tmux), Enter sends the line or the selection to the
 " tmux pane below and runs it.
@@ -173,7 +116,20 @@ function! PlaybookMappings() abort
 endfunction
 
 
-" ── 9. Autocommands ───────────────────────────────────────────────────────────
+" ── 8. Autocommands ───────────────────────────────────────────────────────────
+
+function! s:UpdateWhitespaceHighlight() abort
+  let pattern = '\s\+\%#\@<!$'
+  let matches = filter(getmatches(), {_, match -> match.group ==# 'ErrorMsg' &&
+        \ get(match, 'pattern', '') ==# pattern})
+  if &l:filetype ==# 'diff'
+    for match in matches
+      call matchdelete(match.id)
+    endfor
+  elseif empty(matches)
+    call matchadd('ErrorMsg', pattern)
+  endif
+endfunction
 
 " A file opened from the shell enters history on read or first save.
 function! s:RememberShellFile() abort
@@ -195,57 +151,26 @@ augroup native_config
   autocmd BufReadPost * call RestorePosition()
   autocmd BufReadPost,BufWritePost * call s:RememberShellFile()
   autocmd TextYankPost * call OnYank()
-  " Trailing whitespace, except right behind the cursor while typing.
-  autocmd VimEnter,WinNew * call matchadd('ErrorMsg', '\s\+\%#\@<!$')
-  autocmd FileType qf setlocal nowrap
-
+  " A blank context line in a patch starts with a space.
+  autocmd VimEnter,WinEnter,BufWinEnter,FileType * call s:UpdateWhitespaceHighlight()
   " Languages.
-  autocmd BufRead,BufNewFile *.yaml,*.tpl setlocal filetype=helm
-  autocmd FileType c,cpp compiler gcc
-  autocmd FileType c,cpp setlocal omnifunc=ccomplete#Complete path+=/usr/include,/usr/local/include
-  autocmd FileType go compiler go
+  autocmd FileType c,cpp setlocal omnifunc=ccomplete#Complete path+=/usr/local/include
   autocmd FileType go nnoremap <buffer> <silent> gd <C-]>
   autocmd FileType markdown setlocal wrap linebreak
   autocmd BufRead,BufNewFile playbook.sh call PlaybookMappings()
 augroup END
+call s:UpdateWhitespaceHighlight()
 
 
-" ── 10. Keys ──────────────────────────────────────────────────────────────────
+" ── 9. Keys ───────────────────────────────────────────────────────────────────
 
 " Moving and the screen.
 nnoremap <C-d> <C-d>zz
 nnoremap <C-u> <C-u>zz
 nnoremap <C-l> <Cmd>nohlsearch<Bar>diffupdate<CR><C-l>
 
-" Buffers.
-nnoremap <silent> <A-q> <Cmd>bdelete<CR>
-nnoremap <silent> <S-l> <Cmd>bnext<CR>
-nnoremap <silent> <S-h> <Cmd>bprevious<CR>
-
-" Bracket pairs: quickfix, location list, buffers, arguments, tags, blank lines.
-nnoremap <silent> ]q <Cmd>execute v:count1 .. 'cnext'<CR>
-nnoremap <silent> [q <Cmd>execute v:count1 .. 'cprevious'<CR>
-nnoremap <silent> ]Q <Cmd>clast<CR>
-nnoremap <silent> [Q <Cmd>cfirst<CR>
-nnoremap <silent> ]l <Cmd>execute v:count1 .. 'lnext'<CR>
-nnoremap <silent> [l <Cmd>execute v:count1 .. 'lprevious'<CR>
-nnoremap <silent> ]L <Cmd>llast<CR>
-nnoremap <silent> [L <Cmd>lfirst<CR>
-nnoremap <silent> ]b <Cmd>execute v:count1 .. 'bnext'<CR>
-nnoremap <silent> [b <Cmd>execute v:count1 .. 'bprevious'<CR>
-nnoremap <silent> ]B <Cmd>blast<CR>
-nnoremap <silent> [B <Cmd>bfirst<CR>
-nnoremap <silent> ]a <Cmd>execute v:count1 .. 'next'<CR>
-nnoremap <silent> [a <Cmd>execute v:count1 .. 'previous'<CR>
-nnoremap <silent> ]t <Cmd>execute v:count1 .. 'tnext'<CR>
-nnoremap <silent> [t <Cmd>execute v:count1 .. 'tprevious'<CR>
-nnoremap <silent> ]<Space> <Cmd>call append(line('.'), repeat([''], v:count1))<CR>
-nnoremap <silent> [<Space> <Cmd>call append(line('.') - 1, repeat([''], v:count1))<CR>
-
-" <leader>: buffers, quickfix and tags.
+" <leader>: buffers, tags and copy position.
 nnoremap <leader>b :ls<CR>:buffer<Space>
-nnoremap <silent> <leader>q <Cmd>call ToggleQuickfix()<CR>
 nnoremap <silent> <leader>t :tselect /<C-r><C-w><CR>
 nnoremap <silent> <leader>T <Cmd>Tags<CR>
-nnoremap <silent> <leader>m <Cmd>make<CR>
 nnoremap <silent> <leader>dd <Cmd>call CopyPosition()<CR>

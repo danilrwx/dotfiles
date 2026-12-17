@@ -1,0 +1,14 @@
+encoding = UTF-8
+use_aafont = true
+use_variable_column_width = false
+fontsize = 16
+letter_space = 0
+line_space = 0
+inner_border = 0
+scrollbar_mode = none
+termtype = xterm-256color
+col_size_of_width_a = 1
+fg_color = #33322e
+bg_color = #ffffff
+cursor_fg_color = #ffffff
+cursor_bg_color = #33322e

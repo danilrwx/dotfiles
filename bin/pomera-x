@@ -1,0 +1,8 @@
+#!/bin/sh
+# A separate Xorg session. Keep the SD image's ~/.xinitrc for Xfce.
+set -eu
+case $(tty) in
+  /dev/tty[0-9]*) ;;
+  *) echo 'Run pomera-x at the local console.' >&2; exit 1 ;;
+esac
+exec startx "$HOME/dotfiles/config/pomera/x11/session" -- -nolisten tcp

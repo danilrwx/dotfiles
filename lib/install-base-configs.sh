@@ -16,6 +16,11 @@ base_configs() {
   for f in .profile .bash_profile .bashrc; do
     link "$f" "$HOME/$f" || return
   done
+  if [ "$platform" = openbsd ] && [ "$(uname -m)" = armv7 ]; then
+    for f in main aafont color; do
+      link "config/pomera/mlterm/$f" "$HOME/.mlterm/$f" || return
+    done
+  fi
   link config/mutt "$HOME/.config/mutt" || return
   htop_monochrome
 }

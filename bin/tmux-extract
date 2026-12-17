@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# fzf-based replacement for the extrakto tmux plugin: no python, no TPM, works
-# anywhere fzf+tmux exist. Opens on prefix+Tab; inside fzf, Tab types the picked
-# token (word/path/url) into the pane, Enter copies it to the clipboard through
-# tmux's copy-command (bin/clip, see .tmux.conf).
+# Prefix+Tab opens a picker. Enter copies the selected token through tmux's
+# copy-command (bin/clip). With fzf, Tab can also insert it into the pane.
 #
 # The pane is resolved via display-message rather than passed in: display-popup
 # does NOT expand #{pane_id} in its command, so we ask tmux from the popup.
@@ -15,10 +13,21 @@ extract() {
 
 if [ "${1:-}" = "--selftest" ]; then
   out=$(printf 'see https://example.com/x and /etc/hosts foo\n' | extract)
-  printf '%s\n' "$out" | grep -qx 'https://example.com/x' || { echo "FAIL url"; exit 1; }
-  printf '%s\n' "$out" | grep -qx '/etc/hosts'            || { echo "FAIL path"; exit 1; }
+  grep -Fxq 'https://example.com/x' <<< "$out" || { echo "FAIL url"; exit 1; }
+  grep -Fxq '/etc/hosts' <<< "$out"            || { echo "FAIL path"; exit 1; }
   echo ok; exit 0
 fi
+
+pick_token() {
+  if command -v fzf >/dev/null; then
+    fzf --no-color --no-sort --tac --height=100% --expect=tab,enter \
+        --input-label=' extract ' \
+        --header='Enter: Copy   Tab: Insert   Esc: Cancel'
+  else
+    printf 'enter\n'
+    fzy -p 'extract (Enter to copy)> '
+  fi
+}
 
 pane=$(tmux display-message -p '#{pane_id}')
 
@@ -27,9 +36,7 @@ out=$(tmux list-panes -a -F '#{pane_id}' | awk '!seen[$0]++' \
   | while read -r p; do
       tmux capture-pane -pJ -t "$p" -S - 2>/dev/null || continue
     done | extract \
-  | fzf --no-color --no-sort --tac --height=100% --expect=tab,enter \
-        --input-label=' extract ' \
-        --header='Enter: Copy   Tab: Insert   Esc: Cancel') || exit 0
+  | pick_token) || exit 0
 key=$(printf '%s\n' "$out" | sed -n 1p)
 sel=$(printf '%s\n' "$out" | sed -n 2p)
 [ -n "$sel" ] || exit 0

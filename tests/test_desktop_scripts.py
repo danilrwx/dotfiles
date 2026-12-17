@@ -71,6 +71,24 @@ class DesktopScriptsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.trace(), ["wl-copy -t image/png", "xclip -selection clipboard -i -t image/png"])
 
+    def test_pomera_theme_menu_and_toggle(self):
+        (self.home / "dotfiles/config").symlink_to(REPO / "config")
+        themes = self.home / "dotfiles/config/pomera/themes"
+        active = self.home / ".config/dotfiles/theme"
+        active.parent.mkdir(parents=True)
+        active.symlink_to(themes / "light")
+        for tool in ("pgrep", "labwc", "dunstctl"):
+            self.stub(tool)
+        self.menu('case $1 in ctl) echo theme ;; theme) echo dark ;; esac')
+        result = self.run_script("x-settings")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(active.readlink(), themes / "dark")
+        self.assertIn("dunstctl reload", self.trace())
+        self.assertIn("labwc --reconfigure", self.trace())
+        result = self.run_script("x-theme", "toggle")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(active.readlink(), themes / "light")
+
     def test_theme_files_match_their_templates(self):
         result = subprocess.run([str(REPO / "config/themes/build"), "--check"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -224,7 +242,7 @@ esac
         self.stub("wmenu")
         result = self.run_script("x-menu", "test")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("-N ffffff -n 33322e -S d6d6d6 -s 33322e -M d6d6d6 -m 33322e", self.trace()[-1])
+        self.assertIn("-N ffffff -n 000000 -S d6d6d6 -s 000000 -M d6d6d6 -m 000000", self.trace()[-1])
 
     def test_bspwm_menu_passes_rows_and_colors_to_dmenu(self):
         self.bspwm()
@@ -233,7 +251,7 @@ esac
         result = self.run_script("x-menu", "pick one", "15")
         self.assertEqual(result.returncode, 1)
         self.assertIn("dmenu -i -p pick one -l 15", self.trace()[0])
-        self.assertIn("-nb #ffffff -nf #33322e -sb #d6d6d6 -sf #33322e", self.trace()[0])
+        self.assertIn("-nb #ffffff -nf #000000 -sb #d6d6d6 -sf #000000", self.trace()[0])
 
     def openvpn(self, *args):
         """openvpn-client units as a file holding the connected profile's name."""

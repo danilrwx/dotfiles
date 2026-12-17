@@ -267,8 +267,8 @@ def browse(root, arguments):
         raise QuickfixError("list changed in another shell. Run qf again.")
     entry = active["entries"][index]
     verify_files(root, active, [entry["path"]])
-    status = subprocess.call([str(CHECKOUT / "bin/v"), "-l", str(entry["line"]), "--",
-                              str(root / entry["path"])])
+    status = subprocess.call([str(CHECKOUT / "lib/ide-edit"), str(root / entry["path"]),
+                              str(entry["line"]), str(root)])
     if status == 0:
         if index != active["position"]:
             active["position"] = index

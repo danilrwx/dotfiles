@@ -30,8 +30,16 @@ From a fresh machine:
 
 `./install` detects your OS. It sets up bspwm and the SSH agent on Debian, and
 the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
-it installs Bash, Git, Vim and fzf and links the user configs. OpenBSD already
-includes tmux and SSH. In the development VM, it installs the development tools.
+it installs Bash, Git, Vim, Mutt and fzf and links the user configs. On the
+DM250 (OpenBSD armv7), it uses release packages matching the installed system,
+installs fzy, curl, Iosevka, mlterm and neofetch, and skips box and gopass
+because their pinned releases lack armv7 binaries. OpenBSD already includes tmux and SSH.
+In the development VM, it installs the development tools.
+
+On the DM250, run `pomera` from the built-in console after signing in. It starts
+mlterm-fb and attaches to the local tmux session on the `pomera` socket.
+F12 or Ctrl+Space toggles English and Russian in tmux panes. The status line
+shows EN or RU. Detach with Ctrl+B then D to return to the console.
 
 Everywhere, the VM included, it also puts [telega](https://github.com/danilrwx/telega)
 (Telegram) and [loop](https://github.com/danilrwx/loop-tui) (Loop) into `~/.local/bin`,
@@ -63,12 +71,8 @@ their contents.
 |---|---|
 | `wt fix-receiver` | Open or focus the worktree for this exact local branch. If the branch is new, use the current HEAD and print its SHA. |
 | `wt` | From a subdirectory, return to the current worktree root. From the root, pick an existing worktree. |
-| `z` | Pick a directory and change to it in the current shell. |
+| `z` | Return to the worktree root from a subdirectory. At the root and outside Git, pick a directory. |
 | `v` | Pick a file from the worktree, including saved untracked files that Git does not ignore. |
-| `v -- 'path with spaces.go'` | Open a known path relative to the current directory. |
-| `v -l 42 -- 'path with spaces.go'` | Open a known path at line 42. |
-| `v new 'new file.go'` | Pick a directory, optionally add subdirectories, then confirm the final path. |
-| `v new pkg/'new file.go'` | Confirm a path relative to the current directory and open a new buffer. |
 | `s 'a.b'` / `s -E 'a.b'` | Find literal text or an extended regular expression and open a selected match at its line. |
 | `pane [command [args...]]` | Open a shell or run a command beside the current pane, in the same directory. For example, `pane codex` or `pane make test`. |
 
@@ -78,22 +82,29 @@ Outside tmux, `wt` starts a shell in the selected worktree. Both `v` and
 `s` use the current terminal. Run `pane v` or `pane s QUERY` to pick and
 edit in a separate tmux pane.
 The editor comes from `VISUAL`, then `EDITOR`, then `vi`. To open at a given
-line, `v -l` and `s` pass `+N` before the path. If your editor uses a different
-syntax, set `VISUAL` or `EDITOR` to a wrapper that translates it. A new file
-appears when you save the buffer.
+line, `s` and `qf` pass `+N` before the path. If your editor uses a different
+syntax, set `VISUAL` or `EDITOR` to a wrapper that translates it.
 Use separate worktrees for agents that edit in parallel.
 
-`z` lists directories in the current worktree. Outside Git it lists Git
+`z` lists directories from the worktree root. Outside Git it lists Git
 checkouts under the current directory, or under `~/w` when run from home.
-It shares directory history with `v new`. When `wt` returns to the worktree
-root, `z` remembers the directory you came from.
+When `z` or `wt` returns to the worktree root, the previous directory goes
+to the top of the directory picker.
 
 From a subdirectory, `v` and `s` list candidates from the worktree root.
 Outside Git they start in the current directory. `s` skips `generated/` and
 `zz_generated*`. Recent choices appear first, with the full list still
 available to search. `pick` uses fzy if available, then fzf, then a numbered
-menu. Esc cancels the selection. If you already know the path, use
-`v -- PATH`.
+menu. In fzy, use arrows or Ctrl-P/Ctrl-N to move, and Tab to fill the query
+from the selected row. With fzf, `pick` uses your defaults, including Ctrl-F
+and Ctrl-B to page through results in the VM's shell profile. Enter selects
+and Esc cancels.
+
+Bash binds Ctrl-R to history search, Ctrl-T to inserting a shell-quoted
+path from the current directory, and Alt-C to opening the directory picker.
+Inside Git, Alt-C searches from the worktree root wherever the shell is.
+Ctrl-R starts with the current input as its query and puts the selected
+command back on the editable line.
 
 In tmux, `Prefix+Tab` searches tokens in the full scrollback of every pane on
 the server. Enter copies the selection. Tab inserts it in the pane where
@@ -116,10 +127,11 @@ qf cdo 's/old/new/gc'
 qf cfdo '%s/old/new/gc'
 ```
 
-`qf` opens a selected result through `v`. Use `next` and `prev` to move within
-the current list. `cfilter` creates a list by matching literal text in the
-path or result. `colder` and `cnewer` restore a list and its position. Each
-worktree keeps up to ten lists in `$XDG_STATE_HOME/dotfiles/quickfix.sqlite3`
+`qf` opens a selected result at its line in your editor. Use `next` and
+`prev` to move within the current list. `cfilter` creates a list by matching
+literal text in the path or result. `colder` and `cnewer` restore a list and
+its position. Each worktree keeps up to ten lists in
+`$XDG_STATE_HOME/dotfiles/quickfix.sqlite3`
 (default `~/.local/state/dotfiles/quickfix.sqlite3`). If a file changed since
 the search, run `s --qf` again to get current line numbers.
 

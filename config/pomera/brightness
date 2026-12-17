@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin
+export PATH
+case $1 in
+  --increase|--decrease) /usr/local/bin/backlight "$1" ;;
+  status) ;;
+  *) exit 2 ;;
+esac
+uid=$(loginctl show-seat seat0 -p ActiveSession --value)
+[ -n "$uid" ] || exit 0
+uid=$(loginctl show-session "$uid" -p User --value)
+[ -n "$uid" ] && [ -S "/run/user/$uid/wayland-0" ] || exit 0
+v=$(/usr/local/bin/backlight status)
+p=$((${v%/*} * 100 / ${v#*/}))
+exec setpriv --reuid="$uid" --regid="$(id -g "$uid")" --init-groups --reset-env env \
+  XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+  timeout 3 notify-send -a fnkeys -r 9913 -t 1000 -h "int:value:$p" "$p%"

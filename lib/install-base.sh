@@ -8,7 +8,12 @@ debian_base() {
 }
 
 openbsd_base() {
-  admin pkg_add bash git vim-- fzf mutt--
+  if [ "$(uname -m)" = armv7 ]; then
+    # The DM250 kernel reports -beta, so pkg_add would use incompatible snapshots.
+    admin env "PKG_PATH=https://cdn.openbsd.org/pub/OpenBSD/$(uname -r)/packages/arm/" pkg_add bash git vim-- fzy mutt-- curl iosevka mlterm neofetch
+  else
+    admin pkg_add bash git vim-- fzf mutt--
+  fi
 }
 
 # debian_doas persist|nopass [vpn]: write /etc/doas.conf. persist asks for the password

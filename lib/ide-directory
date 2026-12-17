@@ -11,6 +11,6 @@ if [[ -z $in_git && $root -ef $HOME ]]; then
     die "project directory unavailable: $HOME/w"
 fi
 scratch
-list_directories projects || exit
+list_directories || exit
 choose directory "$root" directory || exit
 printf '%s\0%s\0' "${items[selected]}" "$root"

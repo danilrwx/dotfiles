@@ -119,11 +119,11 @@ status() {
   done
 
   printf '\n'
-  if command -v wpctl >/dev/null; then
+  if [ "$(readlink "$HOME/.config/systemd/user/wireplumber.service")" != /dev/null ] && command -v wpctl >/dev/null; then
     audio 'Audio' @DEFAULT_AUDIO_SINK@
     audio 'Microphone' @DEFAULT_AUDIO_SOURCE@
   fi
-  if command -v bluetoothctl >/dev/null; then headphones; fi
+  if { [ ! -x /usr/local/bin/bluetooth_power ] || [ -e /sys/class/bluetooth/hci0 ]; } && command -v bluetoothctl >/dev/null; then headphones; fi
 
   printf '\n'
   if command -v ip >/dev/null && command -v jq >/dev/null; then network; fi
