@@ -98,12 +98,12 @@ class ShellIDE(unittest.TestCase):
         # Even a launcher named vim receives only its configured arguments,
         # the line and the path.
         visual = self.tool("vim", 'printf "%s\\n" VISUAL "$@" > "$IDE_OPENED"\n')
-        self.run_ide("v", "-l", "2", "--", self.file, VISUAL=f"{visual} --custom")
+        self.run_ide("s", "literal a.b main", VISUAL=f"{visual} --custom")
         self.assertEqual(self.opened.read_text().splitlines(),
                          ["VISUAL", "--custom", "+2", str(self.checkout / self.file)])
-        self.run_ide("v", "-l", "2", "--", self.file)
-        self.assertEqual(self.opened.read_text().splitlines(),
-                         ["+2", str(self.checkout / self.file)])
+        self.opened.unlink()
+        self.assertIn("usage: v", self.run_ide("v", "--", self.file, status=1).stderr)
+        self.assertFalse(self.opened.exists())
         plain = self.directory / "plain"
         plain.mkdir()
         (plain / self.file).write_text("first\nplain match\n")
@@ -118,6 +118,11 @@ class ShellIDE(unittest.TestCase):
         origin.mkdir()
         other.mkdir()
         (self.checkout / "main : empty").mkdir()
+        (self.checkout / ".hidden directory").mkdir()
+        nested_checkout = self.checkout / "nested checkout"
+        nested_checkout.mkdir()
+        self.git("init", "-q", cwd=nested_checkout)
+        (self.checkout / "directory symlink").symlink_to(nested_checkout, target_is_directory=True)
         run = '. "$HOME/dotfiles/config/shell/projects.sh"; "$1" && pwd -P'
         for shell in ("bash", "zsh"):
             if not shutil.which(shell):
@@ -126,15 +131,20 @@ class ShellIDE(unittest.TestCase):
                 result = self.run_ide(shell, "-c", run, shell, "wt", cwd=origin)
                 self.assertEqual(result.stdout.strip(), str(linked))
                 self.assertFalse(self.menu.exists())
+                result = self.run_ide(shell, "-c", run, shell, "z", cwd=other)
+                self.assertEqual(result.stdout.strip(), str(linked))
+                self.assertFalse(self.menu.exists())
                 result = self.run_ide(shell, "-c", run, shell, "z", cwd=linked)
-                self.assertEqual(result.stdout.strip(), str(origin))
-                self.assertEqual(self.menu.read_text().splitlines()[0], "./ignored : empty")
+                self.assertEqual(result.stdout.strip(), str(other))
+                self.assertEqual(self.menu.read_text().splitlines()[0], "./different : empty")
                 recent = self.state / "dotfiles" / "ide-recent"
                 snapshot = recent.read_bytes()
                 self.run_ide(shell, "-c", run, shell, "z", cwd=linked, IDE_PICK="cancel", status=1)
                 self.assertEqual(recent.read_bytes(), snapshot)
                 self.run_ide(shell, "-c", run, shell, "z", IDE_PICK="main : empty")
-                self.assertNotIn("ignored : empty", self.menu.read_text())
+                main_menu = self.menu.read_text()
+                self.assertIn("./.hidden directory", main_menu)
+                self.assertNotRegex(main_menu, "ignored : empty|nested checkout|directory symlink")
                 self.menu.unlink()
         plain = self.directory / "plain"
         plain.mkdir()
@@ -272,39 +282,18 @@ class ShellIDE(unittest.TestCase):
         wait_for(lambda: capture(work), lambda x: "worktree path already exists" in x)
         self.assertEqual(len(call("list-windows").splitlines()), 2)
 
-        empty = linked / "empty : directory"
-        empty.mkdir()
-        send(work, "env", "IDE_PICK=empty : directory", "v", "new", "saved : file")
-        wait_for(lambda: capture(work), lambda x: "Subdirectories" in x)
-        send(work, "subdir")
-        wait_for(lambda: capture(work), lambda x: "Open new buffer?" in x)
-        call("send-keys", "-t", work, "Escape")
-        wait_for(lambda: capture(work), lambda x: x.endswith("ide>"))
-        self.assertFalse((empty / "subdir").exists())
-        self.assertEqual(len(call("list-panes", "-t", window).splitlines()), 1)
-        send(work, "pane", "env", "IDE_PICK=empty : directory", "v", "new", "saved : file")
+        saved = linked / "empty : directory" / "saved : file"
+        saved.parent.mkdir()
+        saved.write_text("one\nneedle a.b\n")
+        send(work, "pane", "env", "IDE_PICK=saved : file", "v")
         vim = wait_for(lambda: call("display-message", "-pt", window, "#{pane_id}"),
                        lambda pane: pane != work)
-        wait_for(lambda: capture(vim), lambda x: x.endswith("Subdirectories (Enter to use this directory)>"))
-        call("send-keys", "-t", vim, "-l", "added subdir")
-        call("send-keys", "-t", vim, "Enter")
-        wait_for(lambda: capture(vim), lambda x: x.endswith("Open new buffer? [y/N]"))
-        call("send-keys", "-t", vim, "y", "Enter")
-        saved = empty / "added subdir" / "saved : file"
-        self.assertFalse(saved.exists())
-        wait_for(lambda: capture(vim), lambda x: "[New]" in x)
-        call("send-keys", "-t", vim, "-l", "ione")
-        call("send-keys", "-t", vim, "Enter")
-        call("send-keys", "-t", vim, "-l", "needle a.b")
-        call("send-keys", "-t", vim, "Escape")
-        call("send-keys", "-t", vim, "-l", ":w")
-        call("send-keys", "-t", vim, "Enter")
-        wait_for(saved.exists, bool)
+        wait_for(lambda: capture(vim), lambda x: "needle a.b" in x)
         recent = self.state / "dotfiles" / "ide-recent"
         wait_for(recent.read_text, lambda x: "saved" in x)
         send(work, "env", "IDE_PICK=cancel", "v")
         wait_for(lambda: self.menu.read_text().splitlines(),
-                 lambda rows: rows and rows[0] == "empty : directory/added subdir/saved : file")
+                 lambda rows: rows and rows[0] == "empty : directory/saved : file")
         call("send-keys", "-t", vim, "-l", ":q")
         call("send-keys", "-t", vim, "Enter")
         wait_for(lambda: call("list-panes", "-t", window), lambda x: len(x.splitlines()) == 1)
@@ -316,15 +305,6 @@ class ShellIDE(unittest.TestCase):
         call("send-keys", "-t", work, "-l", ':echo expand("%:t") . ":" . line(".")')
         call("send-keys", "-t", work, "Enter")
         wait_for(lambda: capture(work), lambda x: "saved : file:2" in x)
-        call("send-keys", "-t", work, "-l", ":q")
-        call("send-keys", "-t", work, "Enter")
-        wait_for(lambda: capture(work), lambda x: x.endswith("ide>"))
-        send(work, "v", "-l", "1", "--", str(saved))
-        wait_for(lambda: capture(work), lambda x: "needle a.b" in x and not x.endswith("ide>"))
-        self.assertEqual(len(call("list-panes", "-t", window).splitlines()), 1)
-        call("send-keys", "-t", work, "-l", ':echo expand("%:t") . ":" . line(".")')
-        call("send-keys", "-t", work, "Enter")
-        wait_for(lambda: capture(work), lambda x: "saved : file:1" in x)
         call("send-keys", "-t", work, "-l", ":q")
         call("send-keys", "-t", work, "Enter")
         wait_for(lambda: capture(work), lambda x: x.endswith("ide>"))
@@ -340,6 +320,8 @@ class ShellIDE(unittest.TestCase):
         wait_for(lambda: (linked.with_name("existing;") / ".git").exists(), bool)
         second = linked.with_name("existing;")
         self.assertEqual(self.git("symbolic-ref", "HEAD", cwd=second), "refs/heads/existing;")
+        wait_for(lambda: call("display-message", "-pt", "ide", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(second))
         other = call("display-message", "-pt", "ide", "#{pane_id}")
         wait_for(lambda: capture(other), lambda x: x.endswith("ide>"))
         (second / self.file).write_text("first\nsecond worktree only\n")
@@ -412,6 +394,162 @@ class ShellIDE(unittest.TestCase):
         while not tmux("capture-pane", "-pt", "picker").endswith(branch):
             self.assertLess(time.monotonic(), deadline, tmux("capture-pane", "-pt", "picker"))
             time.sleep(0.05)
+
+    @unittest.skipUnless(shutil.which("tmux"), "requires tmux")
+    def test_bash_picker_key_bindings(self):
+        socket = self.directory / "keys.sock"
+        captured = self.directory / "line"
+        query = self.directory / "query"
+        executed = self.directory / "executed"
+        destination = self.checkout / "chosen : directory"
+        sibling = self.checkout / "other : directory"
+        destination.mkdir()
+        sibling.mkdir()
+        self.tool("pick", r'''
+printf "%s\n" "${2-}" > "$QUERY"
+cat > "$IDE_MENU"
+case $1 in history) key=EXECUTED ;; path) key=-odd ;; directory) key=${DIRECTORY_CHOICE:-chosen} ;; esac
+awk -v key="$key" 'index($0, key) { print NR; exit }' "$IDE_MENU"
+''')
+        rc = self.home / "keys.bash"
+        rc.write_text(r'''
+. "$HOME/dotfiles/config/shell/projects.sh"
+. "$HOME/dotfiles/config/shell/key-bindings.bash"
+PS1='\w keys> '
+save_line() { printf "%s\n" "$READLINE_LINE" > "$CAPTURED"; }
+bind -x '"\C-x\C-p": save_line'
+history -s $'touch "$EXECUTED"\necho entire command'
+''')
+        env = self.env | {"CAPTURED": str(captured), "QUERY": str(query),
+                          "EXECUTED": str(executed), "HISTFILE": "/dev/null"}
+
+        def tmux(*args, check=True):
+            result = subprocess.run(["tmux", "-S", str(socket), *args], env=env, cwd=self.checkout,
+                                    capture_output=True, text=True, timeout=5)
+            if check:
+                self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        def wait_for(probe, condition):
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                value = probe()
+                if condition(value):
+                    return value
+                time.sleep(0.05)
+            self.fail(f"Timed out with {value!r} in {tmux('capture-pane', '-pt', 'keys')!r}")
+
+        def keys(*values):
+            tmux("send-keys", "-t", "keys", *values)
+
+        def literal(value):
+            tmux("send-keys", "-t", "keys", "-l", value)
+
+        def line():
+            captured.unlink(missing_ok=True)
+            keys("C-x", "C-p")
+            wait_for(captured.exists, bool)
+            return captured.read_text()
+
+        self.addCleanup(tmux, "kill-server", check=False)
+        tmux("-f", "/dev/null", "new-session", "-ds", "keys", "-x", "140", "-y", "35",
+             f"exec /usr/bin/bash --noprofile --rcfile {shlex.quote(str(rc))} -i")
+        wait_for(lambda: tmux("capture-pane", "-pt", "keys"), lambda x: x.endswith("keys>"))
+        literal("touch ")
+        keys("C-r")
+        self.assertEqual(line(), 'touch "$EXECUTED"\necho entire command\n')
+        self.assertEqual(query.read_text(), "touch \n")
+        self.assertFalse(executed.exists())
+
+        keys("C-c")
+        literal("ls ")
+        keys("C-t")
+        expected = subprocess.check_output(["bash", "-c", 'printf "%q " "$1"', "bash", "./" + self.file],
+                                           env=env, text=True)
+        self.assertEqual(line(), "ls " + expected + "\n")
+
+        keys("C-c")
+        literal("echo я tail")
+        keys("Left", "Left", "Left", "Left", "C-t")
+        self.assertEqual(line(), "echo я " + expected + "tail\n")
+
+        keys("C-c")
+        literal("echo keep")
+        keys("M-c")
+        wait_for(lambda: tmux("display-message", "-pt", "keys", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(destination))
+        wait_for(lambda: tmux("capture-pane", "-pt", "keys"),
+                 lambda x: x.endswith("chosen : directory keys> echo keep"))
+        self.assertEqual(line(), "echo keep\n")
+
+        nested = destination / "nested"
+        nested.mkdir()
+        keys("C-c")
+        literal("cd nested; export DIRECTORY_CHOICE=other")
+        keys("Enter")
+        wait_for(lambda: tmux("display-message", "-pt", "keys", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(nested))
+        literal("echo keep again")
+        keys("M-c")
+        wait_for(lambda: tmux("display-message", "-pt", "keys", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(sibling))
+        self.assertEqual(line(), "echo keep again\n")
+        self.assertIn("./other : directory", self.menu.read_text())
+        menu = self.menu.read_bytes()
+        keys("C-c")
+        literal("z")
+        keys("Enter")
+        wait_for(lambda: tmux("display-message", "-pt", "keys", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(self.checkout))
+        self.assertEqual(self.menu.read_bytes(), menu)
+        keys("M-c")
+        wait_for(lambda: tmux("display-message", "-pt", "keys", "#{pane_current_path}"),
+                 lambda cwd: cwd == str(sibling))
+        self.assertEqual(self.menu.read_text().splitlines()[0], "./other : directory")
+
+    def test_pick_keeps_fzf_defaults(self):
+        path = self.directory / "fzf-path"
+        path.mkdir()
+        (path / "bash").symlink_to(shutil.which("bash"))
+        fzf = path / "fzf"
+        fzf.write_text('#!/bin/sh\nprintf "%s\\n" "$FZF_DEFAULT_OPTS" "$FZF_DEFAULT_OPTS_FILE" "$@" > "$IDE_MENU"\n'
+                       'while IFS= read -r row; do selected=$row; done\nprintf "%s\\n" "$selected"\n')
+        fzf.chmod(0o755)
+        defaults = "--bind ctrl-f:page-down,ctrl-b:page-up"
+        defaults_file = str(self.directory / "fzf.defaults")
+        result = subprocess.run([REPO / "bin/pick"], input="first\nsecond\n", text=True,
+                                capture_output=True, check=True, timeout=5,
+                                env=self.env | {"PATH": str(path), "FZF_DEFAULT_OPTS": defaults,
+                                                "FZF_DEFAULT_OPTS_FILE": defaults_file})
+        self.assertEqual(result.stdout.strip(), "2")
+        options = self.menu.read_text().splitlines()
+        self.assertEqual(options[:2], [defaults, defaults_file])
+        self.assertIn("--no-print-query", options)
+        self.assertIn("--bind=enter:accept,esc:abort", options)
+
+    def test_ctrl_t_from_home_skips_caches_and_keeps_paths(self):
+        for directory in (".cache", ".local/share/containers", "go/pkg/mod"):
+            (self.home / directory).mkdir(parents=True)
+            (self.home / directory / "cache-entry").touch()
+        (self.home / ".config").mkdir()
+        (self.home / ".config" / "local : settings").touch()
+        (self.home / "link to settings").symlink_to(".config/local : settings")
+        (self.home / "dangling link").symlink_to("missing")
+        command = r'''
+. "$HOME/dotfiles/config/shell/key-bindings.bash" 2>/dev/null
+READLINE_LINE='ls '
+READLINE_POINT=3
+_dotfiles_path_widget
+printf '%s\n' "$READLINE_LINE"
+'''
+        result = self.run_ide("bash", "-c", command, cwd=self.home, IDE_PICK="link to settings")
+        self.assertEqual(result.stdout, "ls link\\ to\\ settings \n")
+        menu = self.menu.read_text().splitlines()
+        self.assertIn(".config/local : settings", menu)
+        self.assertNotIn("dangling link", menu)
+        self.assertFalse(any("cache-entry" in path for path in menu))
+        result = self.run_ide("bash", "-c", command, cwd=self.home / ".cache", IDE_PICK="cache-entry")
+        self.assertEqual(result.stdout, "ls cache-entry \n")
 
     def test_picker_without_fuzzy_tools(self):
         # The pipe supplies candidates. The child still has a controlling

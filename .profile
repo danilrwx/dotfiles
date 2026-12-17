@@ -10,6 +10,8 @@ export PATH
 export XDG_CONFIG_HOME="$HOME/.config"
 export EDITOR="${EDITOR:-vim}"
 export VISUAL="${VISUAL:-$EDITOR}"
+# Match Markdown rendering in glab to the light terminal palette.
+export GLAMOUR_STYLE="${GLAMOUR_STYLE:-light}"
 if [ -z "${LANG:-}${LC_ALL:-}${LC_CTYPE:-}" ]; then
   export LANG=C.UTF-8
 fi
@@ -36,9 +38,6 @@ else
   FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --no-unicode --preview-border=none"
 fi
 export FZF_DEFAULT_OPTS
-# Previews use standard file tools.
-export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then ls -1 {}; else dd bs=16384 count=1 2>/dev/null < {} | head -n 100; fi'"
-export FZF_ALT_C_OPTS="--preview 'ls -1 {}'"
 
 # Over SSH (the development VM included) the forwarded agent socket changes with the
 # connection: every login points a stable link at the live one, so older shells and

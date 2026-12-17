@@ -43,9 +43,13 @@ menu_order() {
   local LC_ALL=C i context
   printf -v context '%q' "$2"
   {
-    for ((i=0; i<${#items[@]}; i++)); do
-      printf '%s\t%q\n' "${priorities[i]:-0}" "${items[i]}"
-    done
+    if [[ ${#priorities[@]} -eq 0 ]]; then
+      printf '0\t%q\n' "${items[@]}"
+    else
+      for ((i=0; i<${#items[@]}; i++)); do
+        printf '%s\t%q\n' "${priorities[i]:-0}" "${items[i]}"
+      done
+    fi
   } | IDE_RECENT_KIND=$1 IDE_RECENT_CONTEXT=$context awk -F '\t' '
     FILENAME != "-" {
       if ($1 == ENVIRON["IDE_RECENT_KIND"] && $2 == ENVIRON["IDE_RECENT_CONTEXT"])
@@ -61,15 +65,21 @@ choose() {
   local -a order=() display=()
   [[ ${#items[@]} -gt 0 ]] || return 1
   [[ ! -r $history_file ]] || history=$history_file
-  while read -r _ _ index; do
-    order+=("$index")
+  if type mapfile >/dev/null 2>&1; then
+    mapfile -t order < <(menu_order "$kind" "$context" "$history" | awk '{print $3}')
+  else
+    while read -r _ _ index; do
+      order+=("$index")
+    done < <(menu_order "$kind" "$context" "$history")
+  fi
+  for index in "${order[@]}"; do
     label=${labels[index]:-${items[index]}}
     # Keep control characters out of terminals and the line-based picker.
     if [[ $label == *[[:cntrl:]]* ]]; then
       printf -v label '%q' "$label"
     fi
     display+=("$label")
-  done < <(menu_order "$kind" "$context" "$history")
+  done
   number=$(printf '%s\n' "${display[@]}" | pick "$prompt") || return 1
   [[ $number =~ ^[1-9][0-9]{0,8}$ ]] && ((number <= ${#order[@]})) || return 1
   selected=${order[number-1]}

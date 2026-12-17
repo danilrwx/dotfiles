@@ -1,32 +1,33 @@
 # shellcheck shell=bash
+walk_directories() {
+  local directory=$1 child
+  if [[ $directory != . && -e $directory/.git ]]; then
+    [[ -n $in_git ]] || printf '%s\0' "$directory"
+    return
+  fi
+  [[ -z $in_git ]] || printf '%s\0' "$directory"
+  for child in "$directory"/*/; do
+    child=${child%/}
+    [[ ${child##*/} == .git || -L $child ]] && continue
+    walk_directories "$child"
+  done
+}
+
 list_directories() {
-  local directory ignored
-  local -a checkout=()
-  if [[ -z $in_git && ${1-} == projects ]]; then
-    (cd -- "$root" && find . -name .git -prune -o -type d \
-      -exec test -e '{}/.git' \; -print0 -prune) > "$tmp/dirs" || return
-  else
-    # Prune nested checkouts. Outside Git, offer their roots to v new.
-    [[ -n $in_git ]] || checkout=(-print0)
-    (cd -- "$root" && find . -type d \( -name .git -prune -o \
-      ! -name . -exec test -e '{}/.git' \; -prune "${checkout[@]}" -o -print0 \)) \
-      > "$tmp/dirs" || return
-  fi
-  if [[ ${1-} == visible && -n $in_git ]]; then
-    git -C "$root" check-ignore --no-index -z --stdin < "$tmp/dirs" > "$tmp/ignored"
-    case $? in 0|1) ;; *) return 1 ;; esac
-    # Both lists follow find's order.
-    exec 3< "$tmp/ignored"
-  else
-    exec 3</dev/null
-  fi
-  IFS= read -r -d '' ignored <&3 || :
+  local directory
+  (
+    cd -- "$root" || exit
+    if command -v python3 >/dev/null 2>&1; then
+      exec python3 -IS "$ide_bin/../lib/ide-dirs.py" "$in_git"
+    fi
+    unset GLOBIGNORE
+    set +f
+    shopt -u failglob
+    shopt -s dotglob nullglob
+    walk_directories .
+  ) > "$tmp/dirs" || return
   items=() labels=()
   while IFS= read -r -d '' directory; do
-    if [[ $directory == "$ignored" ]]; then
-      IFS= read -r -d '' ignored <&3 || :
-      continue
-    fi
     if [[ $directory == . ]]; then
       items+=("$root")
     else
@@ -34,5 +35,4 @@ list_directories() {
     fi
     labels+=("$directory")
   done < "$tmp/dirs"
-  exec 3<&-
 }

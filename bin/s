@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck source=lib/ide.sh
 . "${BASH_SOURCE[0]%/*}/../lib/ide.sh"
-# shellcheck source=lib/ide-open.sh
-. "$ide_bin/../lib/ide-open.sh"
 
 pattern=-F
 quickfix=
@@ -68,5 +66,4 @@ done < "$tmp/matches"
 choose file "$root" match || exit
 [[ ${lines[selected]} =~ ^[1-9][0-9]*$ ]] || die 'invalid search line'
 [[ -f ${items[selected]} ]] || die "file no longer exists: ${items[selected]}"
-editor_args
-open_file "${items[selected]}" "${lines[selected]}" existing "${editor[@]}"
+"$ide_bin/../lib/ide-edit" "${items[selected]}" "${lines[selected]}" "$root"

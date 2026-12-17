@@ -45,6 +45,8 @@ alias untar='tar -zxvf '
 
 # shellcheck source=config/shell/projects.sh
 . "$HOME/dotfiles/config/shell/projects.sh"
+# shellcheck source=config/shell/key-bindings.bash
+. "$HOME/dotfiles/config/shell/key-bindings.bash"
 
 # In the VM sudo is Lima's own tool; at the prompt it is doas.
 if [ -f /etc/dotfiles/dev-vm ]; then
@@ -89,3 +91,7 @@ PROMPT_COMMAND="_proxy_env; $PROMPT_COMMAND"
 if command -v box-env >/dev/null; then eval "$(box-env --hook)"; fi
 # Keep successful interactive startup successful when no private config exists.
 true
+
+# Qwen Code PATH block begin
+export PATH='/home/danil/.local/bin':$PATH
+# Qwen Code PATH block end

@@ -1,28 +1,49 @@
 #!/usr/bin/env bash
+# Usage: pick [prompt [initial-query]]
 # Read one label per line and print the 1-based position of the selection.
 # Keep the original values in the caller, outside the menu.
 # shellcheck source=lib/ide-input.sh
 . "${BASH_SOURCE[0]%/*}/../lib/ide-input.sh"
 
 choices=()
-while IFS= read -r label || [[ -n $label ]]; do
-  choices+=("$label")
-done
+if type mapfile >/dev/null 2>&1 && command -v cat >/dev/null 2>&1 &&
+    input=$(mktemp "${TMPDIR:-/tmp}/dotfiles-pick.XXXXXXXX" 2>/dev/null); then
+  # Bash reads pipes a byte at a time here. Read the labels from a regular
+  # file so large menus can use buffered input.
+  trap 'rm -f -- "$input"' EXIT
+  cat > "$input" && mapfile -t choices < "$input" || exit 1
+  rm -f -- "$input"
+  trap - EXIT
+else
+  while IFS= read -r label || [[ -n $label ]]; do
+    choices+=("$label")
+  done
+fi
 [[ ${#choices[@]} -gt 0 ]] || exit 1
 
 rows() {
   local i
+  if command -v awk >/dev/null 2>&1; then
+    printf '%s\n' "${choices[@]}" | awk '{printf "%d\t%s\n", NR, $0}'
+    return
+  fi
   for ((i=0; i<${#choices[@]}; i++)); do
     printf '%d\t%s\n' "$((i+1))" "${choices[i]}"
   done
 }
 
 prompt=${1:-pick}
+query=()
+if [[ -n ${2-} ]]; then
+  query=(--query="$2")
+fi
 if command -v fzy >/dev/null 2>&1; then
-  selection=$(rows | fzy -p "$prompt> ") || exit 1
+  selection=$(rows | fzy -p "$prompt> " "${query[@]}") || exit 1
 elif command -v fzf >/dev/null 2>&1; then
-  selection=$(rows | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --no-multi \
-    --height=40% --layout=reverse --delimiter=$'\t' --nth=2.. --prompt="$prompt> ") || exit 1
+  # Keep the user's fzf defaults and key bindings. Return just one chosen row.
+  selection=$(rows | fzf --no-multi --no-read0 --no-print0 --no-print-query --no-expect \
+    --no-select-1 --no-exit-0 --bind=enter:accept,esc:abort \
+    --height=40% --layout=reverse --delimiter=$'\t' --nth=2.. --prompt="$prompt> " "${query[@]}") || exit 1
 else
   rows >&2
   read_reply "$prompt (number, Esc to cancel)> " </dev/tty || exit 1
