@@ -29,7 +29,7 @@ class ThemeTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             before = calls.read_text()
             self.assertIn('color-scheme prefer-light', before)
-            self.assertIn('--setenv=WAYLAND_DISPLAY=wayland-test swaybg --color #b9a477\n', before)
+            self.assertIn('--setenv=WAYLAND_DISPLAY=wayland-test swaybg --color #ffffff\n', before)
             self.assertIn('labwc --reconfigure', before)
             self.assertNotIn('foot ', before)
             self.assertNotIn('pkill -USR', before)
@@ -37,3 +37,16 @@ class ThemeTest(unittest.TestCase):
                                     text=True, capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 2)
             self.assertEqual(calls.read_text(), before)
+
+    def test_toggle_and_reapply(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / 'dotfiles').symlink_to(REPO)
+            for name in ('gsettings', 'dunstctl', 'pgrep'):
+                (home / name).symlink_to('/bin/true')
+            env = dict(HOME=str(home), PATH=f'{home}:/usr/bin:/bin')
+            for args, expected in [(['dark'], 'dark'), ([], 'dark'), (['toggle'], 'light'),
+                                   (['toggle'], 'dark'), (['light'], 'light')]:
+                subprocess.run([REPO / 'bin/x-theme', *args], env=env, check=True)
+                self.assertEqual((home / '.config/dotfiles/theme').readlink(),
+                                 home / 'dotfiles/config/themes' / expected)

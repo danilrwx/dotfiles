@@ -150,8 +150,9 @@ power() {
 
 # What this machine can change.
 entries() {
-  command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
-  command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
+  printf 'theme\n'
+  { [ ! -x /usr/local/bin/bluetooth_power ] || [ -e /sys/class/bluetooth/hci0 ]; } && command -v bluetoothctl >/dev/null && printf 'bluetooth\n'
+  [ "$(readlink "$HOME/.config/systemd/user/wireplumber.service")" != /dev/null ] && command -v wpctl >/dev/null && printf 'output\ninput\nheadset\n'
   [ ! -x "$HOME/.local/bin/mihomo" ] || printf 'vless\n'
   [ -z "$("$bin/vpn-openvpn" list 2>/dev/null)" ] || printf 'openvpn\n'
   command -v udisksctl >/dev/null && printf 'drives\n'
@@ -160,6 +161,9 @@ entries() {
 
 choice=$(entries | pick ctl) || exit 0
 case "$choice" in
+  theme)
+    theme=$(printf 'light\ndark\n' | pick theme) || exit 0
+    case "$theme" in light|dark) exec "$bin/x-theme" "$theme" ;; esac ;;
   bluetooth) exec "$bin/x-bluetooth" ;;
   output) sound Sink output ;;
   input) sound Source input ;;

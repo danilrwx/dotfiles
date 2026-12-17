@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fill templates/ with the light theme's colors. Run after changing a palette or a template:
+# Fill templates/ with both themes' colors. Run after changing a palette or a template:
 #
 #   config/themes/build          rewrite the theme files
 #   config/themes/build --check  only tell whether they are up to date
@@ -44,10 +44,16 @@ render() {
   fi
 }
 
-theme=config/themes/light
-fill_script "$theme/foot.ini" "$theme/colors" > "$tmp/fill.sed"
-for file in dunst.conf gtk.css labwc-themerc menu.sh; do
-  render "$file" "$theme/$file"
+for theme in config/themes/light config/themes/dark; do
+  fill_script "$theme/foot.ini" "$theme/colors" > "$tmp/fill.sed"
+  for file in dunst.conf gtk.css labwc-themerc menu.sh; do
+    render "$file" "$theme/$file"
+  done
 done
-
+for theme in config/pomera/themes/light config/pomera/themes/dark; do
+  fill_script "$theme/foot.ini" "$theme/colors" > "$tmp/fill.sed"
+  for file in dunst.conf labwc-themerc menu.sh; do
+    render "$file" "$theme/$file"
+  done
+done
 exit "$stale"

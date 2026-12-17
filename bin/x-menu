@@ -5,7 +5,9 @@
 # LINES makes it a vertical list of that many rows; the callers with a single prompt (bin/x-run, bin/x-settings,
 # bin/x-drives) leave it out.
 # shellcheck source=/dev/null
-. "$HOME/dotfiles/config/themes/light/menu.sh" || exit 1
+palette=$HOME/.config/dotfiles/theme/menu.sh
+[ -r "$palette" ] || palette=$HOME/dotfiles/config/themes/light/menu.sh
+. "$palette" || exit 1
 selected_bg=${wmenu_selection_bg#\#}
 selected_fg=${wmenu_selection_fg#\#}
 # A compositor's key binding can pass a tty as stdin. wmenu needs an input list or EOF.
@@ -13,6 +15,10 @@ selected_fg=${wmenu_selection_fg#\#}
 if [ -n "${2:-}" ]; then set -- "$1" -l "$2"; else set -- "$1"; fi
 prompt=$1
 shift
+if [ "${XDG_CURRENT_DESKTOP:-}" = bspwm ]; then
+  exec dmenu -i -p "$prompt" "$@" -fn 'Iosevka:pixelsize=16' \
+    -nb "$bg" -nf "$fg" -sb "$wmenu_selection_bg" -sf "$wmenu_selection_fg"
+fi
 exec wmenu -i -p "$prompt" "$@" -f 'Iosevka 16px' \
 	-N "${bg#\#}" -n "${wmenu_fg#\#}" -S "$selected_bg" -s "$selected_fg" \
 	-M "$selected_bg" -m "$selected_fg"
