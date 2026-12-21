@@ -76,13 +76,13 @@ ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9
 KEYS
 }
 
-# Kitty uses the same light palette for every system appearance.
+# Kitty selects the palette that matches the macOS appearance.
 kitty_configs() {
   kitty_dir=${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}
   mkdir -p "$kitty_dir" || return
 
   kitty_theme config/themes/light/pastel-light.ini "$kitty_dir/light-theme.auto.conf" &&
-    link "$kitty_dir/light-theme.auto.conf" "$kitty_dir/dark-theme.auto.conf" &&
+    kitty_theme config/themes/dark/pastel-dark.ini "$kitty_dir/dark-theme.auto.conf" &&
     link "$kitty_dir/light-theme.auto.conf" "$kitty_dir/no-preference-theme.auto.conf" &&
     link config/kitty/kitty.conf "$kitty_dir/kitty.conf"
 }

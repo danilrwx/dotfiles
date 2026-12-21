@@ -250,19 +250,25 @@ macos_host
                                 check=True, text=True, capture_output=True)
         self.assertEqual(result.stdout, prompt)
 
-    def test_kitty_uses_the_light_palette_for_every_system_appearance(self):
+    def test_kitty_uses_palettes_matching_system_appearance(self):
         self.darwin()
         self.tool("ln", '[ "$1" != "-sh" ] || { shift; set -- -s "$@"; }; exec /bin/ln "$@"')
         kitty = self.home / ".config/kitty"
         kitty.mkdir(parents=True)
         dark = kitty / "dark-theme.auto.conf"
-        dark.write_text("# existing color scheme\n")
+        light = kitty / "light-theme.auto.conf"
+        light.write_text("# old light scheme\n")
+        dark.symlink_to(light)
 
         self.shell("./install --configs")
 
         self.assertEqual((kitty / "kitty.conf").readlink(), self.home / "dotfiles/config/kitty/kitty.conf")
-        light = kitty / "light-theme.auto.conf"
-        self.assertEqual(dark.readlink(), light)
+        self.assertFalse(dark.is_symlink())
+        self.assertIn("background #000000", dark.read_text())
+        self.assertIn("foreground #ffffff", dark.read_text())
+        self.assertIn("color1 #e0787a", dark.read_text())
+        self.assertIn("cursor #ffffff\ncursor_text_color #000000", dark.read_text())
+        self.assertEqual(sum(line.startswith("color") for line in dark.read_text().splitlines()), 16)
         self.assertEqual((kitty / "no-preference-theme.auto.conf").readlink(), light)
         self.assertIn("background #f7f7f7", light.read_text())
         self.assertIn("foreground #000000", light.read_text())
@@ -270,7 +276,7 @@ macos_host
         self.assertIn("selection_background #dbe4f0", light.read_text())
         self.assertEqual(sum(line.startswith("color") for line in light.read_text().splitlines()), 16)
         archive, = (self.home / ".local/state/dotfiles/backups").iterdir()
-        self.assertEqual((archive / str(dark).lstrip("/")).read_text(), "# existing color scheme\n")
+        self.assertEqual((archive / str(dark).lstrip("/")).readlink(), light)
         original_mtime = dark.stat().st_mtime_ns
         self.shell("./install --configs")
         self.assertEqual(dark.stat().st_mtime_ns, original_mtime)

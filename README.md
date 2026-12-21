@@ -1,7 +1,7 @@
 # dotfiles
 
 Hosts stay close to their defaults: macOS with its built-in desktop, Debian 13
-(Trixie) with bspwm on Xorg for the browser and everyday tools, and a console setup for
+(Trixie) with Labwc for the browser and everyday tools, and a console setup for
 OpenBSD. All development, agents included, happens in a
 [Debian development VM](vm/README.md).
 
@@ -28,7 +28,7 @@ From a fresh machine:
    `gh auth login`, `glab auth login`) and clone repositories into `~/w`.
 7. Set up the [password store](#secrets) for the keys the VM needs.
 
-`./install` detects your OS. It sets up bspwm and the SSH agent on Debian, and
+`./install` detects your OS. It sets up Labwc and the SSH agent on Debian, and
 the SSH agent, user preferences, Kitty and Lima on macOS. On OpenBSD
 it installs Bash, Git, Vim, Mutt and fzf and links the user configs. On the
 DM250 (OpenBSD armv7), it uses release packages matching the installed system,
@@ -50,7 +50,7 @@ a session from `loop --login`. tmux keeps both running in a session of their own
 comes back, and the status line shows what they have unread, mentions blinking.
 
 After pulling updates, run `./install --configs` to refresh your user configs
-without sudo. If bspwm is already managed by these dotfiles, this also refreshes
+without sudo. If Labwc is already managed by these dotfiles, this also refreshes
 its config and reloads the running session. `./install --private` initializes
 the private submodule with a loaded SSH key or a key file. See
 `./install --help` for options.
@@ -157,9 +157,10 @@ Firefox gets the same policies and preferences as on Debian; its
 profile appears on first launch, so run `./install --configs` once after that.
 Type is dictation in Russian that stays on the machine; turn off its Dock icon
 in its settings to keep it out of Command-Tab.
-Kitty uses Iosevka, Option as Alt, and a
-[light pastel palette](config/themes/light/pastel-light.ini) in every system
-appearance mode. Re-run `./install --configs` after editing the palette.
+Kitty uses Iosevka, Option as Alt, and pastel palettes for
+[light](config/themes/light/pastel-light.ini) and
+[dark](config/themes/dark/pastel-dark.ini) macOS appearances. Kitty switches
+between them automatically. Re-run `./install --configs` after editing a palette.
 
 Open a new terminal after the installer restarts the agent, then
 load existing keys with `ssh-add -c`. Use `./install --remove-agent`
@@ -172,34 +173,29 @@ Two settings are left to do by hand in System Settings:
 - **Keyboard → Keyboard Shortcuts → Modifier Keys**: Caps Lock as Control,
   set separately for each keyboard.
 
-## bspwm on Xorg
+## Labwc
 
-Debian desktops use greetd with tuigreet and start bspwm on Xorg. Run the full
-`./install` once when switching from Labwc: `--configs` does not install Xorg or
-change the login command. The installer does not purge existing packages. Reboot after
+Debian uses greetd with tuigreet and the package's Labwc session. Reboot after
 the first desktop installation. The installer applies Firefox policies to
 Firefox ESR from the Debian archive. On amd64 it also installs
 [Type](https://gigatype.app) for dictation; its package lets the logged-in user
 read the keyboards (for the push-to-talk key) and type through ydotool.
 
-- **Super+Return** opens xterm. **Super+D** opens the launcher.
-- **Super+1…9/0** switches workspaces. Add **Shift** to move a window.
-- **Super+H/J/K/L** focuses a neighbour. Add **Shift** to swap windows.
-- **Super+F** toggles fullscreen, **Super+M** toggles monocle, **Super+Shift+Q** closes a window.
-- **Super+Shift+X** locks the screen. **Super+Shift+E** logs out.
+- **Super+Return** opens Foot. **Super+D** opens the launcher.
+- **Super+1…5** switches workspaces. Add **Shift** to move a window.
 - **Super+I** shows the status card and calendar.
-- **Super+X** opens quick settings. Power profile changes open xterm and prompt
+- **Super+X** opens quick settings. Power profile changes open Foot and prompt
   through `doas` (or `sudo` when `doas` is unavailable).
 - **Print** or **Super+Shift+S** copies a selected screenshot. See
   [clipboard support in the development VM](vm/README.md#files-and-clipboard).
-
-The desktop uses a light theme. The dunst, GTK and menu files are built
+The desktop uses a light theme. The dunst, GTK, Labwc and menu files are built
 from [`config/themes/templates`](config/themes/templates) using the
 [Foot palette](config/themes/light/foot.ini) and its companion `colors` file.
 Run `config/themes/build` after changing a color.
-xterm uses Iosevka at 12 points. The [Pomera profile](config/pomera/README.md) keeps its own keymap and hides the pointer.
+Foot uses Iosevka at 16 pixels on a 1× display and 32 pixels at 2×, with Noto
+Color Emoji as a fallback.
 The default editor is Vim, configured by [`.vimrc`](.vimrc) ([notes](config/vim/README.md)).
-Set per-machine X11 display options (e.g. `xrandr`) in `~/.config/dotfiles/outputs.sh`.
+Set per-machine display options in `~/.config/dotfiles/outputs.sh`.
 
 Firefox loads bookmarks through its policies. Edit `private/bookmarks.json`, a
 JSON array of Firefox bookmark entries. Set `Folder` to put an entry in a folder.
